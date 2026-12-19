@@ -1,0 +1,297 @@
+import { useCallback, useEffect, useState } from "react";
+import { invoke, isTauri } from "@tauri-apps/api/core";
+import { openUrl } from "@tauri-apps/plugin-opener";
+import { useLibraryStore } from "@/lib/library-store";
+import { usePlayerStore } from "@/lib/player-store";
+import { sortYtMoods, ytErrorText } from "@/lib/ytmusic-display";
+import {
+  downloadYtSong,
+  getYtAlbum,
+  getYtMoodCategories,
+  getYtMoodPlaylists,
+  getYtMusicHome,
+  getYtPlaylist,
+  isYtPlayable,
+  searchYtMusic,
+  ytItemToTrack,
+  ytQueueFor,
+  type YtDetail,
+  type YtHomeSection,
+  type YtMoodCategory,
+  type YtMusicItem,
+  type YtSearchFilter,
+} from "@/lib/ytmusic";
+
+export type YtNotice = {
+  kind: "success" | "error";
+  text: string;
+};
+
+export function useYtMusic() {
+  const desktop = isTauri();
+  const playTrack = usePlayerStore((state) => state.playTrack);
+  const current = usePlayerStore((state) => state.current);
+  const isPlaying = usePlayerStore((state) => state.isPlaying);
+
+  const [sections, setSections] = useState<YtHomeSection[]>([]);
+  const [moods, setMoods] = useState<YtMoodCategory[]>([]);
+  const [activeMood, setActiveMood] = useState<YtMoodCategory | null>(null);
+  const [moodPlaylists, setMoodPlaylists] = useState<YtMusicItem[]>([]);
+  const [query, setQuery] = useState("");
+  const [submittedQuery, setSubmittedQuery] = useState("");
+  const [searchFilter, setSearchFilter] = useState<YtSearchFilter>("all");
+  const [searchResults, setSearchResults] = useState<YtMusicItem[] | null>(null);
+  const [detail, setDetail] = useState<YtDetail | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<YtNotice | null>(null);
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
+  const [downloaded, setDownloaded] = useState<Record<string, string>>({});
+
+  const loadInitial = useCallback(async () => {
+    if (!desktop) return;
+    setLoading(true);
+    setError(null);
+    try {
+      const [home, categories] = await Promise.all([
+        getYtMusicHome(8),
+        getYtMoodCategories().catch(() => ({ moods: [], genres: [] })),
+      ]);
+      setSections(home);
+      setMoods(sortYtMoods(categories.moods));
+    } catch (err) {
+      setError(ytErrorText(err));
+    } finally {
+      setLoading(false);
+    }
+  }, [desktop]);
+
+  useEffect(() => {
+    void loadInitial();
+  }, [loadInitial]);
+
+  const resetSearch = useCallback(() => {
+    setQuery("");
+    setSubmittedQuery("");
+    setSearchResults(null);
+    setSearchFilter("all");
+    setError(null);
+  }, []);
+
+  const handleQueryChange = (next: string) => {
+    setQuery(next);
+    if (!next.trim() && searchResults !== null) resetSearch();
+  };
+
+  const runSearch = useCallback(async (rawQuery: string, filter: YtSearchFilter) => {
+    const q = rawQuery.trim();
+    if (!q) {
+      setSearchResults(null);
+      setSubmittedQuery("");
+      return;
+    }
+    setDetail(null);
+    setActiveMood(null);
+    setMoodPlaylists([]);
+    setSubmittedQuery(q);
+    setSearchFilter(filter);
+    setNotice(null);
+    setError(null);
+    setLoading(true);
+    try {
+      const items = await searchYtMusic(
+        q,
+        filter === "all" ? undefined : filter,
+        filter === "songs" ? 40 : 24,
+      );
+      setSearchResults(items);
+    } catch (err) {
+      setError(ytErrorText(err));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  const submitSearch = () => {
+    void runSearch(query, "all");
+  };
+
+  const changeSearchFilter = (filter: YtSearchFilter) => {
+    void runSearch(submittedQuery, filter);
+  };
+
+  const toggleMood = async (mood: YtMoodCategory) => {
+    setDetail(null);
+    setError(null);
+    setNotice(null);
+    if (activeMood?.params === mood.params) {
+      setActiveMood(null);
+      setMoodPlaylists([]);
+      return;
+    }
+    if (searchResults !== null) resetSearch();
+    setActiveMood(mood);
+    setMoodPlaylists([]);
+    setLoading(true);
+    try {
+      const items = await getYtMoodPlaylists(mood.params);
+      setMoodPlaylists(items.slice(0, 24));
+    } catch (err) {
+      setError(ytErrorText(err));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const clearMood = () => {
+    setActiveMood(null);
+    setMoodPlaylists([]);
+  };
+
+  const backFromDetail = () => setDetail(null);
+
+  const openInBrowser = (item: YtMusicItem) => {
+    if (item.videoId) {
+      void openUrl(`https://music.youtube.com/watch?v=${item.videoId}`);
+    } else if (item.playlistId) {
+      void openUrl(`https://music.youtube.com/playlist?list=${item.playlistId}`);
+    } else if (item.browseId) {
+      void openUrl(`https://music.youtube.com/browse/${item.browseId}`);
+    }
+  };
+
+  const playFromList = (item: YtMusicItem, list: YtMusicItem[]) => {
+    if (!item.videoId) return;
+    playTrack(ytItemToTrack(item), ytQueueFor(list, item));
+  };
+
+  const openPlaylist = async (item: YtMusicItem) => {
+    if (!item.playlistId) return;
+    setDetailLoading(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await getYtPlaylist(item.playlistId, 100);
+      setDetail({
+        kind: "playlist",
+        title: res.title || item.title,
+        subtitle: res.author ?? item.artists,
+        items: res.items,
+      });
+    } catch (err) {
+      setError(ytErrorText(err));
+    } finally {
+      setDetailLoading(false);
+    }
+  };
+
+  const openAlbum = async (item: YtMusicItem) => {
+    if (!item.browseId) return;
+    setDetailLoading(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await getYtAlbum(item.browseId);
+      setDetail({
+        kind: "album",
+        title: res.title || item.title,
+        subtitle: res.artists ?? item.artists,
+        items: res.items,
+      });
+    } catch (err) {
+      setError(ytErrorText(err));
+    } finally {
+      setDetailLoading(false);
+    }
+  };
+
+  const handleOpen = (item: YtMusicItem, list: YtMusicItem[]) => {
+    if (isYtPlayable(item)) {
+      playFromList(item, list);
+    } else if (item.playlistId) {
+      void openPlaylist(item);
+    } else if (item.browseId?.startsWith("MPRE")) {
+      void openAlbum(item);
+    } else {
+      openInBrowser(item);
+    }
+  };
+
+  const refreshLibrary = useCallback(async () => {
+    if (!isTauri()) return;
+    const store = useLibraryStore.getState();
+    try {
+      if (store.folders.length > 0) {
+        await store.scan();
+        return;
+      }
+      const dir = await invoke<string | null>("default_music_dir");
+      if (dir) await store.addFolders([dir]);
+    } catch {
+      // The download itself succeeded; refreshing the library is best-effort.
+    }
+  }, []);
+
+  const handleDownload = async (item: YtMusicItem) => {
+    if (!item.videoId || downloadingId) return;
+    const videoId = item.videoId;
+    setDownloadingId(videoId);
+    setNotice(null);
+    try {
+      const res = await downloadYtSong(videoId);
+      setDownloaded((prev) => ({ ...prev, [videoId]: res.path }));
+      setNotice({
+        kind: "success",
+        text: `“${res.title}” oleh ${res.artist} (${res.album}) tersimpan di ${res.path}`,
+      });
+      void refreshLibrary();
+    } catch (err) {
+      setNotice({ kind: "error", text: ytErrorText(err) });
+    } finally {
+      setDownloadingId(null);
+    }
+  };
+
+  const playDetailAll = () => {
+    if (!detail) return;
+    const first = detail.items.find((item) => item.videoId);
+    if (first) playFromList(first, detail.items);
+  };
+
+  const activeVideoId =
+    current?.source === "youtube" ? (current.videoId ?? null) : null;
+
+  return {
+    desktop,
+    loading,
+    detailLoading,
+    error,
+    notice,
+    setNotice,
+    query,
+    handleQueryChange,
+    submittedQuery,
+    searchFilter,
+    searchResults,
+    moods,
+    activeMood,
+    moodPlaylists,
+    sections,
+    detail,
+    downloadingId,
+    downloaded,
+    activeVideoId,
+    isPlaying,
+    submitSearch,
+    changeSearchFilter,
+    resetSearch,
+    toggleMood,
+    clearMood,
+    openItem: handleOpen,
+    playItem: playFromList,
+    playDetailAll,
+    backFromDetail,
+    downloadItem: (item: YtMusicItem) => void handleDownload(item),
+  };
+}

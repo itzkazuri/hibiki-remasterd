@@ -1,0 +1,677 @@
+#!/usr/bin/env python3
+"""
+Hibiki 2.0 YouTube Music JSON-RPC sidecar.
+
+Communicates over stdin/stdout (one JSON object per line). All diagnostic logs
+go to stderr so stdout stays strictly protocol-only. Uses the unofficial
+`ytmusicapi` for metadata/search and `yt-dlp` + `ffmpeg` for downloads.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+from typing import Any
+
+import requests
+from ytmusicapi import YTMusic
+
+BROWSER_USER_AGENT = (
+    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+)
+
+VIDEO_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,32}$")
+INVALID_FILENAME_CHARS = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
+THUMBNAIL_SIZE_RE = re.compile(r"=w\d+-h\d+")
+
+_STREAM_CACHE_TTL_SECONDS = 20 * 60
+_stream_cache: dict[str, tuple[float, dict[str, Any]]] = {}
+
+
+def _log(msg: str) -> None:
+    print(f"[ytmusic-sidecar] {msg}", file=sys.stderr, flush=True)
+
+
+def _build_client() -> YTMusic:
+    return YTMusic()
+
+
+def _yt_dlp_command() -> list[str]:
+    if getattr(sys, "frozen", False):
+        return [sys.executable, "--yt-dlp"]
+    binary = shutil.which("yt-dlp")
+    if binary:
+        return [binary]
+    return [sys.executable, "-m", "yt_dlp"]
+
+
+def _require_video_id(value: Any) -> str:
+    video_id = str(value or "").strip()
+    if not VIDEO_ID_RE.fullmatch(video_id):
+        raise ValueError("ID video YouTube Music tidak valid.")
+    return video_id
+
+
+def _pick_thumbnail(item: dict[str, Any]) -> str | None:
+    thumbs = item.get("thumbnails")
+    if isinstance(thumbs, list) and thumbs:
+        last = thumbs[-1]
+        if isinstance(last, dict):
+            url = last.get("url")
+            if isinstance(url, str):
+                return url
+    return None
+
+
+def _join_artists(item: dict[str, Any]) -> str:
+    artists = item.get("artists")
+    if isinstance(artists, list):
+        names = [
+            a.get("name", "")
+            for a in artists
+            if isinstance(a, dict) and a.get("name")
+        ]
+        if names:
+            return ", ".join(names)
+    author = item.get("author")
+    if isinstance(author, str) and author:
+        return author
+    return ""
+
+
+def _normalize_item(item: dict[str, Any]) -> dict[str, Any]:
+    album_obj = item.get("album")
+    album_name = album_obj.get("name") if isinstance(album_obj, dict) else None
+    browse_id = item.get("browseId")
+    if item.get("resultType") or item.get("category"):
+        result_type = item.get("resultType") or item.get("category")
+    elif item.get("playlistId"):
+        result_type = "playlist"
+    elif item.get("videoId"):
+        result_type = "song"
+    elif isinstance(browse_id, str) and browse_id.startswith("MPRE"):
+        result_type = "album"
+    elif isinstance(browse_id, str) and browse_id:
+        result_type = "artist"
+    else:
+        result_type = "song"
+    views = item.get("views")
+    description = item.get("description")
+    return {
+        "videoId": item.get("videoId"),
+        "browseId": browse_id,
+        "playlistId": item.get("playlistId"),
+        "title": item.get("title") or item.get("name") or "Tanpa judul",
+        "artists": _join_artists(item),
+        "album": album_name,
+        "duration": item.get("duration"),
+        "durationSeconds": (
+            int(item["duration_seconds"])
+            if isinstance(item.get("duration_seconds"), (int, float))
+            else None
+        ),
+        "resultType": result_type,
+        "thumbnail": _pick_thumbnail(item),
+        "views": views if isinstance(views, str) else None,
+        "description": description if isinstance(description, str) else None,
+    }
+
+
+def _handle_search(params: dict[str, Any]) -> dict[str, Any]:
+    query = str(params.get("query") or "").strip()
+    if not query:
+        return {"items": []}
+    filter_type = params.get("filter")
+    limit = int(params.get("limit") or 20)
+    yt = _build_client()
+    raw = yt.search(query, filter=filter_type, limit=limit)
+    items = [_normalize_item(x) for x in raw if isinstance(x, dict)]
+    return {"items": items}
+
+
+def _handle_get_home(params: dict[str, Any]) -> dict[str, Any]:
+    limit = int(params.get("limit") or 3)
+    yt = _build_client()
+    sections_raw = yt.get_home(limit=limit)
+    sections = []
+    for sec in sections_raw:
+        if not isinstance(sec, dict):
+            continue
+        contents = sec.get("contents") or []
+        items = [_normalize_item(x) for x in contents if isinstance(x, dict)]
+        if items:
+            sections.append({"title": sec.get("title") or "Rekomendasi", "items": items})
+    return {"sections": sections}
+
+
+def _normalize_categories(values: Any) -> list[dict[str, str]]:
+    out: list[dict[str, str]] = []
+    if not isinstance(values, list):
+        return out
+    for entry in values:
+        if not isinstance(entry, dict):
+            continue
+        title = entry.get("title")
+        params = entry.get("params")
+        if isinstance(title, str) and title and isinstance(params, str) and params:
+            out.append({"title": title, "params": params})
+    return out
+
+
+def _handle_get_mood_categories(_params: dict[str, Any]) -> dict[str, Any]:
+    yt = _build_client()
+    cats = yt.get_mood_categories()
+    cats = cats if isinstance(cats, dict) else {}
+    return {
+        "moods": _normalize_categories(cats.get("Moods & moments")),
+        "genres": _normalize_categories(cats.get("Genres")),
+    }
+
+
+def _handle_get_mood_playlists(params: dict[str, Any]) -> dict[str, Any]:
+    mood_params = str(params.get("params") or "").strip()
+    if not mood_params:
+        raise ValueError("Kategori suasana tidak valid.")
+    yt = _build_client()
+    raw = yt.get_mood_playlists(mood_params)
+    items = [
+        _normalize_item(x)
+        for x in (raw or [])
+        if isinstance(x, dict) and (x.get("playlistId") or x.get("videoId"))
+    ]
+    return {"items": items}
+
+
+def _handle_get_playlist(params: dict[str, Any]) -> dict[str, Any]:
+    playlist_id = str(params.get("playlistId") or "").strip()
+    if not playlist_id:
+        raise ValueError("ID playlist YouTube Music tidak valid.")
+    limit = int(params.get("limit") or 100)
+    yt = _build_client()
+    res = yt.get_playlist(playlist_id, limit=limit)
+    if not isinstance(res, dict):
+        raise ValueError("Playlist YouTube Music tidak dapat dibaca.")
+    tracks = res.get("tracks") or []
+    items = [
+        _normalize_item(item)
+        for item in tracks
+        if isinstance(item, dict) and item.get("videoId")
+    ]
+    return {
+        "title": res.get("title") or "Playlist",
+        "author": res.get("author") if isinstance(res.get("author"), str) else None,
+        "items": items,
+    }
+
+
+def _handle_get_album(params: dict[str, Any]) -> dict[str, Any]:
+    browse_id = str(params.get("browseId") or "").strip()
+    if not browse_id:
+        raise ValueError("ID album YouTube Music tidak valid.")
+    yt = _build_client()
+    res = yt.get_album(browse_id)
+    if not isinstance(res, dict):
+        raise ValueError("Album YouTube Music tidak dapat dibaca.")
+    tracks = res.get("tracks") or []
+    items = [
+        _normalize_item(item)
+        for item in tracks
+        if isinstance(item, dict) and item.get("videoId")
+    ]
+    artists = res.get("artists")
+    artist_text = None
+    if isinstance(artists, list):
+        names = [a.get("name", "") for a in artists if isinstance(a, dict) and a.get("name")]
+        if names:
+            artist_text = ", ".join(names)
+    elif isinstance(res.get("artist"), str):
+        artist_text = res["artist"]
+    return {
+        "title": res.get("title") or "Album",
+        "artists": artist_text,
+        "items": items,
+    }
+
+
+# --- Streaming (direct play; rate-limit prone) --------------------------------
+
+
+def _warm_stream_url(url: str, headers: dict[str, str]) -> bool:
+    """Fresh googlevideo URLs briefly answer 403 until the CDN has primed the
+    token. Probe with a tiny Range request until it accepts (max ~8s)."""
+    probe_headers = dict(headers)
+    probe_headers["Range"] = "bytes=0-1023"
+    deadline = time.time() + 8.0
+    delay = 0.4
+    while time.time() < deadline:
+        try:
+            resp = requests.get(url, headers=probe_headers, stream=True, timeout=6)
+            status = resp.status_code
+            resp.close()
+            if status in (200, 206):
+                return True
+            if status not in (403, 404, 429):
+                return False
+        except requests.RequestException:
+            pass
+        time.sleep(delay)
+        delay = min(delay * 1.6, 1.5)
+    return False
+
+
+def _resolve_stream_url(video_id: str) -> dict[str, Any]:
+    cached = _stream_cache.get(video_id)
+    now = time.time()
+    if cached and now - cached[0] < _STREAM_CACHE_TTL_SECONDS:
+        return cached[1]
+
+    cmd = _yt_dlp_command()
+    cmd += [
+        "-f",
+        "bestaudio/best",
+        "--no-playlist",
+        "--no-warnings",
+        "--skip-download",
+        "-J",
+        f"https://music.youtube.com/watch?v={video_id}",
+    ]
+    try:
+        proc = subprocess.run(
+            cmd,
+            capture_output=True,
+            text=True,
+            timeout=45,
+            check=False,
+        )
+    except FileNotFoundError as exc:
+        raise ValueError(
+            "yt-dlp tidak ditemukan. Pasang yt-dlp agar lagu YouTube Music bisa diputar."
+        ) from exc
+    except subprocess.TimeoutExpired as exc:
+        raise ValueError("Waktu habis saat mengambil audio dari YouTube Music.") from exc
+
+    if proc.returncode != 0:
+        lines = [line.strip() for line in (proc.stderr or "").splitlines() if line.strip()]
+        last = lines[-1] if lines else "yt-dlp gagal mengekstrak audio."
+        raise ValueError(f"Tidak dapat memutar lagu ini: {last[:240]}")
+
+    try:
+        info = json.loads(proc.stdout)
+    except json.JSONDecodeError as exc:
+        raise ValueError("Respons yt-dlp tidak dapat dibaca.") from exc
+
+    url = info.get("url") if isinstance(info, dict) else None
+    if not isinstance(url, str) or not url.startswith("https://"):
+        requested = info.get("requested_formats") if isinstance(info, dict) else None
+        if isinstance(requested, list):
+            for fmt in requested:
+                candidate = fmt.get("url") if isinstance(fmt, dict) else None
+                if isinstance(candidate, str) and candidate.startswith("https://"):
+                    url = candidate
+                    break
+    if not isinstance(url, str) or not url.startswith("https://"):
+        raise ValueError("yt-dlp tidak mengembalikan URL audio yang valid.")
+
+    raw_headers = info.get("http_headers") if isinstance(info, dict) else None
+    headers = {
+        str(key): str(value)
+        for key, value in (raw_headers.items() if isinstance(raw_headers, dict) else [])
+        if isinstance(key, str) and isinstance(value, str)
+    }
+    ext = str(info.get("ext") or "").lower() if isinstance(info, dict) else ""
+    content_type = {
+        "webm": "audio/webm",
+        "m4a": "audio/mp4",
+        "mp4": "audio/mp4",
+        "mp3": "audio/mpeg",
+        "ogg": "audio/ogg",
+        "opus": "audio/ogg",
+    }.get(ext, "audio/webm")
+    result = {
+        "url": url,
+        "headers": headers,
+        "contentType": content_type,
+        "duration": info.get("duration") if isinstance(info, dict) else None,
+        "title": info.get("title") if isinstance(info, dict) else None,
+    }
+    warmed = _warm_stream_url(url, headers)
+    _log(f"stream {video_id}: {'siap' if warmed else 'warm-up tertunda'}")
+    _stream_cache[video_id] = (time.time(), result)
+    return result
+
+
+def _handle_get_stream(params: dict[str, Any]) -> dict[str, Any]:
+    video_id = _require_video_id(params.get("videoId"))
+    return _resolve_stream_url(video_id)
+
+
+# --- Downloads (yt-dlp + ffmpeg, metadata via unofficial YouTube Music API) ---
+
+
+def _sanitize_filename(name: str, max_len: int = 120) -> str:
+    cleaned = INVALID_FILENAME_CHARS.sub(" ", name)
+    cleaned = re.sub(r"\s+", " ", cleaned).strip(" .")
+    if len(cleaned) > max_len:
+        cleaned = cleaned[:max_len].rstrip(" .")
+    return cleaned or "YouTube Music"
+
+
+def _unique_output_path(directory: Path, stem: str, suffix: str = ".m4a") -> Path:
+    candidate = directory / f"{stem}{suffix}"
+    counter = 2
+    while candidate.exists():
+        candidate = directory / f"{stem} ({counter}){suffix}"
+        counter += 1
+    return candidate
+
+
+def _upgrade_thumbnail_url(url: str | None) -> str | None:
+    if not url:
+        return None
+    return THUMBNAIL_SIZE_RE.sub("=w1200-h1200", url)
+
+
+def _collect_song_metadata(yt: YTMusic, video_id: str) -> dict[str, Any]:
+    title: str | None = None
+    artist = ""
+    album: str | None = None
+    year: str | None = None
+    duration: float | None = None
+    video_thumb: str | None = None
+    track_thumb: str | None = None
+
+    try:
+        watch = yt.get_watch_playlist(video_id, limit=1)
+        tracks = watch.get("tracks") if isinstance(watch, dict) else None
+        track = next(
+            (
+                t
+                for t in (tracks or [])
+                if isinstance(t, dict) and t.get("videoId") == video_id
+            ),
+            None,
+        )
+        if track is None and isinstance(tracks, list) and tracks:
+            track = tracks[0] if isinstance(tracks[0], dict) else None
+        if isinstance(track, dict):
+            title = track.get("title") or title
+            artist = _join_artists(track) or artist
+            album_obj = track.get("album")
+            if isinstance(album_obj, dict) and album_obj.get("name"):
+                album = str(album_obj["name"])
+            elif isinstance(album_obj, str) and album_obj:
+                album = album_obj
+            if track.get("year"):
+                year = str(track["year"])
+            if isinstance(track.get("duration_seconds"), (int, float)):
+                duration = float(track["duration_seconds"])
+            track_thumb = _pick_thumbnail(track)
+    except Exception as exc:  # noqa: BLE001 - metadata lookup falls back to get_song
+        _log(f"get_watch_playlist gagal untuk {video_id}: {type(exc).__name__}: {exc}")
+
+    try:
+        song = yt.get_song(video_id)
+        details = song.get("videoDetails") if isinstance(song, dict) else None
+        if isinstance(details, dict):
+            title = title or (str(details["title"]) if details.get("title") else None)
+            artist = artist or str(details.get("author") or "")
+            raw_duration = details.get("lengthSeconds")
+            if duration is None and raw_duration is not None:
+                try:
+                    duration = float(raw_duration)
+                except (TypeError, ValueError):
+                    pass
+            thumbs = (details.get("thumbnail") or {}).get("thumbnails")
+            if isinstance(thumbs, list) and thumbs:
+                last = thumbs[-1]
+                if isinstance(last, dict) and isinstance(last.get("url"), str):
+                    video_thumb = last["url"]
+    except Exception as exc:  # noqa: BLE001 - download continues with partial metadata
+        _log(f"get_song gagal untuk {video_id}: {type(exc).__name__}: {exc}")
+
+    return {
+        "title": title,
+        "artist": artist,
+        "album": album,
+        "year": year,
+        "duration": duration,
+        "thumbnail": _upgrade_thumbnail_url(video_thumb or track_thumb),
+    }
+
+
+def _download_cover(url: str | None, dest: Path, fallback_url: str | None = None) -> bool:
+    headers = {"User-Agent": BROWSER_USER_AGENT}
+    for candidate in (url, fallback_url):
+        if not candidate:
+            continue
+        try:
+            resp = requests.get(candidate, headers=headers, timeout=15)
+            content_type = resp.headers.get("Content-Type", "")
+            if resp.status_code == 200 and resp.content and content_type.startswith("image/"):
+                dest.write_bytes(resp.content)
+                return True
+        except requests.RequestException as exc:
+            _log(f"gagal mengunduh cover {candidate}: {exc}")
+    return False
+
+
+def _run_ffmpeg(
+    source: Path,
+    cover: Path | None,
+    output: Path,
+    meta: dict[str, Any],
+    video_id: str,
+) -> None:
+    binary = shutil.which("ffmpeg")
+    if not binary:
+        raise ValueError("ffmpeg tidak ditemukan. Pasang ffmpeg agar lagu bisa diproses.")
+    metadata_args = [
+        "-metadata",
+        f"title={meta['title']}",
+        "-metadata",
+        f"artist={meta['artist']}",
+        "-metadata",
+        f"album={meta['album']}",
+        "-metadata",
+        f"album_artist={meta['artist']}",
+    ]
+    if meta.get("year"):
+        metadata_args += ["-metadata", f"date={meta['year']}"]
+    metadata_args += ["-metadata", f"comment=https://music.youtube.com/watch?v={video_id}"]
+
+    def build(with_cover: bool) -> list[str]:
+        cmd = [binary, "-hide_banner", "-loglevel", "error", "-y", "-i", str(source)]
+        if with_cover and cover is not None:
+            cmd += ["-i", str(cover), "-map", "0:a:0", "-map", "1:v:0", "-c:a", "copy"]
+            cmd += ["-c:v", "mjpeg", "-disposition:v:0", "attached_pic"]
+            cmd += ["-metadata:s:v:0", "title=Album cover", "-metadata:s:v:0", "comment=Cover (front)"]
+        else:
+            cmd += ["-map", "0:a:0", "-c:a", "copy"]
+        return cmd + metadata_args + ["-movflags", "+faststart", str(output)]
+
+    attempts = [True, False] if cover is not None and cover.is_file() else [False]
+    last_error = ""
+    for with_cover in attempts:
+        proc = subprocess.run(
+            build(with_cover), capture_output=True, text=True, timeout=120, check=False
+        )
+        if proc.returncode == 0 and output.is_file() and output.stat().st_size > 0:
+            return
+        stderr_lines = [line.strip() for line in (proc.stderr or "").splitlines() if line.strip()]
+        last_error = stderr_lines[-1] if stderr_lines else f"kode keluar {proc.returncode}"
+        _log(f"ffmpeg gagal (cover={with_cover}): {last_error}")
+        if output.exists():
+            try:
+                output.unlink()
+            except OSError:
+                pass
+    raise ValueError(f"Gagal memproses audio dengan ffmpeg: {last_error[:200]}")
+
+
+def _handle_download_song(params: dict[str, Any]) -> dict[str, Any]:
+    video_id = _require_video_id(params.get("videoId"))
+    raw_dir = str(params.get("outputDir") or "").strip()
+    if not raw_dir:
+        raise ValueError("Folder tujuan unduhan tidak tersedia.")
+    out_dir = Path(raw_dir).expanduser()
+    if not out_dir.is_absolute():
+        raise ValueError("Folder tujuan unduhan harus berupa path absolut.")
+    try:
+        out_dir.mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        raise ValueError(f"Tidak dapat membuat folder unduhan: {exc}") from exc
+    if not out_dir.is_dir():
+        raise ValueError("Folder tujuan unduhan tidak valid.")
+
+    yt = _build_client()
+    raw_meta = _collect_song_metadata(yt, video_id)
+    title = str(raw_meta.get("title") or "").strip() or video_id
+    artist = str(raw_meta.get("artist") or "").strip() or "YouTube Music"
+    album = str(raw_meta.get("album") or "").strip() or "YouTube Music"
+    year = raw_meta.get("year")
+    duration = raw_meta.get("duration")
+    thumbnail = raw_meta.get("thumbnail")
+
+    with tempfile.TemporaryDirectory(prefix="hibiki-ytdl-") as tmp:
+        tmp_dir = Path(tmp)
+        cmd = _yt_dlp_command()
+        cmd += [
+            "-f",
+            "bestaudio/best",
+            "-x",
+            "--audio-format",
+            "m4a",
+            "--audio-quality",
+            "0",
+            "--no-playlist",
+            "--no-progress",
+            "--no-warnings",
+            "--retries",
+            "3",
+            "-o",
+            str(tmp_dir / "source.%(ext)s"),
+            f"https://music.youtube.com/watch?v={video_id}",
+        ]
+        try:
+            proc = subprocess.run(
+                cmd, capture_output=True, text=True, timeout=180, check=False
+            )
+        except FileNotFoundError as exc:
+            raise ValueError(
+                "yt-dlp tidak ditemukan. Pasang yt-dlp agar lagu bisa diunduh."
+            ) from exc
+        except subprocess.TimeoutExpired as exc:
+            raise ValueError("Waktu habis saat mengunduh lagu dari YouTube Music.") from exc
+
+        if proc.returncode != 0:
+            lines = [line.strip() for line in (proc.stderr or "").splitlines() if line.strip()]
+            last = lines[-1] if lines else "yt-dlp gagal mengunduh audio."
+            raise ValueError(f"Gagal mengunduh lagu: {last[:240]}")
+
+        source = tmp_dir / "source.m4a"
+        if not source.is_file():
+            candidates = sorted(
+                p for p in tmp_dir.iterdir() if p.is_file() and p.stem == "source"
+            )
+            if not candidates:
+                raise ValueError("yt-dlp tidak menghasilkan file audio.")
+            source = candidates[0]
+
+        cover_path: Path | None = None
+        if thumbnail:
+            cover_file = tmp_dir / "cover.jpg"
+            if _download_cover(
+                thumbnail, cover_file, f"https://i.ytimg.com/vi/{video_id}/hqdefault.jpg"
+            ):
+                cover_path = cover_file
+
+        filename_stem = (
+            f"{artist} - {title}" if artist != "YouTube Music" else title
+        )
+        final_path = _unique_output_path(out_dir, _sanitize_filename(filename_stem))
+        _run_ffmpeg(
+            source,
+            cover_path,
+            final_path,
+            {"title": title, "artist": artist, "album": album, "year": year},
+            video_id,
+        )
+        _log(f"terunduh: {video_id} -> {final_path.name}")
+
+    return {
+        "path": str(final_path),
+        "fileName": final_path.name,
+        "title": title,
+        "artist": artist,
+        "album": album,
+        "year": year,
+        "duration": duration,
+    }
+
+
+METHODS = {
+    "ping": lambda _p: {"ok": True},
+    "search": _handle_search,
+    "get_home": _handle_get_home,
+    "get_mood_categories": _handle_get_mood_categories,
+    "get_mood_playlists": _handle_get_mood_playlists,
+    "get_playlist": _handle_get_playlist,
+    "get_album": _handle_get_album,
+    "get_stream": _handle_get_stream,
+    "download_song": _handle_download_song,
+}
+
+
+def main() -> None:
+    _log("started")
+    for raw_line in sys.stdin:
+        line = raw_line.strip()
+        if not line:
+            continue
+        req_id: Any = None
+        try:
+            req = json.loads(line)
+            req_id = req.get("id")
+            method = req.get("method")
+            params = req.get("params") or {}
+            if not isinstance(method, str) or method not in METHODS:
+                resp = {
+                    "id": req_id,
+                    "result": None,
+                    "error": {"code": "UNKNOWN_METHOD", "message": f"Method tidak dikenal: {method}"},
+                }
+            else:
+                result = METHODS[method](params if isinstance(params, dict) else {})
+                resp = {"id": req_id, "result": result, "error": None}
+        except ValueError as exc:
+            resp = {
+                "id": req_id,
+                "result": None,
+                "error": {"code": "INVALID_REQUEST", "message": str(exc)},
+            }
+        except Exception as exc:  # noqa: BLE001
+            _log(f"error in request {req_id}: {type(exc).__name__}: {exc}")
+            resp = {
+                "id": req_id,
+                "result": None,
+                "error": {"code": "YTMUSIC_ERROR", "message": str(exc)},
+            }
+        sys.stdout.write(json.dumps(resp, ensure_ascii=False) + "\n")
+        sys.stdout.flush()
+
+
+if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] == "--yt-dlp":
+        import yt_dlp
+
+        sys.argv = [sys.argv[0], *sys.argv[2:]]
+        yt_dlp.main()
+    else:
+        main()

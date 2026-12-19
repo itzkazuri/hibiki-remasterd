@@ -1,0 +1,140 @@
+import { Button } from "@/components/m3e/button";
+import { Icon } from "@/components/m3e/icon";
+import { CoverArt } from "@/components/common/cover-art";
+import { SeekSlider } from "@/components/player/seek-slider";
+import { cn } from "@/lib/m3e/cn";
+import { formatDuration, type Track } from "@/lib/media";
+import { usePlayerStore } from "@/lib/player-store";
+
+function shuffledCopy(queue: Track[]) {
+  const items = [...queue];
+  for (let index = items.length - 1; index > 0; index -= 1) {
+    const swap = Math.floor(Math.random() * (index + 1));
+    [items[index], items[swap]] = [items[swap], items[index]];
+  }
+  return items;
+}
+
+export function FeaturedTrack({
+  track,
+  queue,
+  label = "Lanjutkan mendengarkan",
+}: {
+  track: Track;
+  queue: Track[];
+  label?: string;
+}) {
+  const currentId = usePlayerStore((state) => state.current?.id);
+  const isPlaying = usePlayerStore((state) => state.isPlaying);
+  const loading = usePlayerStore((state) => state.loading);
+  const currentTime = usePlayerStore((state) => state.currentTime);
+  const duration = usePlayerStore((state) => state.duration);
+  const playTrack = usePlayerStore((state) => state.playTrack);
+  const togglePlay = usePlayerStore((state) => state.togglePlay);
+  const seek = usePlayerStore((state) => state.seek);
+
+  const isCurrent = currentId === track.id;
+  const showPause = isCurrent && isPlaying;
+  const shownDuration = isCurrent && duration > 0 ? duration : track.duration;
+  const shownTime = isCurrent ? currentTime : 0;
+
+  function handlePlay() {
+    if (isCurrent) {
+      togglePlay();
+    } else {
+      playTrack(track, queue);
+    }
+  }
+
+  function handleShuffle() {
+    const shuffled = shuffledCopy(queue.length > 0 ? queue : [track]);
+    if (shuffled[0]) playTrack(shuffled[0], shuffled);
+  }
+
+  return (
+    <article className="relative overflow-hidden rounded-4xl bg-primary-container p-6 text-on-primary-container sm:p-8">
+      <div
+        aria-hidden
+        className="pointer-events-none absolute -top-24 -right-16 size-72 rounded-full bg-primary/20 blur-3xl"
+      />
+      <div
+        aria-hidden
+        className="pointer-events-none absolute -bottom-28 right-28 size-60 rounded-full bg-tertiary/25 blur-3xl"
+      />
+
+      <div className="relative flex h-full flex-col gap-6">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/12 px-3 py-1 text-label-large">
+            <Icon name="history" size={18} />
+            {label}
+          </span>
+          {isCurrent && (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/12 px-3 py-1 text-label-large">
+              <Icon name={showPause ? "graphic_eq" : "pause"} size={18} />
+              {showPause ? "Sedang diputar" : "Dijeda"}
+            </span>
+          )}
+        </div>
+
+        <div className="flex flex-col gap-6 sm:flex-row sm:items-end">
+          <CoverArt
+            track={track}
+            iconSize={64}
+            lazy={false}
+            className="aspect-square w-36 shrink-0 rounded-3xl shadow-elevation-2 sm:w-44"
+          />
+
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-label-large opacity-80">{track.album}</p>
+            <h2 className="mt-1 line-clamp-2 text-headline-large-emphasized sm:text-display-small">
+              {track.title}
+            </h2>
+            <p className="mt-1 truncate text-title-medium opacity-80">{track.artist}</p>
+
+            <div className="mt-5 flex flex-wrap items-center gap-3">
+              <Button
+                size="md"
+                variant="filled"
+                aria-label={showPause ? `Jeda ${track.title}` : `Putar ${track.title}`}
+                onClick={handlePlay}
+              >
+                <Icon
+                  name={showPause ? (loading ? "progress_activity" : "pause") : "play_arrow"}
+                  fill={!(showPause && loading)}
+                  className={cn(showPause && loading && "animate-spin")}
+                />
+                {showPause ? "Jeda" : "Putar"}
+              </Button>
+              <Button
+                variant="tonal"
+                size="icon-md"
+                aria-label="Putar acak dari pustaka"
+                title="Putar acak dari pustaka"
+                onClick={handleShuffle}
+              >
+                <Icon name="shuffle" />
+              </Button>
+              <span className="text-label-large opacity-80">
+                {queue.length} lagu dalam antrean
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-auto flex flex-col gap-1 pt-2">
+          <SeekSlider
+            value={shownTime}
+            max={Math.max(shownDuration, 1)}
+            onSeek={seek}
+            disabled={!isCurrent}
+            ariaLabel="Posisi pemutaran lagu unggulan"
+          />
+          <div className="flex justify-between text-label-medium tabular-nums opacity-80">
+            <span>{formatDuration(shownTime)}</span>
+            <span>{formatDuration(shownDuration)}</span>
+          </div>
+        </div>
+      </div>
+    </article>
+  );
+}

@@ -1,0 +1,51 @@
+[package]
+name = "hibiki-20"
+version = "0.1.0"
+description = "A Tauri App"
+authors = ["you"]
+edition = "2024"
+
+# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+
+[lib]
+# The `_lib` suffix may seem redundant but it is necessary
+# to make the lib name unique and wouldn't conflict with the bin name.
+# This seems to be only an issue on Windows, see https://github.com/rust-lang/cargo/issues/8519
+name = "hibiki_20_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+# Audio is streamed by the local HTTP server in src/stream.rs, so the custom
+# `asset://` protocol (and its Linux GStreamer plugin) is not needed.
+# `devtools` lets the "Mode pengembangan" setting open Web Inspector in release builds too.
+tauri = { version = "2", features = ["devtools"] }
+tauri-plugin-opener = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tauri-plugin-dialog = "2.9.0"
+lofty = "0.26.0"
+walkdir = "3.1.1"
+rayon = "1.12.0"
+thiserror = "2.0.21"
+dirs = "7.0.0"
+blake3 = "1.8.9"
+rusqlite = { version = "0.44.0", features = ["bundled"] }
+base64 = "0.22.1"
+# HTTPS Range proxy for remote (YouTube Music) audio streams in stream.rs.
+ureq = { version = "2", default-features = false, features = ["tls"] }
+
+# MPRIS media controls on Linux (own implementation with SetPosition support).
+[target.'cfg(target_os = "linux")'.dependencies]
+zbus = "5"
+
+
+# Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = 3
+panic = "abort"
+strip = true

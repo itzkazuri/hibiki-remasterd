@@ -1,0 +1,426 @@
+use std::collections::HashMap;
+use std::io::{BufRead, BufReader, Write};
+use std::path::{Path, PathBuf};
+use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Mutex;
+
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+
+use crate::error::{AppError, AppResult};
+use crate::ffmpeg;
+use crate::stream::{AudioServer, RemoteSource};
+
+struct SidecarProcess {
+    child: Child,
+    stdin: ChildStdin,
+    stdout: BufReader<ChildStdout>,
+}
+
+impl SidecarProcess {
+    fn is_alive(&mut self) -> bool {
+        matches!(self.child.try_wait(), Ok(None))
+    }
+}
+
+pub struct YtMusicService {
+    process: Mutex<Option<SidecarProcess>>,
+    next_id: AtomicU64,
+    resource_dir: Option<PathBuf>,
+}
+
+#[derive(Debug, Deserialize)]
+struct RpcResponse {
+    #[allow(dead_code)]
+    id: Option<u64>,
+    result: Option<Value>,
+    error: Option<RpcError>,
+}
+
+#[derive(Debug, Deserialize)]
+struct RpcError {
+    #[allow(dead_code)]
+    code: String,
+    message: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct YtStreamInfo {
+    url: String,
+    #[serde(default)]
+    headers: HashMap<String, String>,
+    #[serde(default)]
+    content_type: String,
+    duration: Option<f64>,
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct YtStreamResult {
+    /// Localhost proxy URL (registered in `AudioServer` under the track id).
+    pub url: String,
+    pub duration: Option<f64>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct YtDownloadResult {
+    pub path: String,
+    pub file_name: String,
+    pub title: String,
+    pub artist: String,
+    pub album: String,
+    pub year: Option<String>,
+    pub duration: Option<f64>,
+}
+
+impl YtMusicService {
+    pub fn new(resource_dir: Option<PathBuf>) -> Self {
+        Self {
+            process: Mutex::new(None),
+            next_id: AtomicU64::new(1),
+            resource_dir,
+        }
+    }
+
+    fn resolve_services_dir(&self) -> Option<PathBuf> {
+        let mut candidates = Vec::new();
+        if let Ok(cwd) = std::env::current_dir() {
+            candidates.push(cwd.join("services"));
+            if let Some(parent) = cwd.parent() {
+                candidates.push(parent.join("services"));
+            }
+        }
+        if let Some(res) = &self.resource_dir {
+            candidates.push(res.join("services"));
+        }
+        let manifest_services = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .map(|p| p.join("services"));
+        if let Some(p) = manifest_services {
+            candidates.push(p);
+        }
+        candidates
+            .into_iter()
+            .find(|dir| {
+                dir.join(sidecar_executable_name()).is_file()
+                    || dir.join("ytmusic_sidecar.py").is_file()
+            })
+    }
+
+    fn resolve_sidecar(&self, services_dir: &Path) -> (PathBuf, Option<PathBuf>) {
+        let executable = services_dir.join(sidecar_executable_name());
+        if executable.is_file() {
+            return (executable, None);
+        }
+
+        let script = services_dir.join("ytmusic_sidecar.py");
+        #[cfg(target_os = "windows")]
+        let venv_python = services_dir.join(".venv/Scripts/python.exe");
+        #[cfg(not(target_os = "windows"))]
+        let venv_python = services_dir.join(".venv/bin/python");
+
+        if venv_python.is_file() {
+            return (venv_python, Some(script));
+        }
+        #[cfg(target_os = "windows")]
+        {
+            (PathBuf::from("python"), Some(script))
+        }
+        #[cfg(not(target_os = "windows"))]
+        {
+            (PathBuf::from("python3"), Some(script))
+        }
+    }
+
+    fn spawn_sidecar(&self) -> AppResult<SidecarProcess> {
+        let services_dir = self.resolve_services_dir().ok_or_else(|| {
+            AppError::NotFound("Folder services/ytmusic_sidecar.py tidak ditemukan.".to_string())
+        })?;
+        let (program, script) = self.resolve_sidecar(&services_dir);
+
+        let mut cmd = Command::new(&program);
+        if let Some(script) = script {
+            cmd.arg(script);
+        }
+        cmd.stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::inherit());
+
+        #[cfg(target_os = "windows")]
+        {
+            use std::os::windows::process::CommandExt;
+            cmd.creation_flags(0x0800_0000);
+        }
+
+        let mut child = cmd.spawn().map_err(|e| {
+            AppError::NotFound(format!(
+                "Gagal menjalankan Python sidecar ({}): {e}",
+                program.display()
+            ))
+        })?;
+
+        let stdin = child
+            .stdin
+            .take()
+            .ok_or_else(|| AppError::InvalidInput("Sidecar stdin tidak tersedia.".to_string()))?;
+        let stdout = child
+            .stdout
+            .take()
+            .ok_or_else(|| AppError::InvalidInput("Sidecar stdout tidak tersedia.".to_string()))?;
+
+        Ok(SidecarProcess {
+            child,
+            stdin,
+            stdout: BufReader::new(stdout),
+        })
+    }
+
+    pub fn call(&self, method: &str, params: Value) -> AppResult<Value> {
+        let mut guard = self
+            .process
+            .lock()
+            .map_err(|_| AppError::InvalidInput("Sidecar lock rusak.".to_string()))?;
+
+        let needs_spawn = match guard.as_mut() {
+            Some(proc) => !proc.is_alive(),
+            None => true,
+        };
+        if needs_spawn {
+            *guard = Some(self.spawn_sidecar()?);
+        }
+
+        let proc = guard.as_mut().expect("sidecar spawned above");
+        let id = self.next_id.fetch_add(1, Ordering::Relaxed);
+        let req = json!({
+            "id": id,
+            "method": method,
+            "params": params,
+        });
+        let line = serde_json::to_string(&req)
+            .map_err(|e| AppError::InvalidInput(format!("Gagal serialisasi RPC: {e}")))?;
+
+        if let Err(err) = writeln!(proc.stdin, "{line}").and_then(|_| proc.stdin.flush()) {
+            *guard = None;
+            return Err(AppError::Io(err));
+        }
+
+        let mut resp_line = String::new();
+        if let Err(err) = proc.stdout.read_line(&mut resp_line) {
+            *guard = None;
+            return Err(AppError::Io(err));
+        }
+        if resp_line.trim().is_empty() {
+            *guard = None;
+            return Err(AppError::InvalidInput(
+                "Python sidecar menutup koneksi tanpa respons.".to_string(),
+            ));
+        }
+
+        let resp: RpcResponse = serde_json::from_str(&resp_line).map_err(|e| {
+            AppError::InvalidInput(format!("Respons sidecar tidak valid: {e}"))
+        })?;
+        if let Some(err) = resp.error {
+            return Err(AppError::InvalidInput(err.message));
+        }
+        Ok(resp.result.unwrap_or(Value::Null))
+    }
+}
+
+fn sidecar_executable_name() -> &'static str {
+    #[cfg(target_os = "windows")]
+    {
+        "hibiki-ytmusic-sidecar.exe"
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        "hibiki-ytmusic-sidecar"
+    }
+}
+
+#[tauri::command]
+pub async fn ytmusic_search(
+    state: tauri::State<'_, YtMusicService>,
+    query: String,
+    filter: Option<String>,
+    limit: Option<u32>,
+) -> AppResult<Value> {
+    state.call(
+        "search",
+        json!({ "query": query, "filter": filter, "limit": limit.unwrap_or(20) }),
+    )
+}
+
+#[tauri::command]
+pub async fn ytmusic_home(
+    state: tauri::State<'_, YtMusicService>,
+    limit: Option<u32>,
+) -> AppResult<Value> {
+    state.call("get_home", json!({ "limit": limit.unwrap_or(8) }))
+}
+
+#[tauri::command]
+pub async fn ytmusic_mood_categories(state: tauri::State<'_, YtMusicService>) -> AppResult<Value> {
+    state.call("get_mood_categories", json!({}))
+}
+
+#[tauri::command]
+pub async fn ytmusic_mood_playlists(
+    state: tauri::State<'_, YtMusicService>,
+    params: String,
+) -> AppResult<Value> {
+    state.call("get_mood_playlists", json!({ "params": params }))
+}
+
+#[tauri::command]
+pub async fn ytmusic_get_playlist(
+    state: tauri::State<'_, YtMusicService>,
+    playlist_id: String,
+    limit: Option<u32>,
+) -> AppResult<Value> {
+    state.call(
+        "get_playlist",
+        json!({ "playlistId": playlist_id, "limit": limit.unwrap_or(100) }),
+    )
+}
+
+#[tauri::command]
+pub async fn ytmusic_get_album(
+    state: tauri::State<'_, YtMusicService>,
+    browse_id: String,
+) -> AppResult<Value> {
+    state.call("get_album", json!({ "browseId": browse_id }))
+}
+
+/// Resolves a YouTube Music track to a temporary audio URL (via `yt-dlp` in
+/// the Python sidecar) and registers it with the localhost stream proxy so the
+/// webview can play and seek it like a local file.
+#[tauri::command]
+pub async fn ytmusic_stream_url(
+    state: tauri::State<'_, YtMusicService>,
+    audio: tauri::State<'_, AudioServer>,
+    track_id: String,
+    video_id: String,
+) -> AppResult<YtStreamResult> {
+    let val = state.call("get_stream", json!({ "videoId": video_id }))?;
+    let info: YtStreamInfo = serde_json::from_value(val)
+        .map_err(|e| AppError::InvalidInput(format!("Format stream YouTube Music tidak valid: {e}")))?;
+    if !info.url.starts_with("https://") {
+        return Err(AppError::InvalidInput(
+            "URL audio YouTube Music tidak valid.".to_string(),
+        ));
+    }
+    let content_type = if info.content_type.is_empty() {
+        "audio/webm".to_string()
+    } else {
+        info.content_type
+    };
+    audio.register_remote(
+        track_id.clone(),
+        RemoteSource {
+            url: info.url,
+            headers: info.headers.into_iter().collect(),
+            content_type,
+        },
+    );
+    let url = audio.url_for(&track_id)?;
+    Ok(YtStreamResult {
+        url,
+        duration: info.duration,
+    })
+}
+
+/// Base folder for downloaded songs: the user's music directory + `Hibiki`
+/// (e.g. `~/Musik/Hibiki`, which the default library scan picks up).
+fn download_root() -> PathBuf {
+    let base = dirs::audio_dir()
+        .filter(|path| path.is_dir())
+        .or_else(|| {
+            dirs::home_dir().map(|home| {
+                let musik = home.join("Musik");
+                if musik.is_dir() {
+                    musik
+                } else {
+                    home.join("Music")
+                }
+            })
+        })
+        .unwrap_or_else(|| PathBuf::from("."));
+    base.join("Hibiki")
+}
+
+/// Downloads a YouTube Music song at the best available quality with
+/// `yt-dlp` + `ffmpeg` (m4a/AAC), embeds album/artist/title/cover metadata
+/// from the unofficial YouTube Music API, and saves it to `Musik/Hibiki`.
+#[tauri::command]
+pub async fn ytmusic_download_song(
+    state: tauri::State<'_, YtMusicService>,
+    video_id: String,
+) -> AppResult<YtDownloadResult> {
+    ffmpeg::require_ffmpeg()?;
+    let directory = download_root();
+    std::fs::create_dir_all(&directory)?;
+    let directory_text = directory.to_string_lossy().into_owned();
+    let val = state.call(
+        "download_song",
+        json!({ "videoId": video_id, "outputDir": directory_text }),
+    )?;
+    serde_json::from_value(val)
+        .map_err(|e| AppError::InvalidInput(format!("Format hasil unduhan tidak valid: {e}")))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::{Read, Write};
+    use std::net::TcpStream;
+
+    #[test]
+    fn download_root_points_to_hibiki_folder() {
+        assert_eq!(download_root().file_name().and_then(|n| n.to_str()), Some("Hibiki"));
+    }
+
+    /// Full chain: sidecar `get_stream` (yt-dlp) → `AudioServer` proxy → Range
+    /// fetch. Ignored by default because it needs network and `yt-dlp`.
+    #[test]
+    #[ignore = "requires network and yt-dlp"]
+    fn resolves_and_proxies_youtube_stream() {
+        let service = YtMusicService::new(None);
+        let audio = AudioServer::start().unwrap();
+        let val = service
+            .call("get_stream", json!({ "videoId": "dQw4w9WgXcQ" }))
+            .unwrap();
+        let info: YtStreamInfo = serde_json::from_value(val).unwrap();
+        assert!(info.url.starts_with("https://"));
+        audio.register_remote(
+            "ytmusic:test".to_string(),
+            RemoteSource {
+                url: info.url,
+                headers: info.headers.into_iter().collect(),
+                content_type: "audio/webm".to_string(),
+            },
+        );
+        let url = audio.url_for("ytmusic:test").unwrap();
+        let without_scheme = url.trim_start_matches("http://");
+        let (host, path) = without_scheme.split_once('/').unwrap();
+        let mut stream = TcpStream::connect(host).unwrap();
+        write!(
+            stream,
+            "GET /{path} HTTP/1.1\r\nHost: {host}\r\nRange: bytes=0-4095\r\n\r\n"
+        )
+        .unwrap();
+        let mut response = Vec::new();
+        stream.read_to_end(&mut response).unwrap();
+        let split = response
+            .windows(4)
+            .position(|window| window == b"\r\n\r\n")
+            .unwrap();
+        let headers = String::from_utf8_lossy(&response[..split]);
+        let body = &response[split + 4..];
+        assert!(headers.contains("206 Partial Content"), "headers: {headers}");
+        assert!(!body.is_empty(), "empty proxied body");
+        assert!(body.len() <= 4096);
+    }
+}
