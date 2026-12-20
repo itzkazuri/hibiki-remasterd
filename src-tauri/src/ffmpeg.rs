@@ -10,8 +10,8 @@ fn executable_name() -> &'static str {
     }
 }
 
-/// Candidate locations for the FFmpeg binary bundled by Tauri's externalBin.
-/// Windows NSIS installs sidecars next to the application executable; the
+/// Candidate locations for a bundled FFmpeg binary placed next to the app.
+/// Windows NSIS downloads FFmpeg into the install directory; the
 /// `resources`/`binaries` fallbacks cover other bundle layouts.
 fn bundled_candidates_for(executable: &Path) -> Vec<PathBuf> {
     let Some(directory) = executable.parent() else {
@@ -58,7 +58,7 @@ pub fn detect_ffmpeg() -> Option<String> {
 pub fn require_ffmpeg() -> AppResult<PathBuf> {
     locate_ffmpeg().ok_or_else(|| {
         AppError::NotFound(
-            "FFmpeg belum ditemukan. Pasang FFmpeg dan tambahkan ke PATH, atau gunakan installer Windows Hibiki yang sudah menyertakan FFmpeg, lalu mulai ulang Hibiki.".to_string(),
+            "FFmpeg belum ditemukan. Pasang FFmpeg dan tambahkan ke PATH, atau jalankan ulang installer Windows Hibiki dan centang opsi unduh FFmpeg, lalu mulai ulang Hibiki.".to_string(),
         )
     })
 }

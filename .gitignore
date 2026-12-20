@@ -23,6 +23,3 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
-
-# Downloaded FFmpeg binary for Windows NSIS builds (see scripts/fetch-ffmpeg.ps1)
-src-tauri/binaries/*.exe

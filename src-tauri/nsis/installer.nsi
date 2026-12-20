@@ -331,9 +331,9 @@ Function FfmpegOptionsPage
     Abort
   ${EndIf}
 
-  ${NSD_CreateLabel} 0 0 100% 28u "Hibiki membutuhkan FFmpeg untuk menyimpan lagu YouTube Music sebagai audio. Biarkan opsi ini tercentang jika FFmpeg belum terpasang di Windows."
+  ${NSD_CreateLabel} 0 0 100% 28u "Hibiki membutuhkan FFmpeg untuk menyimpan lagu YouTube Music sebagai audio. Installer akan mengunduh dan memasang FFmpeg untuk Anda (perlu koneksi internet)."
   Pop $0
-  ${NSD_CreateCheckbox} 0 36u 100% 12u "Pasang FFmpeg bersama Hibiki (disarankan)"
+  ${NSD_CreateCheckbox} 0 36u 100% 12u "Unduh dan pasang FFmpeg (disarankan)"
   Pop $FfmpegCheckbox
   ${If} $InstallFFmpeg == "1"
     ${NSD_Check} $FfmpegCheckbox
@@ -472,10 +472,57 @@ Section Install
     File /a "/oname={{this}}" "{{no-escape @key}}"
   {{/each}}
 
-  ; Optional bundled FFmpeg (checked by default on the components page)
+  ; Optional FFmpeg downloaded over the network during installation so the
+  ; installer itself stays small and the build does not need an FFmpeg binary.
   ${If} $InstallFFmpeg == "1"
-    File /a "/oname=ffmpeg.exe" "${TAURIDIR}/binaries/ffmpeg-x86_64-pc-windows-msvc.exe"
-    File /a "/oname=FFMPEG-LICENSE.txt" "${TAURIDIR}/binaries/FFMPEG-LICENSE.txt"
+    DetailPrint "Mengunduh FFmpeg (sekitar 114 MB)..."
+    InitPluginsDir
+    FileOpen $9 "$PLUGINSDIR\install-ffmpeg.ps1" w
+  FileWrite $9 `$$ErrorActionPreference = "Stop"$\r$\n`
+  FileWrite $9 `$$ProgressPreference = "SilentlyContinue"$\r$\n`
+  FileWrite $9 `$$exitCode = 0$\r$\n`
+  FileWrite $9 `$$installDir = $$args[0]$\r$\n`
+  FileWrite $9 `$$tempDir = Join-Path ([System.IO.Path]::GetTempPath()) ("hibiki-ffmpeg-" + [guid]::NewGuid().ToString("N"))$\r$\n`
+  FileWrite $9 `New-Item -ItemType Directory -Force -Path $$tempDir | Out-Null$\r$\n`
+  FileWrite $9 `try {$\r$\n`
+  FileWrite $9 `  [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.SecurityProtocolType]::Tls12$\r$\n`
+  FileWrite $9 `  $$url = "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip"$\r$\n`
+  FileWrite $9 `  $$zip = Join-Path $$tempDir "ffmpeg.zip"$\r$\n`
+  FileWrite $9 `  Invoke-WebRequest -Uri $$url -OutFile $$zip -UseBasicParsing$\r$\n`
+  FileWrite $9 `  Add-Type -AssemblyName System.IO.Compression$\r$\n`
+  FileWrite $9 `  Add-Type -AssemblyName System.IO.Compression.FileSystem$\r$\n`
+  FileWrite $9 `  $$archive = [System.IO.Compression.ZipFile]::OpenRead($$zip)$\r$\n`
+  FileWrite $9 `  try {$\r$\n`
+  FileWrite $9 `    $$entry = $$archive.Entries | Where-Object { $$_.FullName -match "/bin/ffmpeg\.exe$$" } | Select-Object -First 1$\r$\n`
+  FileWrite $9 `    if (-not $$entry) { throw "ffmpeg.exe tidak ditemukan di arsip" }$\r$\n`
+  FileWrite $9 `    $$target = Join-Path $$installDir "ffmpeg.exe"$\r$\n`
+  FileWrite $9 `    [System.IO.Compression.ZipFileExtensions]::ExtractToFile($$entry, $$target, $$true)$\r$\n`
+  FileWrite $9 `    $$licenseEntry = $$archive.Entries | Where-Object { $$_.FullName -match "/LICENSE$$" } | Select-Object -First 1$\r$\n`
+  FileWrite $9 `    if ($$licenseEntry) {$\r$\n`
+  FileWrite $9 `      [System.IO.Compression.ZipFileExtensions]::ExtractToFile($$licenseEntry, (Join-Path $$installDir "FFMPEG-LICENSE.txt"), $$true)$\r$\n`
+  FileWrite $9 `    }$\r$\n`
+  FileWrite $9 `  } finally {$\r$\n`
+  FileWrite $9 `    $$archive.Dispose()$\r$\n`
+  FileWrite $9 `  }$\r$\n`
+  FileWrite $9 `  $$size = (Get-Item -LiteralPath (Join-Path $$installDir "ffmpeg.exe")).Length$\r$\n`
+  FileWrite $9 `  if ($$size -lt 20MB) { throw "Ukuran ffmpeg.exe tidak valid" }$\r$\n`
+  FileWrite $9 `} catch {$\r$\n`
+  FileWrite $9 `  $$exitCode = 1$\r$\n`
+  FileWrite $9 `  Remove-Item -LiteralPath (Join-Path $$installDir "ffmpeg.exe") -Force -ErrorAction SilentlyContinue$\r$\n`
+  FileWrite $9 `  Remove-Item -LiteralPath (Join-Path $$installDir "FFMPEG-LICENSE.txt") -Force -ErrorAction SilentlyContinue$\r$\n`
+  FileWrite $9 `} finally {$\r$\n`
+  FileWrite $9 `  Remove-Item -LiteralPath $$tempDir -Recurse -Force -ErrorAction SilentlyContinue$\r$\n`
+  FileWrite $9 `}$\r$\n`
+  FileWrite $9 `exit $$exitCode$\r$\n`
+    FileClose $9
+    ExecWait '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File "$PLUGINSDIR\install-ffmpeg.ps1" "$INSTDIR"' $0
+    Delete "$PLUGINSDIR\install-ffmpeg.ps1"
+    ${If} $0 != 0
+      DetailPrint "Pengunduhan FFmpeg gagal."
+      MessageBox MB_ICONEXCLAMATION|MB_OK "FFmpeg gagal diunduh. Hibiki tetap terpasang; Anda dapat menjalankan ulang installer nanti saat terhubung ke internet." /SD IDOK
+    ${Else}
+      DetailPrint "FFmpeg berhasil dipasang."
+    ${EndIf}
   ${Else}
     Delete "$INSTDIR\ffmpeg.exe"
     Delete "$INSTDIR\FFMPEG-LICENSE.txt"

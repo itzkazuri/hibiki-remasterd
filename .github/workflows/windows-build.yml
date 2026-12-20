@@ -37,7 +37,5 @@ jobs:
           path: |
             src-tauri/target/release/bundle/nsis/*.exe
             src-tauri/target/release/hibiki-20.exe
-            src-tauri/target/release/ffmpeg.exe
-            src-tauri/target/release/FFMPEG-LICENSE.txt
             services/dist/hibiki-ytmusic-sidecar.exe
           if-no-files-found: error

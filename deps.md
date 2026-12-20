@@ -65,10 +65,11 @@ Use 64-bit Windows and install:
   **Add Python to PATH** enabled
 - Microsoft Edge WebView2 Runtime (normally already installed on Windows 10/11)
 
-FFmpeg for the Windows installer is downloaded automatically from the
+You do not need to install FFmpeg on the build machine or bundle it into the
+installer. During installation, the NSIS installer can download FFmpeg from the
 [gyan.dev FFmpeg builds](https://www.gyan.dev/ffmpeg/builds/) page
-(`ffmpeg-release-essentials.zip`); you do not need to install FFmpeg on the
-build machine or on end-user machines.
+(`ffmpeg-release-essentials.zip`) when the user keeps the FFmpeg checkbox
+checked (requires an internet connection during installation).
 
 In PowerShell, install the Rust Windows target and project dependencies:
 
@@ -89,14 +90,9 @@ From the repository root, run the build script:
 ./scripts/build-windows.ps1
 ```
 
-The script downloads the FFmpeg essentials build into
-`src-tauri/binaries/ffmpeg-x86_64-pc-windows-msvc.exe` if it is missing
-(`scripts/fetch-ffmpeg.ps1`; pass `-Force` to refresh), builds the sidecar and
-NSIS installer, and copies `ffmpeg.exe` + `FFMPEG-LICENSE.txt` next to the raw
-app executable. To build manually, run these steps instead:
+The script builds the sidecar and NSIS installer. To build manually, run:
 
 ```powershell
-./scripts/fetch-ffmpeg.ps1
 bun run tauri build --bundles nsis
 ```
 
@@ -115,15 +111,15 @@ and `yt-dlp`; a Python installation is not required on end-user machines.
 
 The NSIS installer uses the custom template at `src-tauri/nsis/installer.nsi`.
 During installation it shows a **Komponen tambahan** page with a checked-by-default
-checkbox **Pasang FFmpeg bersama Hibiki (disarankan)**. When checked, FFmpeg is
-installed as `ffmpeg.exe` next to `hibiki-20.exe` and used automatically by
-Hibiki, so end users do not need to install FFmpeg separately. If the checkbox is
-unchecked, Hibiki falls back to `ffmpeg.exe` from `PATH` (or shows an FFmpeg hint
-in **Pengaturan → Peralatan**). Unattended installs accept `/NOFFMPEG` to skip
-the bundled copy.
+checkbox **Unduh dan pasang FFmpeg (disarankan)**. When checked, the installer
+downloads FFmpeg essentials from gyan.dev over the network and extracts
+`ffmpeg.exe` next to `hibiki-20.exe`; Hibiki uses it automatically. If the
+checkbox is unchecked or the download fails, Hibiki falls back to `ffmpeg.exe`
+from `PATH` (or shows an FFmpeg hint in **Pengaturan → Peralatan**). Unattended
+installs accept `/NOFFMPEG` to skip the download.
 
 The installer registers an uninstaller (`uninstall.exe`, plus Add/Remove
-Programs entry) that removes the app, bundled FFmpeg, shortcuts, and audio file
+Programs entry) that removes the app, downloaded FFmpeg, shortcuts, and audio file
 associations. Open **Windows Settings → Apps → Installed apps → Hibiki →
 Uninstall** or run `%LOCALAPPDATA%\hibiki-20\uninstall.exe`.
 
@@ -160,9 +156,7 @@ gh run download "$RUN_ID" --name hibiki-windows --dir dist/windows
 cp dist/windows/hibiki-ytmusic-sidecar.exe services/dist/
 ```
 
-Then cross-compile the Windows app and NSIS installer locally. Make sure the
-FFmpeg payload is present first (run `pwsh ./scripts/fetch-ffmpeg.ps1` if
-`src-tauri/binaries/ffmpeg-x86_64-pc-windows-msvc.exe` is missing):
+Then cross-compile the Windows app and NSIS installer locally:
 
 ```bash
 rustup target add x86_64-pc-windows-msvc
