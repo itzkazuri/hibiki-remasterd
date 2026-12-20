@@ -24,6 +24,10 @@ export const useDevModeStore = create<DevModeState>((set, get) => ({
   init: async () => {
     if (get().initialized) return;
     set({ initialized: true });
+    if (!import.meta.env.DEV) {
+      set({ enabled: false });
+      return;
+    }
     try {
       const saved = await getSetting(DEV_MODE_SETTING);
       set({ enabled: saved === "true" });
@@ -44,6 +48,9 @@ export const useDevModeStore = create<DevModeState>((set, get) => ({
   },
 
   openDevTools: async () => {
+    if (!import.meta.env.DEV) {
+      throw new Error("DevTools dinonaktifkan pada build produksi.");
+    }
     if (!isTauri()) {
       throw new Error("DevTools hanya tersedia saat Hibiki berjalan sebagai aplikasi Tauri.");
     }

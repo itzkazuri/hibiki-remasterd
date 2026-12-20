@@ -12,6 +12,11 @@ use crate::error::{AppError, AppResult};
 use crate::ffmpeg;
 use crate::stream::{AudioServer, RemoteSource};
 
+/// Compiled Python sidecar embedded into the app executable by `build.rs`.
+/// Empty when `services/dist/` has no native sidecar for the target platform.
+const EMBEDDED_SIDECAR: &[u8] =
+    include_bytes!(concat!(env!("OUT_DIR"), "/embedded-sidecar.bin"));
+
 struct SidecarProcess {
     child: Child,
     stdin: ChildStdin,
@@ -135,11 +140,66 @@ impl YtMusicService {
         }
     }
 
+    fn extract_embedded_sidecar(&self) -> AppResult<PathBuf> {
+        let cache_dir = dirs::cache_dir()
+            .ok_or_else(|| {
+                AppError::NotFound("Folder cache aplikasi tidak ditemukan.".to_string())
+            })?
+            .join("hibiki-20");
+        std::fs::create_dir_all(&cache_dir)?;
+
+        let digest = blake3::hash(EMBEDDED_SIDECAR);
+        let hex = digest.to_hex();
+        let suffix = if cfg!(target_os = "windows") { ".exe" } else { "" };
+        let file_name = format!("hibiki-ytmusic-sidecar-{}{}", &hex.as_str()[..16], suffix);
+        let path = cache_dir.join(&file_name);
+
+        let already_present = path
+            .metadata()
+            .map(|meta| meta.is_file() && meta.len() == EMBEDDED_SIDECAR.len() as u64)
+            .unwrap_or(false);
+        if !already_present {
+            let tmp_path = cache_dir.join(format!("{file_name}.tmp-{}", std::process::id()));
+            std::fs::write(&tmp_path, EMBEDDED_SIDECAR)?;
+            #[cfg(unix)]
+            {
+                use std::os::unix::fs::PermissionsExt;
+                std::fs::set_permissions(&tmp_path, std::fs::Permissions::from_mode(0o755))?;
+            }
+            if path.is_file() {
+                let _ = std::fs::remove_file(&path);
+            }
+            std::fs::rename(&tmp_path, &path)?;
+        }
+
+        // Drop cached sidecar binaries from older builds.
+        if let Ok(entries) = std::fs::read_dir(&cache_dir) {
+            for entry in entries.flatten() {
+                let name = entry.file_name();
+                let name = name.to_string_lossy();
+                if name.starts_with("hibiki-ytmusic-sidecar-")
+                    && !name.contains(".tmp-")
+                    && name != file_name
+                {
+                    let _ = std::fs::remove_file(entry.path());
+                }
+            }
+        }
+
+        Ok(path)
+    }
+
     fn spawn_sidecar(&self) -> AppResult<SidecarProcess> {
-        let services_dir = self.resolve_services_dir().ok_or_else(|| {
-            AppError::NotFound("Folder services/ytmusic_sidecar.py tidak ditemukan.".to_string())
-        })?;
-        let (program, script) = self.resolve_sidecar(&services_dir);
+        let (program, script) = if !EMBEDDED_SIDECAR.is_empty() {
+            (self.extract_embedded_sidecar()?, None)
+        } else {
+            let services_dir = self.resolve_services_dir().ok_or_else(|| {
+                AppError::NotFound(
+                    "Folder services/ytmusic_sidecar.py tidak ditemukan.".to_string(),
+                )
+            })?;
+            self.resolve_sidecar(&services_dir)
+        };
 
         let mut cmd = Command::new(&program);
         if let Some(script) = script {
@@ -380,6 +440,18 @@ mod tests {
     #[test]
     fn download_root_points_to_hibiki_folder() {
         assert_eq!(download_root().file_name().and_then(|n| n.to_str()), Some("Hibiki"));
+    }
+
+    /// Verifies the embedded sidecar is extracted and answers RPC when the
+    /// native sidecar was built before this crate.
+    #[test]
+    fn embedded_sidecar_ping() {
+        if EMBEDDED_SIDECAR.is_empty() {
+            return;
+        }
+        let service = YtMusicService::new(None);
+        let val = service.call("ping", json!({})).unwrap();
+        assert_eq!(val["ok"], json!(true));
     }
 
     /// Full chain: sidecar `get_stream` (yt-dlp) → `AudioServer` proxy → Range

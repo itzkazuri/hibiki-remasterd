@@ -29,10 +29,16 @@ pub struct RemoteSource {
 
 #[derive(Clone, Debug)]
 enum AudioSource {
-    File(PathBuf),
+    /// Local file. `keep_on_rescan` protects files opened directly from the OS
+    /// (file association / argv) from being dropped when the library rescans.
+    File {
+        path: PathBuf,
+        keep_on_rescan: bool,
+    },
     Remote(RemoteSource),
 }
 
+#[derive(Clone)]
 pub struct AudioServer {
     port: u16,
     token: String,
@@ -52,8 +58,7 @@ impl AudioServer {
         let digest = blake3::hash(seed.as_bytes()).to_hex().to_string();
         let token = digest[..32].to_string();
 
-        let tracks: Arc<Mutex<HashMap<String, AudioSource>>> =
-            Arc::new(Mutex::new(HashMap::new()));
+        let tracks: Arc<Mutex<HashMap<String, AudioSource>>> = Arc::new(Mutex::new(HashMap::new()));
         let thread_tracks = Arc::clone(&tracks);
         let thread_token = token.clone();
 
@@ -83,16 +88,37 @@ impl AudioServer {
         })
     }
 
-    /// Replaces the local-file registry with the latest scan result, so only
-    /// files that belong to the user's music library can be streamed. Remote
-    /// (YouTube Music) entries stay registered because they expire on their own.
+    /// Replaces the library-file registry with the latest scan result, so only
+    /// files that belong to the user's music library (or were opened directly)
+    /// can be streamed. Remote (YouTube Music) entries stay registered because
+    /// they expire on their own.
     pub fn set_tracks(&self, tracks: &[Track]) {
         if let Ok(mut map) = self.tracks.lock() {
-            map.retain(|_, source| matches!(source, AudioSource::Remote(_)));
+            map.retain(|_, source| match source {
+                AudioSource::Remote(_) => true,
+                AudioSource::File { keep_on_rescan, .. } => *keep_on_rescan,
+            });
+            for track in tracks {
+                map.entry(track.id.clone())
+                    .or_insert_with(|| AudioSource::File {
+                        path: PathBuf::from(&track.path),
+                        keep_on_rescan: false,
+                    });
+            }
+        }
+    }
+
+    /// Registers local files opened through a file association or CLI argument.
+    /// They stay available even if the library folders are rescanned later.
+    pub fn add_local_tracks(&self, tracks: &[Track]) {
+        if let Ok(mut map) = self.tracks.lock() {
             for track in tracks {
                 map.insert(
                     track.id.clone(),
-                    AudioSource::File(PathBuf::from(&track.path)),
+                    AudioSource::File {
+                        path: PathBuf::from(&track.path),
+                        keep_on_rescan: true,
+                    },
                 );
             }
         }
@@ -216,6 +242,23 @@ fn parse_range(header: Option<&str>, len: u64) -> ByteRange {
     ByteRange::Partial { start, end }
 }
 
+/// Copies audio chunks with a larger buffer than `std::io::copy`'s default,
+/// reducing syscall/CPU overhead while keeping memory per stream tiny.
+fn copy_to_stream<R: Read, W: Write>(reader: &mut R, writer: &mut W) -> std::io::Result<u64> {
+    const BUFFER_SIZE: usize = 64 * 1024;
+    let mut buffer = [0u8; BUFFER_SIZE];
+    let mut total = 0u64;
+    loop {
+        let read = reader.read(&mut buffer)?;
+        if read == 0 {
+            break;
+        }
+        writer.write_all(&buffer[..read])?;
+        total += read as u64;
+    }
+    Ok(total)
+}
+
 fn write_text_response(stream: &mut TcpStream, status: &str, body: &str) {
     let response = format!(
         "HTTP/1.1 {status}\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\nCache-Control: no-store\r\n\r\n{body}",
@@ -314,7 +357,7 @@ fn handle_remote(
 
     if method == "GET" && status != 416 {
         let mut reader = response.into_reader();
-        let copy_result = std::io::copy(&mut reader, stream);
+        let copy_result = copy_to_stream(&mut reader, stream);
         let _ = stream.flush();
         if let Err(error) = copy_result {
             if error.kind() != std::io::ErrorKind::BrokenPipe
@@ -392,7 +435,7 @@ fn handle_connection(
     };
 
     let path = match source {
-        AudioSource::File(path) => path,
+        AudioSource::File { path, .. } => path,
         AudioSource::Remote(remote) => {
             return handle_remote(&mut stream, method, &remote, range_header.as_deref());
         }
@@ -440,7 +483,7 @@ fn handle_connection(
             file.seek(SeekFrom::Start(start))?;
         }
         let mut limited = file.take(length);
-        let copy_result = std::io::copy(&mut limited, &mut stream);
+        let copy_result = copy_to_stream(&mut limited, &mut stream);
         let _ = stream.flush();
         // A client that seeks mid-stream closes the socket before EOF; that is
         // an expected disconnect, not a server error.
@@ -526,8 +569,14 @@ mod tests {
             parse_range(Some("bytes=50-500"), 100),
             ByteRange::Partial { start: 50, end: 99 }
         );
-        assert_eq!(parse_range(Some("bytes=100-"), 100), ByteRange::Unsatisfiable);
-        assert_eq!(parse_range(Some("bytes=20-10"), 100), ByteRange::Unsatisfiable);
+        assert_eq!(
+            parse_range(Some("bytes=100-"), 100),
+            ByteRange::Unsatisfiable
+        );
+        assert_eq!(
+            parse_range(Some("bytes=20-10"), 100),
+            ByteRange::Unsatisfiable
+        );
         assert_eq!(parse_range(Some("items=0-5"), 100), ByteRange::Full);
     }
 
@@ -568,5 +617,24 @@ mod tests {
         assert!(server.url_for("unknown").is_err());
         let _ = fs::remove_dir_all(dir);
     }
-}
 
+    #[test]
+    fn opened_local_tracks_survive_library_rescan() {
+        let (opened_dir, opened) = temp_track("opened", b"opened");
+        let (library_dir, library) = temp_track("library", b"library");
+        let server = AudioServer::start().unwrap();
+
+        server.add_local_tracks(std::slice::from_ref(&opened));
+        server.set_tracks(std::slice::from_ref(&library));
+
+        assert!(server.url_for(&opened.id).is_ok());
+        assert!(server.url_for(&library.id).is_ok());
+
+        server.set_tracks(&[]);
+        assert!(server.url_for(&opened.id).is_ok());
+        assert!(server.url_for(&library.id).is_err());
+
+        let _ = fs::remove_dir_all(opened_dir);
+        let _ = fs::remove_dir_all(library_dir);
+    }
+}

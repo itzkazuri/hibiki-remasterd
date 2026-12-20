@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
-    "build:sidecar": "python services/build_sidecar.py",
+    "build:sidecar": "uv run --project services --extra build python services/build_sidecar.py",
     "build:tauri": "bun run build:sidecar && bun run build",
     "preview": "vite preview",
     "tauri": "tauri",

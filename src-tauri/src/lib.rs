@@ -1,14 +1,17 @@
 mod desktop_theme;
 mod error;
 mod ffmpeg;
+mod file_associations;
 mod library;
 mod lyrics_cache;
 mod media_controls;
+mod opened_files;
 mod storage;
 mod stream;
 mod ytmusic;
 
 use std::fs;
+use std::path::Path;
 
 use tauri::Manager;
 
@@ -18,15 +21,40 @@ use storage::Storage;
 use stream::AudioServer;
 use ytmusic::YtMusicService;
 
-/// Opens the WebView inspector (WebKitGTK) from the "Mode pengembangan" setting.
+/// Opens the WebView inspector from the "Mode pengembangan" setting.
+/// Disabled in production builds; only debug builds can open DevTools.
 #[tauri::command]
 fn open_devtools(webview: tauri::WebviewWindow) {
+    #[cfg(debug_assertions)]
     webview.open_devtools();
+    #[cfg(not(debug_assertions))]
+    let _ = webview;
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let initial_opened_files = opened_files::startup_paths();
     tauri::Builder::default()
+        .manage(opened_files::OpenedFilesState::new(initial_opened_files))
+        .plugin(
+            // The Tauri identifier ends with `.20`, which is not a valid D-Bus
+            // name segment; use a valid id for the Linux single-instance bus.
+            tauri_plugin_single_instance::Builder::new()
+                .dbus_id("com.itzkazuri.hibiki20")
+                .callback(|app, argv, cwd| {
+                    let paths = opened_files::collect_audio_paths(
+                        argv.iter().skip(1),
+                        Some(Path::new(&cwd)),
+                    );
+                    opened_files::notify_opened(app, paths);
+                    if let Some(window) = app.get_webview_window("main") {
+                        let _ = window.unminimize();
+                        let _ = window.show();
+                        let _ = window.set_focus();
+                    }
+                })
+                .build(),
+        )
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
@@ -50,6 +78,11 @@ pub fn run() {
             library::scan_music_folders,
             library::default_music_dir,
             library::read_cover_art,
+            opened_files::take_opened_files,
+            opened_files::open_audio_files,
+            file_associations::get_file_association_status,
+            file_associations::register_audio_file_associations,
+            file_associations::open_file_association_settings,
             lyrics_cache::read_lyrics_cache,
             lyrics_cache::write_lyrics_cache,
             lyrics_cache::lyrics_cache_path,

@@ -1,0 +1,62 @@
+name: Linux build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+
+      - uses: astral-sh/setup-uv@v5
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - name: Install Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential curl wget file libssl-dev \
+            libgtk-3-dev libwebkit2gtk-4.1-dev libsoup-3.0-dev \
+            librsvg2-dev libayatana-appindicator3-dev libxdo-dev rpm
+
+      - name: Install frontend dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Sync Python sidecar environment
+        run: uv sync --project services --extra build
+
+      - name: Build Linux app and packages
+        run: bun run tauri build --bundles deb rpm
+
+      - name: Verify executable and Linux packages
+        run: |
+          ls -lh src-tauri/target/release/hibiki-20
+          file src-tauri/target/release/hibiki-20
+          ls -lh src-tauri/target/release/bundle/deb/*.deb
+          ls -lh src-tauri/target/release/bundle/rpm/*.rpm
+
+      - name: Upload Linux executable and packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: hibiki-linux-x64
+          path: |
+            src-tauri/target/release/hibiki-20
+            src-tauri/target/release/bundle/deb/*.deb
+            src-tauri/target/release/bundle/rpm/*.rpm
+          if-no-files-found: error

@@ -1,16 +1,53 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 
-const MAX_CACHED_COVERS = 120;
+/**
+ * Thumbnails are small JPEG data URLs (~10-60 KB), but keeping hundreds of
+ * them in the webview still wastes memory on large libraries. Keep a small LRU
+ * window and serialize reads so fast scrolling does not spike memory/CPU.
+ */
+const MAX_CACHED_COVERS = 32;
+const MAX_CONCURRENT_LOADS = 3;
+
 const coverCache = new Map<string, string | null>();
 const pendingCovers = new Map<string, Promise<string | null>>();
 
+let activeLoads = 0;
+const waitQueue: Array<() => void> = [];
+
+function acquireSlot(): Promise<void> {
+  if (activeLoads < MAX_CONCURRENT_LOADS) {
+    activeLoads += 1;
+    return Promise.resolve();
+  }
+  return new Promise((resolve) => {
+    waitQueue.push(resolve);
+  });
+}
+
+function releaseSlot() {
+  const next = waitQueue.shift();
+  if (next) {
+    // Transfer ownership of the slot directly to the next waiter.
+    next();
+  } else {
+    activeLoads -= 1;
+  }
+}
+
 /** Returns `undefined` until the cover has been requested at least once. */
 export function getCachedCover(path: string): string | null | undefined {
-  return coverCache.get(path);
+  if (!coverCache.has(path)) return undefined;
+  const value = coverCache.get(path) ?? null;
+  // Refresh recency so visible cards stay cached while old ones are evicted.
+  coverCache.delete(path);
+  coverCache.set(path, value);
+  return value;
 }
 
 function rememberCover(path: string, cover: string | null) {
-  if (!coverCache.has(path) && coverCache.size >= MAX_CACHED_COVERS) {
+  if (coverCache.has(path)) {
+    coverCache.delete(path);
+  } else if (coverCache.size >= MAX_CACHED_COVERS) {
     const oldest = coverCache.keys().next().value;
     if (oldest !== undefined) coverCache.delete(oldest);
   }
@@ -18,7 +55,7 @@ function rememberCover(path: string, cover: string | null) {
 }
 
 export async function loadCoverArt(path: string): Promise<string | null> {
-  const cached = coverCache.get(path);
+  const cached = getCachedCover(path);
   if (cached !== undefined) return cached;
 
   const inFlight = pendingCovers.get(path);
@@ -29,19 +66,22 @@ export async function loadCoverArt(path: string): Promise<string | null> {
     return null;
   }
 
-  const request = invoke<string | null>("read_cover_art", { path })
-    .then((cover) => {
+  const request = (async () => {
+    await acquireSlot();
+    try {
+      const resolved = getCachedCover(path);
+      if (resolved !== undefined) return resolved;
+      const cover = await invoke<string | null>("read_cover_art", { path }).catch(() => null);
       rememberCover(path, cover);
       return cover;
-    })
-    .catch(() => {
-      rememberCover(path, null);
-      return null;
-    })
-    .finally(() => {
-      pendingCovers.delete(path);
-    });
+    } finally {
+      releaseSlot();
+    }
+  })();
 
   pendingCovers.set(path, request);
+  void request.finally(() => {
+    if (pendingCovers.get(path) === request) pendingCovers.delete(path);
+  });
   return request;
 }

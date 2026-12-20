@@ -19,9 +19,16 @@ const UserDataSection = lazy(() =>
     default: module.UserDataSection,
   })),
 );
-const DevelopmentSection = lazy(() =>
-  import("@/components/settings/development-section").then((module) => ({
-    default: module.DevelopmentSection,
+const DevelopmentSection = import.meta.env.DEV
+  ? lazy(() =>
+      import("@/components/settings/development-section").then((module) => ({
+        default: module.DevelopmentSection,
+      })),
+    )
+  : null;
+const SystemSection = lazy(() =>
+  import("@/components/settings/system-section").then((module) => ({
+    default: module.SystemSection,
   })),
 );
 const FfmpegSection = lazy(() =>
@@ -39,7 +46,7 @@ const AboutSection = lazy(() =>
  * Settings sections are a plain list so new pages (subtitle, video, ffmpeg,
  * shortcuts, …) can be appended later without touching the page shell.
  */
-const SECTIONS = [
+const ALL_SECTIONS = [
   {
     id: "tampilan",
     label: "Tampilan",
@@ -57,6 +64,12 @@ const SECTIONS = [
     label: "Data pengguna",
     description: "Folder musik & playlist",
     icon: "database",
+  },
+  {
+    id: "sistem",
+    label: "Integrasi sistem",
+    description: "Aplikasi default musik",
+    icon: "devices",
   },
   {
     id: "pengembangan",
@@ -78,7 +91,11 @@ const SECTIONS = [
   },
 ] as const;
 
-type SectionId = (typeof SECTIONS)[number]["id"];
+type SectionId = (typeof ALL_SECTIONS)[number]["id"];
+
+const SECTIONS = ALL_SECTIONS.filter(
+  (item) => import.meta.env.DEV || item.id !== "pengembangan",
+);
 
 export function SettingsPage() {
   const search = useSearch({ from: "/settings" });
@@ -165,7 +182,8 @@ export function SettingsPage() {
             {section === "tampilan" && <AppearanceSection />}
             {section === "pemutaran" && <PlaybackSection />}
             {section === "data" && <UserDataSection />}
-            {section === "pengembangan" && <DevelopmentSection />}
+            {DevelopmentSection && section === "pengembangan" && <DevelopmentSection />}
+            {section === "sistem" && <SystemSection />}
             {section === "peralatan" && <FfmpegSection />}
             {section === "tentang" && <AboutSection />}
           </Suspense>

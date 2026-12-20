@@ -53,7 +53,9 @@ export function FfmpegSection() {
         <div role="status" className="flex flex-col gap-1">
           <p className="text-body-medium text-error">FFmpeg belum terdeteksi.</p>
           <p className="text-body-medium text-on-surface-variant">
-            Pasang FFmpeg dan tambahkan folder `bin` ke PATH, lalu mulai ulang Hibiki.
+            Di Windows, pasang ulang Hibiki dan centang opsi FFmpeg di installer.
+            Di Linux, pasang FFmpeg dan tambahkan folder `bin` ke PATH, lalu mulai
+            ulang Hibiki.
           </p>
         </div>
       ) : (

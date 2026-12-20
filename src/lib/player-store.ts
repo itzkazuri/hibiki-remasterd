@@ -7,6 +7,7 @@ import { addListeningTime, fetchLastPlayedTrack, listeningStatToTrack, recordTra
 import { isMidiTrack, MidiPlayer } from "@/lib/midi-player";
 import { useStatsStore } from "@/lib/stats-store";
 import { prepareYtStream } from "@/lib/ytmusic";
+import { getCachedCover, loadCoverArt } from "@/lib/cover-cache";
 
 export type RepeatMode = "off" | "all" | "one";
 
@@ -302,10 +303,9 @@ function ensureAudio() {
     if (loadedTrackId !== current.id) return;
     stopStatsClock(true);
     const code = element.error?.code;
-    if (current.source === "youtube") {
-      // Drop the resolved stream so the next play attempt fetches a fresh URL.
-      loadedTrackId = null;
-    }
+    // Drop the loaded source so retrying reloads from scratch (and remote
+    // streams fetch a fresh URL) instead of replaying a stale failed buffer.
+    loadedTrackId = null;
     usePlayerStore.setState({
       isPlaying: false,
       loading: false,
@@ -523,34 +523,43 @@ async function startPlayback(track: Track) {
   }
 }
 
+/** Returns the cached cover immediately and fetches it in the background if needed. */
+function resolveLocalCover(track: Track, requestId: number): string | null {
+  const cached = getCachedCover(track.path);
+  if (cached !== undefined || !isTauri()) return cached ?? null;
+
+  void loadCoverArt(track.path)
+    .then((cover) => {
+      const state = usePlayerStore.getState();
+      if (requestId !== coverRequestId || state.current?.id !== track.id) return;
+      usePlayerStore.setState({ cover });
+      updateMediaSession();
+    })
+    .catch(() => {
+      // Cover art is optional; the gradient artwork stays as fallback.
+    });
+  return null;
+}
+
 function loadTrack(track: Track, index: number, queue: Track[]) {
   endStatsSession();
   coverRequestId += 1;
   const requestId = coverRequestId;
+  const cover =
+    track.source === "youtube"
+      ? (track.thumbnail ?? null)
+      : resolveLocalCover(track, requestId);
   usePlayerStore.setState({
     current: track,
     queue,
     index,
     currentTime: 0,
     duration: track.duration,
-    cover: track.source === "youtube" ? (track.thumbnail ?? null) : null,
+    cover,
     error: null,
     errorDetail: null,
   });
   updateMediaSession();
-
-  if (isTauri() && track.source !== "youtube") {
-    void invoke<string | null>("read_cover_art", { path: track.path })
-      .then((cover) => {
-        const state = usePlayerStore.getState();
-        if (requestId !== coverRequestId || state.current?.id !== track.id) return;
-        usePlayerStore.setState({ cover });
-        updateMediaSession();
-      })
-      .catch(() => {
-        // Cover art is optional; the gradient artwork stays as fallback.
-      });
-  }
 
   startPlayback(track);
 }
@@ -644,6 +653,10 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
         const track = listeningStatToTrack(lastPlayed);
         if (track) {
           const coverReq = ++coverRequestId;
+          const cover =
+            track.source === "youtube"
+              ? (track.thumbnail ?? null)
+              : resolveLocalCover(track, coverReq);
           set({
             current: track,
             queue: [track],
@@ -651,23 +664,11 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
             currentTime: 0,
             duration: track.duration,
             isPlaying: false,
-            cover: track.source === "youtube" ? (track.thumbnail ?? null) : null,
+            cover,
             error: null,
             errorDetail: null,
           });
           updateMediaSession();
-          if (isTauri() && track.source !== "youtube") {
-            void invoke<string | null>("read_cover_art", { path: track.path })
-              .then((cover) => {
-                const state = usePlayerStore.getState();
-                if (coverReq !== coverRequestId || state.current?.id !== track.id) return;
-                usePlayerStore.setState({ cover });
-                updateMediaSession();
-              })
-              .catch(() => {
-                // Cover art is optional.
-              });
-          }
         }
       }
     } catch {

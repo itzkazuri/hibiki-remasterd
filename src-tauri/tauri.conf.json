@@ -29,15 +29,286 @@
   "bundle": {
     "active": true,
     "targets": "all",
-    "resources": {
-      "../services/dist": "services/"
-    },
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ]
+    ],
+    "category": "Music",
+    "shortDescription": "Pemutar musik lokal dan YouTube Music",
+    "longDescription": "Hibiki memutar file audio lokal, menampilkan lirik, dan mendukung streaming YouTube Music.",
+    "fileAssociations": [
+      {
+        "ext": [
+          "mp3",
+          "mp2",
+          "mp1"
+        ],
+        "name": "MP3 Audio",
+        "description": "Berkas audio MP3",
+        "role": "Viewer",
+        "mimeType": "audio/mpeg"
+      },
+      {
+        "ext": [
+          "flac"
+        ],
+        "name": "FLAC Audio",
+        "description": "Berkas audio FLAC",
+        "role": "Viewer",
+        "mimeType": "audio/flac"
+      },
+      {
+        "ext": [
+          "wav"
+        ],
+        "name": "WAV Audio",
+        "description": "Berkas audio WAV",
+        "role": "Viewer",
+        "mimeType": "audio/wav"
+      },
+      {
+        "ext": [
+          "ogg",
+          "oga",
+          "opus",
+          "spx"
+        ],
+        "name": "Ogg Audio",
+        "description": "Berkas audio Ogg, Vorbis, Opus, atau Speex",
+        "role": "Viewer",
+        "mimeType": "audio/ogg"
+      },
+      {
+        "ext": [
+          "m4a",
+          "m4b",
+          "m4p"
+        ],
+        "name": "MP4 Audio",
+        "description": "Berkas audio M4A, M4B, atau M4P",
+        "role": "Viewer",
+        "mimeType": "audio/mp4"
+      },
+      {
+        "ext": [
+          "aac"
+        ],
+        "name": "AAC Audio",
+        "description": "Berkas audio AAC",
+        "role": "Viewer",
+        "mimeType": "audio/aac"
+      },
+      {
+        "ext": [
+          "wma"
+        ],
+        "name": "Windows Media Audio",
+        "description": "Berkas audio WMA",
+        "role": "Viewer",
+        "mimeType": "audio/x-ms-wma"
+      },
+      {
+        "ext": [
+          "aiff",
+          "aif"
+        ],
+        "name": "AIFF Audio",
+        "description": "Berkas audio AIFF",
+        "role": "Viewer",
+        "mimeType": "audio/x-aiff"
+      },
+      {
+        "ext": [
+          "ape"
+        ],
+        "name": "APE Audio",
+        "description": "Berkas audio APE",
+        "role": "Viewer",
+        "mimeType": "audio/x-ape"
+      },
+      {
+        "ext": [
+          "wv"
+        ],
+        "name": "WavPack Audio",
+        "description": "Berkas audio WavPack",
+        "role": "Viewer",
+        "mimeType": "audio/x-wavpack"
+      },
+      {
+        "ext": [
+          "mpc"
+        ],
+        "name": "Musepack Audio",
+        "description": "Berkas audio Musepack",
+        "role": "Viewer",
+        "mimeType": "audio/x-musepack"
+      },
+      {
+        "ext": [
+          "dsf",
+          "dff"
+        ],
+        "name": "DSD Audio",
+        "description": "Berkas audio DSF atau DFF",
+        "role": "Viewer",
+        "mimeType": "audio/x-dsf"
+      },
+      {
+        "ext": [
+          "mid",
+          "midi"
+        ],
+        "name": "MIDI",
+        "description": "Berkas MIDI",
+        "role": "Viewer",
+        "mimeType": "audio/midi"
+      },
+      {
+        "ext": [
+          "webm",
+          "weba"
+        ],
+        "name": "WebM Audio",
+        "description": "Berkas audio WebM",
+        "role": "Viewer",
+        "mimeType": "audio/webm"
+      },
+      {
+        "ext": [
+          "mka"
+        ],
+        "name": "Matroska Audio",
+        "description": "Berkas audio Matroska",
+        "role": "Viewer",
+        "mimeType": "audio/x-matroska"
+      },
+      {
+        "ext": [
+          "caf"
+        ],
+        "name": "Core Audio Format",
+        "description": "Berkas audio CAF",
+        "role": "Viewer",
+        "mimeType": "audio/x-caf"
+      },
+      {
+        "ext": [
+          "au",
+          "snd"
+        ],
+        "name": "Sun Audio",
+        "description": "Berkas audio AU atau SND",
+        "role": "Viewer",
+        "mimeType": "audio/basic"
+      },
+      {
+        "ext": [
+          "ac3"
+        ],
+        "name": "AC-3 Audio",
+        "description": "Berkas audio AC-3",
+        "role": "Viewer",
+        "mimeType": "audio/ac3"
+      },
+      {
+        "ext": [
+          "dts"
+        ],
+        "name": "DTS Audio",
+        "description": "Berkas audio DTS",
+        "role": "Viewer",
+        "mimeType": "audio/vnd.dts"
+      },
+      {
+        "ext": [
+          "amr"
+        ],
+        "name": "AMR Audio",
+        "description": "Berkas audio AMR",
+        "role": "Viewer",
+        "mimeType": "audio/amr"
+      },
+      {
+        "ext": [
+          "3gp",
+          "3g2"
+        ],
+        "name": "3GPP Audio",
+        "description": "Berkas audio 3GP atau 3G2",
+        "role": "Viewer",
+        "mimeType": "audio/3gpp"
+      },
+      {
+        "ext": [
+          "tta"
+        ],
+        "name": "True Audio",
+        "description": "Berkas audio TTA",
+        "role": "Viewer",
+        "mimeType": "audio/x-tta"
+      },
+      {
+        "ext": [
+          "tak"
+        ],
+        "name": "TAK Audio",
+        "description": "Berkas audio TAK",
+        "role": "Viewer",
+        "mimeType": "audio/x-tak"
+      },
+      {
+        "ext": [
+          "ofr",
+          "ofs"
+        ],
+        "name": "OptimFROG Audio",
+        "description": "Berkas audio OptimFROG",
+        "role": "Viewer",
+        "mimeType": "audio/x-ofr"
+      },
+      {
+        "ext": [
+          "ra",
+          "rm"
+        ],
+        "name": "RealAudio",
+        "description": "Berkas audio RealAudio",
+        "role": "Viewer",
+        "mimeType": "audio/vnd.rn-realaudio"
+      },
+      {
+        "ext": [
+          "voc"
+        ],
+        "name": "Creative Voice",
+        "description": "Berkas audio VOC",
+        "role": "Viewer",
+        "mimeType": "audio/x-voc"
+      },
+      {
+        "ext": [
+          "mod",
+          "xm",
+          "s3m",
+          "it"
+        ],
+        "name": "Tracker Module",
+        "description": "Berkas modul musik MOD, XM, S3M, atau IT",
+        "role": "Viewer",
+        "mimeType": "audio/x-mod"
+      }
+    ],
+    "linux": {
+      "deb": {
+        "desktopTemplate": "linux/hibiki.desktop.hbs"
+      },
+      "rpm": {
+        "desktopTemplate": "linux/hibiki.desktop.hbs"
+      }
+    }
   }
 }

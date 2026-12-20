@@ -11,8 +11,8 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/m3e/empty";
-import { TrackCard } from "@/components/home/track-card";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
+import { VirtualTrackGrid } from "@/components/music/virtual-track-grid";
 import { PlaylistNameDialog } from "@/components/playlist/playlist-name-dialog";
 import { useLibraryStore } from "@/lib/library-store";
 import { usePlayerStore } from "@/lib/player-store";
@@ -412,16 +412,7 @@ export function MusicPage() {
               </EmptyContent>
             </Empty>
           ) : (
-            <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6">
-              {filteredTracks.map((track) => (
-                <TrackCard
-                  key={track.id}
-                  track={track}
-                  queue={filteredTracks}
-                  inPlaylistId={selectedPlaylist?.id}
-                />
-              ))}
-            </div>
+            <VirtualTrackGrid tracks={filteredTracks} playlistId={selectedPlaylist?.id} />
           )}
         </>
       )}

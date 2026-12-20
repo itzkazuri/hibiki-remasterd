@@ -4,3 +4,5 @@ __pycache__/
 dist/*
 !dist/.gitkeep
 .pyinstaller/
+
+*.egg-info/

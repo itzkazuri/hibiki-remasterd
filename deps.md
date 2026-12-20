@@ -1,8 +1,57 @@
-# Windows build dependencies
+# Build dependencies
 
-Hibiki's Windows release contains a compiled YouTube Music sidecar. The
-distributed app does not need Python installed. Python is needed on the build
-machine to create that sidecar executable.
+Hibiki's release contains a compiled YouTube Music sidecar embedded directly
+inside the app executable. The distributed app does not need Python installed.
+Python is needed only on the build machine to create that sidecar executable;
+use [`uv`](https://docs.astral.sh/uv/) to install the pinned toolchain and
+dependencies (`services/.python-version` + `services/uv.lock`).
+
+## Linux build
+
+Install Rust, Bun, `uv`, FFmpeg, and the Tauri Linux system dependencies, then
+build a single self-contained app binary. On Fedora the native build headers
+are:
+
+```bash
+sudo dnf install -y gtk3-devel webkit2gtk4.1-devel libsoup3-devel \
+  librsvg2-devel openssl-devel
+```
+
+Then build:
+
+```bash
+bun install
+# Single executable only:
+bun run tauri build --no-bundle
+# Output: src-tauri/target/release/hibiki-20
+
+# With .deb and .rpm packages (registers audio file associations):
+bun run tauri build --bundles deb rpm
+```
+
+Tauri runs `bun run build:sidecar`, which uses `uv` to create
+`services/.venv`, compiles `services/ytmusic_sidecar.py` with PyInstaller, and
+embeds the resulting sidecar into the Rust binary at compile time. The final
+`hibiki-20` executable extracts and runs the sidecar from the user cache dir on
+demand, so no separate sidecar file is shipped. FFmpeg is still required on the
+end-user machine for downloads and audio conversion.
+
+### Linux audio file associations
+
+The `.deb` and `.rpm` packages install a `.desktop` entry with the supported
+audio MIME types and `Exec=... %F`, so Hibiki appears in **Open With** and can
+be selected as the default music app. If you run the standalone `hibiki-20`
+binary or an AppImage instead, open **Pengaturan → Integrasi sistem** and click
+**Daftarkan & jadikan default**; Hibiki writes a user desktop entry and calls
+`xdg-mime` to register the audio formats. Opening a file from the file manager
+forwards its path to the running window and starts playback.
+
+## Windows build dependencies
+
+Hibiki's Windows release contains a compiled YouTube Music sidecar embedded
+inside the app executable. The distributed app does not need Python installed.
+Python and `uv` are needed on the build machine to create that sidecar
+executable.
 
 ## Install on the Windows build machine
 
@@ -14,9 +63,12 @@ Use 64-bit Windows and install:
 - [Bun](https://bun.sh/)
 - [Python 3.10 or newer, 64-bit](https://www.python.org/downloads/), with
   **Add Python to PATH** enabled
-- [FFmpeg](https://ffmpeg.org/download.html), added to `PATH` (needed for
-  YouTube Music downloads and audio conversion)
 - Microsoft Edge WebView2 Runtime (normally already installed on Windows 10/11)
+
+FFmpeg for the Windows installer is downloaded automatically from the
+[gyan.dev FFmpeg builds](https://www.gyan.dev/ffmpeg/builds/) page
+(`ffmpeg-release-essentials.zip`); you do not need to install FFmpeg on the
+build machine or on end-user machines.
 
 In PowerShell, install the Rust Windows target and project dependencies:
 
@@ -25,32 +77,70 @@ rustup default stable-x86_64-pc-windows-msvc
 rustup target add x86_64-pc-windows-msvc
 bun install
 python -m pip install --upgrade pip
-python -m pip install -e ".\services[build]"
+python -m pip install --upgrade uv
+uv sync --project services --extra build
 ```
 
 ## Build the Windows installer
 
-From the repository root, run:
+From the repository root, run the build script:
 
 ```powershell
+./scripts/build-windows.ps1
+```
+
+The script downloads the FFmpeg essentials build into
+`src-tauri/binaries/ffmpeg-x86_64-pc-windows-msvc.exe` if it is missing
+(`scripts/fetch-ffmpeg.ps1`; pass `-Force` to refresh), builds the sidecar and
+NSIS installer, and copies `ffmpeg.exe` + `FFMPEG-LICENSE.txt` next to the raw
+app executable. To build manually, run these steps instead:
+
+```powershell
+./scripts/fetch-ffmpeg.ps1
 bun run tauri build --bundles nsis
 ```
 
 Tauri runs `build:tauri` before packaging. That command compiles
 `services/ytmusic_sidecar.py` and its Python dependencies into the standalone
-`hibiki-ytmusic-sidecar.exe`, then builds the frontend. The installer is written
+`hibiki-ytmusic-sidecar.exe`, embeds it into the Rust app executable during the
+Rust build, then builds the frontend. The installer is written
 under `src-tauri/target/release/bundle/nsis/` as an `.exe`. The app executable is
 under `src-tauri/target/release/hibiki-20.exe`.
 
 PyInstaller builds native binaries, so create the Windows `.exe` on Windows;
 building the same script on Linux produces a Linux executable instead. The
-generated sidecar is bundled from `services/dist/` and is launched directly by
-the Rust app. It includes `ytmusicapi`, `requests`, and `yt-dlp`; a Python
-installation is not required on end-user machines. FFmpeg must be installed on
-the end-user machine and available on `PATH` for download/conversion features.
-Hibiki checks `PATH` in **Pengaturan → Peralatan** and stops a download early
-with an FFmpeg message if the executable is unavailable. Restart Hibiki after
-installing FFmpeg or changing `PATH`.
+generated sidecar from `services/dist/` is embedded in the app executable and
+extracted to the user cache dir on demand. It includes `ytmusicapi`, `requests`,
+and `yt-dlp`; a Python installation is not required on end-user machines.
+
+The NSIS installer uses the custom template at `src-tauri/nsis/installer.nsi`.
+During installation it shows a **Komponen tambahan** page with a checked-by-default
+checkbox **Pasang FFmpeg bersama Hibiki (disarankan)**. When checked, FFmpeg is
+installed as `ffmpeg.exe` next to `hibiki-20.exe` and used automatically by
+Hibiki, so end users do not need to install FFmpeg separately. If the checkbox is
+unchecked, Hibiki falls back to `ffmpeg.exe` from `PATH` (or shows an FFmpeg hint
+in **Pengaturan → Peralatan**). Unattended installs accept `/NOFFMPEG` to skip
+the bundled copy.
+
+The installer registers an uninstaller (`uninstall.exe`, plus Add/Remove
+Programs entry) that removes the app, bundled FFmpeg, shortcuts, and audio file
+associations. Open **Windows Settings → Apps → Installed apps → Hibiki →
+Uninstall** or run `%LOCALAPPDATA%\hibiki-20\uninstall.exe`.
+
+### Windows audio file associations
+
+The NSIS installer registers Hibiki as an **Open with** handler for the
+supported audio formats (MP3, FLAC, WAV, M4A, OGG, Opus, WMA, AIFF, MIDI, and
+others). On Windows 10/11 the user can confirm Hibiki as the default music app
+from **Pengaturan → Integrasi sistem → Buka pengaturan aplikasi default** (or
+Windows Settings → Apps → Default apps). Opening a file while Hibiki is already
+running forwards the path to the existing window through the single-instance
+plugin and starts playback.
+
+Hibiki prefers the FFmpeg installed next to the app executable, then checks
+`PATH`, in **Pengaturan → Peralatan**. A download stops early with an FFmpeg
+message if the executable is unavailable. Restart Hibiki after installing FFmpeg
+or changing `PATH`.
 
 ## Start a Windows build from Linux
 
@@ -70,7 +160,9 @@ gh run download "$RUN_ID" --name hibiki-windows --dir dist/windows
 cp dist/windows/hibiki-ytmusic-sidecar.exe services/dist/
 ```
 
-Then cross-compile the Windows app and NSIS installer locally:
+Then cross-compile the Windows app and NSIS installer locally. Make sure the
+FFmpeg payload is present first (run `pwsh ./scripts/fetch-ffmpeg.ps1` if
+`src-tauri/binaries/ffmpeg-x86_64-pc-windows-msvc.exe` is missing):
 
 ```bash
 rustup target add x86_64-pc-windows-msvc
@@ -92,8 +184,10 @@ When no compiled sidecar exists, a development build can run the Python script
 directly. Install its runtime dependencies with:
 
 ```powershell
-python -m pip install -e .\services
+uv sync --project services
 ```
+
+(or `python -m pip install -e .\services` without `uv`).
 
 The fallback requires Python on `PATH`; packaged builds use the compiled
 sidecar. `yt-dlp` is embedded in the sidecar for packaged builds. For direct

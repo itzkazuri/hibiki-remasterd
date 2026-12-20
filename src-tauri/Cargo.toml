@@ -20,9 +20,10 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 # Audio is streamed by the local HTTP server in src/stream.rs, so the custom
 # `asset://` protocol (and its Linux GStreamer plugin) is not needed.
-# `devtools` lets the "Mode pengembangan" setting open Web Inspector in release builds too.
-tauri = { version = "2", features = ["devtools"] }
+# DevTools stays available in debug builds only; production releases omit it.
+tauri = { version = "2", features = [] }
 tauri-plugin-opener = "2"
+tauri-plugin-single-instance = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tauri-plugin-dialog = "2.9.0"
@@ -34,6 +35,8 @@ dirs = "7.0.0"
 blake3 = "1.8.9"
 rusqlite = { version = "0.44.0", features = ["bundled"] }
 base64 = "0.22.1"
+# Decode + downscale embedded cover art so the webview never holds full-size pictures.
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "gif", "webp", "bmp"] }
 # HTTPS Range proxy for remote (YouTube Music) audio streams in stream.rs.
 ureq = { version = "2", default-features = false, features = ["tls"] }
 

@@ -10,6 +10,7 @@ import { cn } from "@/lib/m3e/cn";
 import { useLibraryStore } from "@/lib/library-store";
 import { usePlaylistStore } from "@/lib/playlist-store";
 import { useDevModeStore } from "@/lib/dev-mode-store";
+import { setupOpenedAudioFiles } from "@/lib/opened-files";
 import { usePlayerStore } from "@/lib/player-store";
 import { useStatsStore } from "@/lib/stats-store";
 import { LoadingIndicator } from "@/components/m3e/loading-indicator";
@@ -60,9 +61,9 @@ export function AppShell() {
   useEffect(() => {
     void initLibrary();
     void initPlaylists();
-    void initPlayer();
     void initDevMode();
-    void initLastPlayed();
+    const playerReady = Promise.all([initPlayer(), initLastPlayed()]);
+    return setupOpenedAudioFiles(playerReady);
   }, [initLibrary, initPlaylists, initPlayer, initDevMode, initLastPlayed]);
 
   useEffect(() => {
@@ -112,7 +113,7 @@ export function AppShell() {
   }, []);
 
   useEffect(() => {
-    if (!devModeEnabled) return;
+    if (!import.meta.env.DEV || !devModeEnabled) return;
     const onKeyDown = (event: KeyboardEvent) => {
       const isShortcut =
         event.key === "F12" ||
@@ -126,6 +127,15 @@ export function AppShell() {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [devModeEnabled]);
+
+  useEffect(() => {
+    if (import.meta.env.DEV) return;
+    const onContextMenu = (event: MouseEvent) => {
+      event.preventDefault();
+    };
+    document.addEventListener("contextmenu", onContextMenu, { capture: true });
+    return () => document.removeEventListener("contextmenu", onContextMenu, { capture: true });
+  }, []);
 
   return (
     <div
