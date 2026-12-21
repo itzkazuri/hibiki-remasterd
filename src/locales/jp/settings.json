@@ -7,13 +7,34 @@
     "loading": "設定を読み込み中"
   },
   "sections": {
-    "appearance": { "label": "外観", "description": "テーマ、色、モーション" },
-    "playback": { "label": "再生", "description": "シャッフル、リピート、音量" },
-    "data": { "label": "ユーザーデータ", "description": "音楽フォルダとプレイリスト" },
-    "system": { "label": "システム連携", "description": "既定の音楽アプリ" },
-    "development": { "label": "開発", "description": "DevTools とデバッグ" },
-    "tools": { "label": "ツール", "description": "FFmpeg と音声ダウンロード" },
-    "about": { "label": "このアプリについて", "description": "アプリ情報" }
+    "appearance": {
+      "label": "外観",
+      "description": "テーマ、色、モーション"
+    },
+    "playback": {
+      "label": "再生",
+      "description": "シャッフル、リピート、音量"
+    },
+    "data": {
+      "label": "ユーザーデータ",
+      "description": "音楽フォルダとプレイリスト"
+    },
+    "system": {
+      "label": "システム連携",
+      "description": "既定の音楽アプリ"
+    },
+    "development": {
+      "label": "開発",
+      "description": "DevTools とデバッグ"
+    },
+    "tools": {
+      "label": "ツール",
+      "description": "FFmpeg と音声ダウンロード"
+    },
+    "about": {
+      "label": "このアプリについて",
+      "description": "アプリ情報"
+    }
   },
   "language": {
     "title": "言語",
@@ -187,8 +208,24 @@
     "checking": "FFmpeg を確認中…",
     "ready": "FFmpeg は使用可能です。",
     "missing": "FFmpeg がまだ検出されていません。",
-    "missingHelp": "Windows では Hibiki のインストーラーを再実行し、FFmpeg ダウンロードのオプションをチェックしたままにしてください（インターネット接続が必要です）。Linux では FFmpeg をインストールして bin フォルダーを PATH に追加し、Hibiki を再起動してください。",
-    "desktopOnly": "FFmpeg の検出は Hibiki をデスクトップアプリとして実行している場合に利用できます。"
+    "missingHelp": "Windows 10 バージョン 1803 以降では、ここから FFmpeg をダウンロードできます。Linux ではディストリビューションのパッケージマネージャーで FFmpeg をインストールし、そこでライセンス条項に同意してください。",
+    "licenseTitle": "GNU General Public License バージョン3",
+    "licenseIntro": "Gyan.dev の Windows ビルドは GPLv3 で配布されています。ダウンロード前に以下のライセンス全文をお読みください。",
+    "desktopOnly": "FFmpeg の検出は Hibiki をデスクトップアプリとして実行している場合に利用できます。",
+    "acceptLicense": "ダウンロードするビルドの FFmpeg ライセンス条項に同意します。",
+    "download": "FFmpeg をダウンロードしてインストール",
+    "downloading": "FFmpeg をダウンロード中…",
+    "unknownDistro": "Linux ディストリビューションを判別できません。パッケージマネージャーで FFmpeg をインストールし、ライセンス条項に同意してください。",
+    "distro": {
+      "void": "検出したディストリビューション: Void Linux",
+      "fedora": "検出したディストリビューション: Fedora",
+      "ubuntu": "検出したディストリビューション: Ubuntu 系 Linux",
+      "arch": "検出したディストリビューション: Arch 系 Linux",
+      "nix": "検出したディストリビューション: NixOS/Nix",
+      "gentoo": "検出したディストリビューション: Gentoo",
+      "other": "検出したディストリビューション: Linux"
+    },
+    "downloadProgress": "{{percent}}%"
   },
   "about": {
     "tagline": "バージョン {{version}} • 軽量な音楽・ビデオプレーヤー",

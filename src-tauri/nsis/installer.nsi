@@ -254,8 +254,6 @@ Page custom PageReinstall PageLeaveReinstall
 ; 5b. WebView2 Runtime requirement page (shown only when missing)
 Page custom WebView2RequirementPage WebView2RequirementPageLeave
 
-; 5c. Optional components page (FFmpeg checklist)
-Page custom FfmpegOptionsPage FfmpegOptionsPageLeave
 
 ; 6. Start menu shortcut page
 !if "${STARTMENUFOLDER}" != ""
@@ -319,9 +317,6 @@ LangString choowHowToInstall 0 ""
   !include "{{this}}"
 {{/each}}
 
-Var InstallFFmpeg
-Var FfmpegCheckbox
-Var FfmpegOption
 Var WebView2Available
 Var WebView2StatusLabel
 
@@ -400,45 +395,8 @@ Function WebView2RequirementPageLeave
   ${EndIf}
 FunctionEnd
 
-Function FfmpegOptionsPage
-  ${If} $PassiveMode = 1
-  ${OrIf} ${Silent}
-    Abort
-  ${EndIf}
-  !insertmacro MUI_HEADER_TEXT "Komponen tambahan" "FFmpeg untuk mengunduh dan mengonversi lagu YouTube Music."
-  nsDialogs::Create 1018
-  Pop $0
-  ${If} $0 == error
-    Abort
-  ${EndIf}
-
-  ${NSD_CreateLabel} 0 0 100% 28u "Hibiki membutuhkan FFmpeg untuk menyimpan lagu YouTube Music sebagai audio. Installer akan mengunduh dan memasang FFmpeg untuk Anda (perlu koneksi internet)."
-  Pop $0
-  ${NSD_CreateCheckbox} 0 36u 100% 12u "Unduh dan pasang FFmpeg (disarankan)"
-  Pop $FfmpegCheckbox
-  ${If} $InstallFFmpeg == "1"
-    ${NSD_Check} $FfmpegCheckbox
-  ${EndIf}
-
-  nsDialogs::Show
-FunctionEnd
-
-Function FfmpegOptionsPageLeave
-  ${NSD_GetState} $FfmpegCheckbox $0
-  ${If} $0 == ${BST_CHECKED}
-    StrCpy $InstallFFmpeg "1"
-  ${Else}
-    StrCpy $InstallFFmpeg "0"
-  ${EndIf}
-FunctionEnd
-
 Function .onInit
   ${GetParameters} $InstallerArgs
-  StrCpy $InstallFFmpeg "1"
-  ${GetOptions} $InstallerArgs "/NOFFMPEG" $FfmpegOption
-  ${IfNot} ${Errors}
-    StrCpy $InstallFFmpeg "0"
-  ${EndIf}
   ${GetOptions} $InstallerArgs "/P" $PassiveMode
   ${IfNot} ${Errors}
     StrCpy $PassiveMode 1
@@ -576,62 +534,6 @@ Section Install
     File /a "/oname={{this}}" "{{no-escape @key}}"
   {{/each}}
 
-  ; Optional FFmpeg downloaded over the network during installation so the
-  ; installer itself stays small and the build does not need an FFmpeg binary.
-  ${If} $InstallFFmpeg == "1"
-    DetailPrint "Mengunduh FFmpeg (sekitar 114 MB)..."
-    InitPluginsDir
-    FileOpen $9 "$PLUGINSDIR\install-ffmpeg.ps1" w
-  FileWrite $9 `$$ErrorActionPreference = "Stop"$\r$\n`
-  FileWrite $9 `$$ProgressPreference = "SilentlyContinue"$\r$\n`
-  FileWrite $9 `$$exitCode = 0$\r$\n`
-  FileWrite $9 `$$installDir = $$args[0]$\r$\n`
-  FileWrite $9 `$$tempDir = Join-Path ([System.IO.Path]::GetTempPath()) ("hibiki-ffmpeg-" + [guid]::NewGuid().ToString("N"))$\r$\n`
-  FileWrite $9 `New-Item -ItemType Directory -Force -Path $$tempDir | Out-Null$\r$\n`
-  FileWrite $9 `try {$\r$\n`
-  FileWrite $9 `  [System.Net.ServicePointManager]::SecurityProtocol = [System.Net.SecurityProtocolType]::Tls12$\r$\n`
-  FileWrite $9 `  $$url = "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip"$\r$\n`
-  FileWrite $9 `  $$zip = Join-Path $$tempDir "ffmpeg.zip"$\r$\n`
-  FileWrite $9 `  Invoke-WebRequest -Uri $$url -OutFile $$zip -UseBasicParsing$\r$\n`
-  FileWrite $9 `  Add-Type -AssemblyName System.IO.Compression$\r$\n`
-  FileWrite $9 `  Add-Type -AssemblyName System.IO.Compression.FileSystem$\r$\n`
-  FileWrite $9 `  $$archive = [System.IO.Compression.ZipFile]::OpenRead($$zip)$\r$\n`
-  FileWrite $9 `  try {$\r$\n`
-  FileWrite $9 `    $$entry = $$archive.Entries | Where-Object { $$_.FullName -match "/bin/ffmpeg\.exe$$" } | Select-Object -First 1$\r$\n`
-  FileWrite $9 `    if (-not $$entry) { throw "ffmpeg.exe tidak ditemukan di arsip" }$\r$\n`
-  FileWrite $9 `    $$target = Join-Path $$installDir "ffmpeg.exe"$\r$\n`
-  FileWrite $9 `    [System.IO.Compression.ZipFileExtensions]::ExtractToFile($$entry, $$target, $$true)$\r$\n`
-  FileWrite $9 `    $$licenseEntry = $$archive.Entries | Where-Object { $$_.FullName -match "/LICENSE$$" } | Select-Object -First 1$\r$\n`
-  FileWrite $9 `    if ($$licenseEntry) {$\r$\n`
-  FileWrite $9 `      [System.IO.Compression.ZipFileExtensions]::ExtractToFile($$licenseEntry, (Join-Path $$installDir "FFMPEG-LICENSE.txt"), $$true)$\r$\n`
-  FileWrite $9 `    }$\r$\n`
-  FileWrite $9 `  } finally {$\r$\n`
-  FileWrite $9 `    $$archive.Dispose()$\r$\n`
-  FileWrite $9 `  }$\r$\n`
-  FileWrite $9 `  $$size = (Get-Item -LiteralPath (Join-Path $$installDir "ffmpeg.exe")).Length$\r$\n`
-  FileWrite $9 `  if ($$size -lt 20MB) { throw "Ukuran ffmpeg.exe tidak valid" }$\r$\n`
-  FileWrite $9 `} catch {$\r$\n`
-  FileWrite $9 `  $$exitCode = 1$\r$\n`
-  FileWrite $9 `  Remove-Item -LiteralPath (Join-Path $$installDir "ffmpeg.exe") -Force -ErrorAction SilentlyContinue$\r$\n`
-  FileWrite $9 `  Remove-Item -LiteralPath (Join-Path $$installDir "FFMPEG-LICENSE.txt") -Force -ErrorAction SilentlyContinue$\r$\n`
-  FileWrite $9 `} finally {$\r$\n`
-  FileWrite $9 `  Remove-Item -LiteralPath $$tempDir -Recurse -Force -ErrorAction SilentlyContinue$\r$\n`
-  FileWrite $9 `}$\r$\n`
-  FileWrite $9 `exit $$exitCode$\r$\n`
-    FileClose $9
-    ExecWait '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File "$PLUGINSDIR\install-ffmpeg.ps1" "$INSTDIR"' $0
-    Delete "$PLUGINSDIR\install-ffmpeg.ps1"
-    ${If} $0 != 0
-      DetailPrint "Pengunduhan FFmpeg gagal."
-      MessageBox MB_ICONEXCLAMATION|MB_OK "FFmpeg gagal diunduh. Hibiki tetap terpasang; Anda dapat menjalankan ulang installer nanti saat terhubung ke internet." /SD IDOK
-    ${Else}
-      DetailPrint "FFmpeg berhasil dipasang."
-    ${EndIf}
-  ${Else}
-    Delete "$INSTDIR\ffmpeg.exe"
-    Delete "$INSTDIR\FFMPEG-LICENSE.txt"
-  ${EndIf}
-
   ; Create file associations
   {{#each file_associations as |association| ~}}
     {{#each association.ext as |ext| ~}}
@@ -742,6 +644,9 @@ Function un.onInit
   !insertmacro MUI_UNGETLANGUAGE
 
   ${un.GetParameters} $InstallerArgs
+  ; The confirmation page checks this by default so a normal uninstall removes
+  ; Hibiki's user data as well. The user can still clear it in that page.
+  StrCpy $DeleteAppDataCheckboxState 1
   ${GetOptions} $InstallerArgs "/P" $PassiveMode
   ${IfNot} ${Errors}
     StrCpy $PassiveMode 1
@@ -788,7 +693,7 @@ Section Uninstall
     Delete "$INSTDIR\\{{this}}"
   {{/each}}
 
-  ; Delete optional bundled FFmpeg
+  ; Clean FFmpeg files left by older installer versions.
   Delete "$INSTDIR\ffmpeg.exe"
   Delete "$INSTDIR\FFMPEG-LICENSE.txt"
 
@@ -845,6 +750,11 @@ Section Uninstall
     ${EndIf}
   ${EndIf}
 
+  ; Remove any remaining app-owned files in a custom install directory.
+  ${If} $UpdateMode <> 1
+    RMDir /r "$INSTDIR"
+  ${EndIf}
+
   ; Remove registry information for add/remove programs
   !if "${INSTALLMODE}" == "both"
     DeleteRegKey SHCTX "${UNINSTKEY}"
@@ -862,8 +772,7 @@ Section Uninstall
     DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${PRODUCTNAME}"
   ${EndIf}
 
-  ; Delete app data if the checkbox is selected
-  ; and if not updating
+  ; Remove Hibiki data when selected on the confirmation page; never during upgrades.
   ${If} $DeleteAppDataCheckboxState = 1
   ${AndIf} $UpdateMode <> 1
     ; Clear the install location $INSTDIR from registry
@@ -878,6 +787,8 @@ Section Uninstall
     SetShellVarContext current
     RmDir /r "$APPDATA\${BUNDLEID}"
     RmDir /r "$LOCALAPPDATA\${BUNDLEID}"
+    ; FFmpeg installed from Settings is stored in this app-owned directory.
+    RmDir /r "$LOCALAPPDATA\Hibiki"
   ${EndIf}
 
   !ifmacrodef NSIS_HOOK_POSTUNINSTALL

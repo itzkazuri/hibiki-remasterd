@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearch } from "@tanstack/react-router";
+import { invoke, isTauri } from "@tauri-apps/api/core";
 import { Icon } from "@/components/m3e/icon";
 import { LoadingIndicator } from "@/components/m3e/loading-indicator";
 import { cn } from "@/lib/m3e/cn";
@@ -66,15 +67,24 @@ const SECTIONS = ALL_SECTIONS.filter(
 export function SettingsPage() {
   const { t } = useTranslation("settings");
   const search = useSearch({ from: "/settings" });
-  const requestedSection = SECTIONS.find((item) => item.id === search.section)?.id;
+  const [showTools, setShowTools] = useState(true);
+  useEffect(() => {
+    if (!isTauri()) return;
+    void invoke<{ showPage: boolean }>("ffmpeg_settings_info")
+      .then((info) => setShowTools(info.showPage))
+      .catch(() => setShowTools(true));
+  }, []);
+  const sections = SECTIONS.filter((item) => item.id !== "peralatan" || showTools);
+  const requestedSection = sections.find((item) => item.id === search.section)?.id;
   const [section, setSection] = useState<SectionId>(requestedSection ?? "tampilan");
-  const activeSection = SECTIONS.find((item) => item.id === section) ?? SECTIONS[0];
+  const activeSection = sections.find((item) => item.id === section) ?? sections[0];
   const labelOf = (key: string) => t(`sections.${key}.label` as never);
   const descriptionOf = (key: string) => t(`sections.${key}.description` as never);
 
   useEffect(() => {
     if (requestedSection) setSection(requestedSection);
-  }, [requestedSection]);
+    else if (!sections.some((item) => item.id === section)) setSection(sections[0].id);
+  }, [requestedSection, section, sections]);
 
   return (
     <div className="flex w-full flex-col gap-6 px-6 py-6 lg:px-10 lg:py-8">
@@ -94,7 +104,7 @@ export function SettingsPage() {
           className="rounded-3xl bg-surface-container-low p-2"
         >
           <ul className="flex flex-col gap-0.5">
-            {SECTIONS.map((item) => {
+            {sections.map((item) => {
               const active = item.id === section;
               return (
                 <li key={item.id}>

@@ -19,7 +19,8 @@
   },
   "rateLimit": "Pemutaran langsung dari YouTube Music rawan terkena <strong>rate limit</strong>. Disarankan untuk <strong>mengunduh lagu</strong> lewat tombol unduh agar tersimpan permanen di folder <mono>Musik/Hibiki</mono> dengan kualitas terbaik beserta metadata album dan artisnya.",
   "notice": {
-    "openMusic": "Buka Music"
+    "openMusic": "Buka Music",
+    "openFfmpegSettings": "Atur FFmpeg di Pengaturan"
   },
   "detail": {
     "kindPlaylist": "Playlist YouTube Music",

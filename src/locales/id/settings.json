@@ -7,13 +7,34 @@
     "loading": "Memuat pengaturan"
   },
   "sections": {
-    "appearance": { "label": "Tampilan", "description": "Tema, warna, gerakan" },
-    "playback": { "label": "Pemutaran", "description": "Acak, ulangi, volume" },
-    "data": { "label": "Data pengguna", "description": "Folder musik & playlist" },
-    "system": { "label": "Integrasi sistem", "description": "Aplikasi default musik" },
-    "development": { "label": "Pengembangan", "description": "DevTools & debug" },
-    "tools": { "label": "Peralatan", "description": "FFmpeg dan unduhan audio" },
-    "about": { "label": "Tentang", "description": "Informasi aplikasi" }
+    "appearance": {
+      "label": "Tampilan",
+      "description": "Tema, warna, gerakan"
+    },
+    "playback": {
+      "label": "Pemutaran",
+      "description": "Acak, ulangi, volume"
+    },
+    "data": {
+      "label": "Data pengguna",
+      "description": "Folder musik & playlist"
+    },
+    "system": {
+      "label": "Integrasi sistem",
+      "description": "Aplikasi default musik"
+    },
+    "development": {
+      "label": "Pengembangan",
+      "description": "DevTools & debug"
+    },
+    "tools": {
+      "label": "Peralatan",
+      "description": "FFmpeg dan unduhan audio"
+    },
+    "about": {
+      "label": "Tentang",
+      "description": "Informasi aplikasi"
+    }
   },
   "language": {
     "title": "Bahasa",
@@ -187,8 +208,24 @@
     "checking": "Memeriksa FFmpeg…",
     "ready": "FFmpeg siap digunakan.",
     "missing": "FFmpeg belum terdeteksi.",
-    "missingHelp": "Di Windows, jalankan ulang installer Hibiki dan centang opsi unduh FFmpeg (memerlukan koneksi internet). Di Linux, pasang FFmpeg dan tambahkan folder bin ke PATH, lalu mulai ulang Hibiki.",
-    "desktopOnly": "Deteksi FFmpeg tersedia saat Hibiki berjalan sebagai aplikasi desktop."
+    "missingHelp": "Di Windows 10 versi 1803 ke atas, FFmpeg dapat diunduh dari sini. Di Linux, pasang FFmpeg melalui package manager distro dan setujui ketentuan lisensinya di sana.",
+    "licenseTitle": "GNU General Public License versi 3",
+    "licenseIntro": "Build Windows dari Gyan.dev didistribusikan dengan GPLv3. Baca lisensi lengkap di bawah sebelum mengunduh.",
+    "desktopOnly": "Deteksi FFmpeg tersedia saat Hibiki berjalan sebagai aplikasi desktop.",
+    "acceptLicense": "Saya menyetujui ketentuan lisensi FFmpeg dari build yang diunduh.",
+    "download": "Unduh dan pasang FFmpeg",
+    "downloading": "Mengunduh FFmpeg…",
+    "unknownDistro": "Distro Linux tidak dikenali. Pasang FFmpeg melalui package manager dan setujui ketentuan lisensinya.",
+    "distro": {
+      "void": "Distro terdeteksi: Void Linux",
+      "fedora": "Distro terdeteksi: Fedora",
+      "ubuntu": "Distro terdeteksi: Linux berbasis Ubuntu",
+      "arch": "Distro terdeteksi: Linux berbasis Arch",
+      "nix": "Distro terdeteksi: NixOS/Nix",
+      "gentoo": "Distro terdeteksi: Gentoo",
+      "other": "Distro terdeteksi: Linux"
+    },
+    "downloadProgress": "{{percent}}%"
   },
   "about": {
     "tagline": "Versi {{version}} • Pemutar musik & video ringan",

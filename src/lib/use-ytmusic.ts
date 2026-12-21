@@ -26,6 +26,7 @@ import {
 export type YtNotice = {
   kind: "success" | "error";
   text: string;
+  action?: "ffmpeg-settings";
 };
 
 export function useYtMusic() {
@@ -254,7 +255,9 @@ export function useYtMusic() {
       });
       void refreshLibrary();
     } catch (err) {
-      setNotice({ kind: "error", text: ytErrorText(err) });
+      const text = ytErrorText(err);
+      const ffmpegRelated = /ffmpeg/i.test(text);
+      setNotice({ kind: "error", text, ...(ffmpegRelated ? { action: "ffmpeg-settings" as const } : {}) });
     } finally {
       setDownloadingId(null);
     }

@@ -19,7 +19,8 @@
   },
   "rateLimit": "Direct playback from YouTube Music is prone to <strong>rate limits</strong>. We recommend <strong>downloading songs</strong> with the download button so they are saved permanently in the <mono>Music/Hibiki</mono> folder at the best quality with album and artist metadata.",
   "notice": {
-    "openMusic": "Open Music"
+    "openMusic": "Open Music",
+    "openFfmpegSettings": "Set up FFmpeg in Settings"
   },
   "detail": {
     "kindPlaylist": "YouTube Music playlist",

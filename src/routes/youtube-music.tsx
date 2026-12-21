@@ -66,6 +66,7 @@ export function YouTubeMusicPage() {
           notice={yt.notice}
           onDismiss={() => yt.setNotice(null)}
           onOpenMusic={() => void navigate({ to: "/music" })}
+          onOpenFfmpegSettings={() => void navigate({ to: "/settings", search: { section: "peralatan" } })}
         />
       )}
 

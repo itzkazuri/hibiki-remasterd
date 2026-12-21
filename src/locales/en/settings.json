@@ -210,8 +210,24 @@
     "checking": "Checking FFmpeg…",
     "ready": "FFmpeg is ready to use.",
     "missing": "FFmpeg is not detected yet.",
-    "missingHelp": "On Windows, re-run the Hibiki installer and keep the FFmpeg download option checked (requires an internet connection). On Linux, install FFmpeg, add its bin folder to PATH, then restart Hibiki.",
-    "desktopOnly": "FFmpeg detection is available when Hibiki runs as a desktop app."
+    "missingHelp": "On Windows, FFmpeg can be downloaded here on Windows 10 version 1803 or later. On Linux, install FFmpeg with your distribution package manager and accept its FFmpeg license terms there.",
+    "licenseTitle": "GNU General Public License version 3",
+    "licenseIntro": "The Windows build from Gyan.dev is distributed under GPLv3. Read the complete license below before downloading.",
+    "desktopOnly": "FFmpeg detection is available when Hibiki runs as a desktop app.",
+    "acceptLicense": "I accept the FFmpeg license terms from the downloaded build.",
+    "download": "Download and install FFmpeg",
+    "downloading": "Downloading FFmpeg…",
+    "unknownDistro": "Could not identify this Linux distribution. Install FFmpeg with your package manager and accept its license terms.",
+    "distro": {
+      "void": "Detected distribution: Void Linux",
+      "fedora": "Detected distribution: Fedora",
+      "ubuntu": "Detected distribution: Ubuntu-based Linux",
+      "arch": "Detected distribution: Arch-based Linux",
+      "nix": "Detected distribution: NixOS/Nix",
+      "gentoo": "Detected distribution: Gentoo",
+      "other": "Detected distribution: Linux"
+    },
+    "downloadProgress": "{{percent}}%"
   },
   "about": {
     "tagline": "Version {{version}} • Lightweight music & video player",

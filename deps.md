@@ -82,10 +82,12 @@ Use 64-bit Windows and install:
 - Microsoft Edge WebView2 Runtime (normally already installed on Windows 10/11)
 
 You do not need to install FFmpeg on the build machine or bundle it into the
-installer. During installation, the NSIS installer can download FFmpeg from the
-[gyan.dev FFmpeg builds](https://www.gyan.dev/ffmpeg/builds/) page
-(`ffmpeg-release-essentials.zip`) when the user keeps the FFmpeg checkbox
-checked (requires an internet connection during installation).
+installer. On supported Windows versions, Hibiki downloads FFmpeg from the
+[gyan.dev FFmpeg builds](https://www.gyan.dev/ffmpeg/builds/) page from
+**Settings → Tools** after accepting the FFmpeg license terms (requires an
+internet connection). Automatic download requires Windows 10 version 1803 or
+newer. On Linux, install FFmpeg through your distribution's package manager and
+accept its license terms there.
 
 In PowerShell, install the Rust Windows target and project dependencies:
 
@@ -137,16 +139,15 @@ WebView2 is missing. The window uses an opaque native frame on Windows: Windows
 11 gets DWM rounded corners without transparent corner cutouts, and Windows 10
 uses square corners without the default undecorated white border.
 
-During installation the installer also shows a **Komponen tambahan** page with a checked-by-default
-checkbox **Unduh dan pasang FFmpeg (disarankan)**. When checked, the installer
-downloads FFmpeg essentials from gyan.dev over the network and extracts
-`ffmpeg.exe` next to `hibiki-20.exe`; Hibiki uses it automatically. If the
-checkbox is unchecked or the download fails, Hibiki falls back to `ffmpeg.exe`
-from `PATH` (or shows an FFmpeg hint in **Pengaturan → Peralatan**). Unattended
-installs accept `/NOFFMPEG` to skip the download.
+FFmpeg can be downloaded in **Pengaturan → Peralatan** on Windows 10 version
+1803 or later after accepting its license terms. Hibiki stores the executable in
+the user's local data folder. On older Windows versions, or if the download is
+skipped or fails, Hibiki checks for `ffmpeg.exe` in `PATH`. On Linux, install
+FFmpeg with the distribution package manager and accept the package's license
+terms there.
 
 The installer registers an uninstaller (`uninstall.exe`, plus Add/Remove
-Programs entry) that removes the app, downloaded FFmpeg, shortcuts, and audio file
+Programs entry) that removes the app, shortcuts, and audio file
 associations. Open **Windows Settings → Apps → Installed apps → Hibiki →
 Uninstall** or run `%LOCALAPPDATA%\hibiki-20\uninstall.exe`.
 
@@ -160,10 +161,10 @@ Windows Settings → Apps → Default apps). Opening a file while Hibiki is alre
 running forwards the path to the existing window through the single-instance
 plugin and starts playback.
 
-Hibiki prefers the FFmpeg installed next to the app executable, then checks
-`PATH`, in **Pengaturan → Peralatan**. A download stops early with an FFmpeg
-message if the executable is unavailable. Restart Hibiki after installing FFmpeg
-or changing `PATH`.
+Hibiki prefers an FFmpeg managed by Hibiki, then checks the app's resource
+folders and `PATH`. **Pengaturan → Peralatan** reports detection status and
+provides the Windows download when supported. Restart Hibiki after installing
+FFmpeg or changing `PATH`.
 
 ## Start a Windows build from Linux
 

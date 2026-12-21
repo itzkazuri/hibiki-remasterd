@@ -27,10 +27,12 @@ export function YtNoticeBanner({
   notice,
   onDismiss,
   onOpenMusic,
+  onOpenFfmpegSettings,
 }: {
   notice: YtNotice;
   onDismiss: () => void;
   onOpenMusic: () => void;
+  onOpenFfmpegSettings: () => void;
 }) {
   const { t } = useTranslation(["youtube", "common"]);
   return (
@@ -51,6 +53,11 @@ export function YtNoticeBanner({
       {notice.kind === "success" && (
         <Button size="sm" variant="tonal" onClick={onOpenMusic}>
           {t("notice.openMusic")}
+        </Button>
+      )}
+      {notice.action === "ffmpeg-settings" && (
+        <Button size="sm" variant="tonal" onClick={onOpenFfmpegSettings}>
+          {t("notice.openFfmpegSettings")}
         </Button>
       )}
       <button

@@ -19,7 +19,8 @@
   },
   "rateLimit": "YouTube Music からの直接再生は<strong>レート制限</strong>を受けやすいです。ダウンロードボタンで<strong>曲をダウンロード</strong>すると、<mono>ミュージック/Hibiki</mono> フォルダに最高品質でアルバム・アーティストのメタデータ付きで保存されます。",
   "notice": {
-    "openMusic": "ミュージックを開く"
+    "openMusic": "ミュージックを開く",
+    "openFfmpegSettings": "設定で FFmpeg を設定"
   },
   "detail": {
     "kindPlaylist": "YouTube Music プレイリスト",
