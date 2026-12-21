@@ -1,0 +1,203 @@
+{
+  "page": {
+    "eyebrow": "Preferensi",
+    "title": "Pengaturan",
+    "description": "Kelola tampilan, pemutaran, dan data pengguna Hibiki.",
+    "navAria": "Bagian pengaturan",
+    "loading": "Memuat pengaturan"
+  },
+  "sections": {
+    "appearance": { "label": "Tampilan", "description": "Tema, warna, gerakan" },
+    "playback": { "label": "Pemutaran", "description": "Acak, ulangi, volume" },
+    "data": { "label": "Data pengguna", "description": "Folder musik & playlist" },
+    "system": { "label": "Integrasi sistem", "description": "Aplikasi default musik" },
+    "development": { "label": "Pengembangan", "description": "DevTools & debug" },
+    "tools": { "label": "Peralatan", "description": "FFmpeg dan unduhan audio" },
+    "about": { "label": "Tentang", "description": "Informasi aplikasi" }
+  },
+  "language": {
+    "title": "Bahasa",
+    "description": "Bahasa antarmuka Hibiki",
+    "aria": "Bahasa aplikasi"
+  },
+  "appearance": {
+    "intro": "Perubahan tema langsung diterapkan ke seluruh aplikasi.",
+    "reset": "Atur ulang tema",
+    "colorMode": {
+      "title": "Mode warna",
+      "description": "Terang, gelap, atau ikuti sistem operasi",
+      "light": "Terang",
+      "dark": "Gelap",
+      "system": "Sistem"
+    },
+    "themeColor": {
+      "title": "Warna tema",
+      "description": "Otomatis mengikuti warna desktop (Linux & Windows) atau atur bebas",
+      "autoTitle": "Deteksi otomatis desktop",
+      "autoAria": "Deteksi otomatis desktop",
+      "tauriOnly": "Tersedia di aplikasi desktop Tauri",
+      "scanning": "Memindai warna desktop...",
+      "active": "Aktif: {{source}} ({{primary}})",
+      "default": "Menggunakan warna default",
+      "custom": "Warna kustom aktif ({{primary}})",
+      "advancedTitle": "Opsi lanjutan warna",
+      "advancedDescription": "Pilih warna bebas, preset, varian skema, dan kontras",
+      "advancedAria": "Opsi lanjutan warna"
+    },
+    "customColor": {
+      "title": "Warna bebas",
+      "description": "Pilih warna apa saja atau gunakan palet cepat",
+      "pickTitle": "Pilih warna bebas",
+      "pickAria": "Pilih warna bebas",
+      "hexAria": "Kode warna hex",
+      "apply": "Terapkan",
+      "seedAria": "Warna {{name}}"
+    },
+    "seeds": {
+      "baseline": "Baseline",
+      "teal": "Teal",
+      "blue": "Biru",
+      "green": "Hijau",
+      "orange": "Oranye",
+      "red": "Merah",
+      "pink": "Pink",
+      "indigo": "Indigo"
+    },
+    "scheme": {
+      "title": "Varian & kontras skema",
+      "description": "Cara palet Material 3 dibentuk dan tingkat kontrasnya",
+      "standard": "Standar",
+      "medium": "Sedang",
+      "high": "Tinggi"
+    },
+    "motion": {
+      "title": "Gerakan (motion)",
+      "description": "Gaya animasi perpindahan dan transisi",
+      "expressive": "Expressive",
+      "standard": "Standar"
+    },
+    "shape": {
+      "title": "Kelengkungan sudut",
+      "description": "Sudut membulat pada kartu, tombol, dan dialog",
+      "scale": "Shape scale",
+      "square": "0.35× persegi",
+      "default": "1.00× default",
+      "round": "1.60× membulat"
+    }
+  },
+  "playback": {
+    "shuffleTitle": "Mode acak",
+    "shuffleDescription": "Putar lagu dalam antrean aktif secara acak",
+    "shuffleLabel": "Acak urutan pemutaran",
+    "shuffleHint": "Tombol acak di pemutar bawah akan mengikuti pengaturan ini.",
+    "shuffleAria": "Mode acak",
+    "repeatTitle": "Pengulangan",
+    "repeatDescription": "Perilaku saat lagu atau antrean selesai",
+    "repeatOff": "Mati",
+    "repeatAll": "Semua lagu",
+    "repeatOne": "Satu lagu",
+    "volumeTitle": "Volume",
+    "volumeDescription": "Volume disimpan dan dipulihkan saat aplikasi dibuka lagi",
+    "mediaSession": "Hibiki mendaftarkan lagu yang diputar ke <strong>Media Session</strong> sistem, sehingga tombol play/pause, berikutnya, dan sebelumnya di keyboard media atau panel desktop yang mendukungnya ikut berfungsi."
+  },
+  "userData": {
+    "folders": {
+      "title": "Folder musik",
+      "description": "Sumber lagu yang dipindai Hibiki — bisa lebih dari satu folder",
+      "stats_other": "{{folders}} folder terdaftar • {{tracks}} lagu • {{albums}} album • {{artists}} artis{{duration}}",
+      "none": "Belum ada folder musik yang dipilih.",
+      "folderLabel": "Folder musik {{index}}",
+      "removeAria": "Hapus folder {{folder}} dari pustaka",
+      "removeTitle": "Hapus folder dari pustaka",
+      "rescan": "Pindai ulang",
+      "add": "Tambah folder",
+      "removeNote": "Menghapus folder hanya mengeluarkan lagunya dari pustaka. File di perangkatmu tidak ikut terhapus.",
+      "browserNote": "Pemindaian folder tersedia saat Hibiki dijalankan sebagai aplikasi desktop (<mono>bun tauri dev</mono>)."
+    },
+    "playlists": {
+      "title": "Playlist",
+      "description": "Daftar putar yang tersimpan di perangkat",
+      "none": "Belum ada playlist tersimpan. Buat playlist di halaman Music lalu tambahkan lagu dari kartu lagu.",
+      "count_other": "{{count}} playlist tersimpan: {{names}}",
+      "manage": "Kelola playlist",
+      "deleteAll": "Hapus semua playlist"
+    },
+    "deleteAllDialog": {
+      "title": "Hapus semua playlist?",
+      "description": "Semua playlist beserta daftar lagu di dalamnya akan dihapus permanen. File musik dan folder musik tidak ikut terhapus.",
+      "confirm": "Hapus semua"
+    },
+    "storage": {
+      "title": "Penyimpanan data",
+      "description": "Data pengguna disimpan lokal di perangkat ini",
+      "body": "Folder musik, preferensi pemutar, playlist, dan statistik mendengarkan disimpan dalam basis data SQLite lokal. Lirik yang pernah diambil disimpan di satu file cache JSON di folder data pengguna, jadi Hibiki tidak perlu menghubungi LRCLIB berulang kali.",
+      "dbLocation": "Lokasi basis data",
+      "lyricsCache": "File cache lirik",
+      "loading": "Memuat lokasi…",
+      "desktopOnly": "Tersedia di aplikasi desktop"
+    }
+  },
+  "system": {
+    "title": "Aplikasi default musik",
+    "description": "Buka file audio dari file manager atau menu Open with",
+    "desktopOnly": "Integrasi file audio tersedia saat Hibiki berjalan sebagai aplikasi desktop.",
+    "checking": "Memeriksa pendaftaran aplikasi…",
+    "linuxDescription": "Hibiki mendaftarkan entri aplikasi dan asosiasi MIME di profil pengguna Linux, lalu menjadikannya penangan default untuk format audio yang didukung. File yang dibuka lewat klik ganda atau menu \"Buka dengan\" akan langsung diputar di Hibiki.",
+    "registered": "Hibiki sudah terdaftar untuk membuka file audio.",
+    "notRegistered": "Hibiki belum terdaftar di menu aplikasi pengguna.",
+    "register": "Daftarkan & jadikan default",
+    "updateDefault": "Perbarui & jadikan default",
+    "registering": "Mendaftarkan…",
+    "packageNote": "Paket <mono>.deb</mono> / <mono>.rpm</mono> sudah mendaftarkan asosiasi saat dipasang. Tombol ini berguna untuk binary tunggal atau AppImage.",
+    "registerSuccess": "Hibiki berhasil terdaftar sebagai pembuka file audio dan dijadikan aplikasi default untuk format yang didukung.",
+    "windowsDescription": "Installer Windows mendaftarkan Hibiki sebagai pembuka untuk format audio yang didukung, sehingga Hibiki muncul di menu \"Open with\". Windows 10/11 meminta kamu memilih aplikasi default sekali di Pengaturan; setelah itu klik ganda file audio akan membuka Hibiki.",
+    "openWindowsSettings": "Buka pengaturan aplikasi default",
+    "windowsFormatNote": "Pilih Hibiki untuk format seperti MP3, FLAC, WAV, M4A, OGG, dan MIDI.",
+    "otherPlatform": "Integrasi aplikasi default musik tersedia di Windows dan Linux."
+  },
+  "development": {
+    "title": "Mode pengembangan",
+    "description": "Alat debug untuk pengembangan Hibiki",
+    "enableLabel": "Aktifkan mode pengembangan",
+    "enableDescription": "Menampilkan tombol DevTools dan informasi debug di halaman ini, serta mengaktifkan pintasan <kbd>F12</kbd> / <kbd>Ctrl+Shift+I</kbd> untuk membuka Web Inspector.",
+    "devtoolsTitle": "WebView DevTools",
+    "devtoolsDescription": "Inspeksi elemen, konsol, dan jaringan aplikasi",
+    "open": "Buka DevTools",
+    "opening": "Membuka DevTools…",
+    "desktopHint": "Web Inspector dibuka di jendela terpisah. Selama mode ini aktif, pintasan F12 atau Ctrl+Shift+I juga bekerja di halaman mana pun.",
+    "browserHint": "DevTools hanya dapat dibuka saat Hibiki berjalan sebagai aplikasi Tauri, bukan di pratinjau peramban.",
+    "debugTitle": "Informasi debug",
+    "debugDescription": "Detail lingkungan untuk membantu pelaporan masalah",
+    "version": "Versi",
+    "versionValue": "{{version}} (Tauri)",
+    "versionBrowser": "{{version}} (pratinjau peramban)",
+    "uiBuild": "Build antarmuka",
+    "uiDev": "Vite pengembangan (HMR)",
+    "uiProd": "Produksi",
+    "runtime": "Runtime",
+    "runtimeTauri": "Tauri 2 • WebKitGTK (Linux)",
+    "runtimeBrowser": "Peramban web",
+    "dbLocation": "Lokasi basis data",
+    "unknown": "Tidak diketahui",
+    "browserStorage": "localStorage peramban",
+    "userAgent": "User agent"
+  },
+  "ffmpeg": {
+    "description": "Diperlukan untuk menyimpan lagu YouTube Music sebagai audio.",
+    "checking": "Memeriksa FFmpeg…",
+    "ready": "FFmpeg siap digunakan.",
+    "missing": "FFmpeg belum terdeteksi.",
+    "missingHelp": "Di Windows, jalankan ulang installer Hibiki dan centang opsi unduh FFmpeg (memerlukan koneksi internet). Di Linux, pasang FFmpeg dan tambahkan folder bin ke PATH, lalu mulai ulang Hibiki.",
+    "desktopOnly": "Deteksi FFmpeg tersedia saat Hibiki berjalan sebagai aplikasi desktop."
+  },
+  "about": {
+    "tagline": "Versi {{version}} • Pemutar musik & video ringan",
+    "description": "Hibiki membaca lagu langsung dari folder di perangkatmu, menampilkan judul, artis, album, sampul, dan durasi, lalu memutarnya lewat pemutar Material 3 Expressive di bagian bawah jendela.",
+    "featuresTitle": "Fitur saat ini",
+    "featuresDescription": "Ringkasan kemampuan Hibiki di versi ini",
+    "featureScan": "Memindai folder musik lokal dan membaca judul, artis, album, sampul, serta durasi.",
+    "featurePlayer": "Pemutar musik di bagian bawah jendela dengan progres, seek, volume, acak, dan ulangi.",
+    "featurePlaylists": "Playlist tersimpan di SQLite lokal dan bisa diisi dari kartu lagu mana pun.",
+    "featureTheme": "Tema Material 3 Expressive beserta title bar kustom di semua desktop environment."
+  }
+}

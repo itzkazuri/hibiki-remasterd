@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { wavePath } from "@/components/m3e/progress";
 import { cn } from "@/lib/m3e/cn";
 
@@ -25,8 +26,9 @@ export function SeekSlider({
   onSeek,
   disabled = false,
   isPlaying = true,
-  ariaLabel = "Posisi pemutaran",
+  ariaLabel,
 }: SeekSliderProps) {
+  const { t } = useTranslation("player");
   const trackRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const [dragValue, setDragValue] = useState<number | null>(null);
@@ -57,7 +59,7 @@ export function SeekSlider({
       ref={trackRef}
       role="slider"
       tabIndex={disabled ? -1 : 0}
-      aria-label={ariaLabel}
+      aria-label={ariaLabel ?? t("bar.seekAria")}
       aria-valuemin={0}
       aria-valuemax={Math.round(safeMax)}
       aria-valuenow={Math.round(shown)}

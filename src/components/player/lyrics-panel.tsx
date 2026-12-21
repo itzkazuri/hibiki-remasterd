@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef } from "react";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/m3e/button";
 import { Icon } from "@/components/m3e/icon";
 import { LoadingIndicator } from "@/components/m3e/loading-indicator";
@@ -9,6 +10,7 @@ import { formatDuration } from "@/lib/media";
 
 /** Right-side lyrics drawer; stays above the player bar so transport keeps working. */
 export function LyricsPanel() {
+  const { t } = useTranslation("player");
   const open = useLyricsStore((state) => state.open);
   const status = useLyricsStore((state) => state.status);
   const result = useLyricsStore((state) => state.result);
@@ -64,7 +66,7 @@ export function LyricsPanel() {
 
   return (
     <aside
-      aria-label="Lirik lagu"
+      aria-label={t("lyrics.aria")}
       aria-hidden={!open}
       inert={!open}
       className={cn(
@@ -74,9 +76,9 @@ export function LyricsPanel() {
     >
       <header className="flex items-start justify-between gap-3 border-b border-outline-variant/50 px-5 py-4">
         <div className="min-w-0">
-          <p className="text-label-large text-primary">Lirik</p>
+          <p className="text-label-large text-primary">{t("lyrics.eyebrow")}</p>
           <h2 className="truncate text-title-large" title={current?.title}>
-            {current ? current.title : "Belum ada lagu"}
+            {current ? current.title : t("lyrics.noTrack")}
           </h2>
           {current && (
             <p className="truncate text-body-medium text-on-surface-variant" title={current.artist}>
@@ -87,8 +89,8 @@ export function LyricsPanel() {
         <Button
           variant="ghost"
           size="icon-sm"
-          aria-label="Tutup lirik"
-          title="Tutup lirik"
+          aria-label={t("lyrics.close")}
+          title={t("lyrics.close")}
           onClick={closePanel}
         >
           <Icon name="close" />
@@ -99,11 +101,11 @@ export function LyricsPanel() {
         {status === "ready" && candidates.length > 1 && (
           <div className="mb-4 flex items-center justify-between gap-2 rounded-2xl bg-surface-container-highest px-3 py-2">
             <span className="min-w-0 truncate text-label-medium text-on-surface-variant">
-              {candidates.length} hasil pencarian LRCLIB
+              {t("lyrics.lrclibResults", { count: candidates.length })}
             </span>
             <Button variant="text" size="sm" onClick={backToCandidates}>
               <Icon name="arrow_back" />
-              Pilih hasil lain
+              {t("lyrics.chooseOther")}
             </Button>
           </div>
         )}
@@ -113,28 +115,30 @@ export function LyricsPanel() {
             <span className="flex size-14 items-center justify-center rounded-2xl bg-surface-container-highest text-on-surface-variant">
               <Icon name="lyrics" size={28} />
             </span>
-            <p className="text-title-medium text-on-surface">Belum ada lagu diputar</p>
+            <p className="text-title-medium text-on-surface">{t("lyrics.emptyTitle")}</p>
             <p className="text-body-medium text-on-surface-variant">
-              Putar lagu untuk mencari liriknya di LRCLIB.
+              {t("lyrics.emptyDescription")}
             </p>
           </div>
         ) : (status === "idle" || status === "loading") ? (
           <div role="status" className="flex h-full flex-col items-center justify-center gap-4 px-4 text-center">
             <LoadingIndicator size={48} />
-            <p className="text-body-large text-on-surface-variant">Mencari lirik di LRCLIB…</p>
+            <p className="text-body-large text-on-surface-variant">
+              {t("lyrics.searching")}
+            </p>
           </div>
         ) : status === "error" ? (
           <div role="alert" className="flex h-full flex-col items-center justify-center gap-4 px-4 text-center">
             <span className="flex size-14 items-center justify-center rounded-2xl bg-error-container text-on-error-container">
               <Icon name="cloud_off" size={28} />
             </span>
-            <p className="text-title-medium text-on-surface">Gagal memuat lirik</p>
+            <p className="text-title-medium text-on-surface">{t("lyrics.errorTitle")}</p>
             <p className="text-body-medium text-on-surface-variant">
-              {error ?? "Terjadi kesalahan saat menghubungi LRCLIB."}
+              {error ?? t("lyrics.errorFallback")}
             </p>
             <Button variant="tonal" size="sm" onClick={() => void load(current, { force: true })}>
               <Icon name="refresh" />
-              Coba lagi
+              {t("lyrics.retry")}
             </Button>
           </div>
         ) : status === "not-found" ? (
@@ -142,23 +146,21 @@ export function LyricsPanel() {
             <span className="flex size-14 items-center justify-center rounded-2xl bg-surface-container-highest text-on-surface-variant">
               <Icon name="lyrics" size={28} />
             </span>
-            <p className="text-title-medium text-on-surface">Lirik tidak ditemukan</p>
+            <p className="text-title-medium text-on-surface">{t("lyrics.notFoundTitle")}</p>
             <p className="text-body-medium text-on-surface-variant">
-              LRCLIB belum memiliki lirik untuk lagu ini, atau judul dan artisnya belum cocok
-              dengan data di LRCLIB.
+              {t("lyrics.notFoundDescription")}
             </p>
             <Button variant="tonal" size="sm" onClick={() => void load(current, { force: true })}>
               <Icon name="refresh" />
-              Cari lagi
+              {t("lyrics.searchAgain")}
             </Button>
           </div>
         ) : status === "candidates" ? (
           <div className="flex flex-col gap-4">
             <div className="rounded-2xl bg-secondary-container px-4 py-3 text-on-secondary-container">
-              <p className="text-title-medium">Pilih lirik yang cocok</p>
+              <p className="text-title-medium">{t("lyrics.candidatesTitle")}</p>
               <p className="mt-0.5 text-body-medium">
-                Hibiki menemukan {candidates.length} hasil pencarian LRCLIB untuk lagu ini.
-                Pilih yang paling sesuai.
+                {t("lyrics.candidatesDescription", { count: candidates.length })}
               </p>
             </div>
 
@@ -187,7 +189,7 @@ export function LyricsPanel() {
                             className="truncate text-body-small text-on-surface-variant"
                             title={subtitle}
                           >
-                            {subtitle || "Artis dan album tidak diketahui"}
+                            {subtitle || t("lyrics.unknownArtist")}
                           </p>
                         </div>
                         <span className="shrink-0 text-label-small text-on-surface-variant tabular-nums">
@@ -197,10 +199,10 @@ export function LyricsPanel() {
                       <div className="mt-2 flex flex-wrap items-center gap-2">
                         <span className="rounded-full bg-primary/12 px-2 py-0.5 text-label-small text-primary">
                           {candidate.instrumental
-                            ? "Instrumental"
+                            ? t("lyrics.badgeInstrumental")
                             : candidate.synced.length > 0
-                              ? "Tersinkron"
-                              : "Teks biasa"}
+                              ? t("lyrics.badgeSynced")
+                              : t("lyrics.badgePlain")}
                         </span>
                         {snippet && (
                           <span className="min-w-0 flex-1 truncate text-label-small text-on-surface-variant">
@@ -221,7 +223,7 @@ export function LyricsPanel() {
               onClick={() => void load(current, { force: true })}
             >
               <Icon name="refresh" />
-              Cari ulang di LRCLIB
+              {t("lyrics.searchAgainLrclib")}
             </Button>
           </div>
         ) : result?.instrumental ? (
@@ -229,9 +231,9 @@ export function LyricsPanel() {
             <span className="flex size-14 items-center justify-center rounded-2xl bg-secondary-container text-on-secondary-container">
               <Icon name="graphic_eq" size={28} />
             </span>
-            <p className="text-title-medium text-on-surface">Lagu instrumental</p>
+            <p className="text-title-medium text-on-surface">{t("lyrics.instrumentalTitle")}</p>
             <p className="text-body-medium text-on-surface-variant">
-              LRCLIB menandai lagu ini tidak memiliki lirik.
+              {t("lyrics.instrumentalDescription")}
             </p>
           </div>
         ) : hasSynced ? (
@@ -248,7 +250,7 @@ export function LyricsPanel() {
                   type="button"
                   onClick={() => seek(line.time)}
                   aria-current={active ? "true" : undefined}
-                  title="Klik untuk melompat ke bagian ini"
+                  title={t("lyrics.lineTitle")}
                   className={cn(
                     "rounded-xl px-3 py-2 text-left text-title-medium leading-snug transition-colors outline-none hover:bg-on-surface/8 focus-visible:ring-2 focus-visible:ring-primary",
                     active
@@ -272,9 +274,9 @@ export function LyricsPanel() {
             <span className="flex size-14 items-center justify-center rounded-2xl bg-surface-container-highest text-on-surface-variant">
               <Icon name="lyrics" size={28} />
             </span>
-            <p className="text-title-medium text-on-surface">Lirik tidak tersedia</p>
+            <p className="text-title-medium text-on-surface">{t("lyrics.unavailableTitle")}</p>
             <p className="text-body-medium text-on-surface-variant">
-              Data lirik dari LRCLIB kosong untuk lagu ini.
+              {t("lyrics.unavailableDescription")}
             </p>
           </div>
         )}
@@ -282,9 +284,9 @@ export function LyricsPanel() {
 
       {status === "ready" && result && !result.instrumental && hasAnyLyrics && (
         <footer className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-outline-variant/50 px-5 py-2.5 text-label-medium text-on-surface-variant">
-          <span>{hasSynced ? "Lirik tersinkron • klik baris untuk melompat" : "Lirik biasa"}</span>
+          <span>{hasSynced ? t("lyrics.footerSynced") : t("lyrics.footerPlain")}</span>
           <span aria-hidden>•</span>
-          <span>Sumber: LRCLIB</span>
+          <span>{t("lyrics.footerSource")}</span>
         </footer>
       )}
     </aside>

@@ -1,0 +1,90 @@
+{
+  "header": {
+    "eyebrow": "Music collection",
+    "title": "Music",
+    "summary_one": "Songs: {{tracks}} • {{duration}} • Folders: {{folders}}",
+    "summary_other": "Songs: {{tracks}} • {{duration}} • Folders: {{folders}}",
+    "noFolders": "No music folders selected yet"
+  },
+  "actions": {
+    "rescan": "Rescan",
+    "addFolder": "Add folder",
+    "chooseFolder": "Choose music folder"
+  },
+  "loading": {
+    "scanning": "Scanning music folders…"
+  },
+  "empty": {
+    "title": "No music yet",
+    "description": "Choose a folder containing songs on your device. Hibiki will read titles, artists, albums, and durations automatically."
+  },
+  "playlists": {
+    "title": "Playlists",
+    "new": "New playlist",
+    "allSongs": "All songs",
+    "emptyHint": "No playlists yet. Create one, then add songs from the options button (⋮) on a song card."
+  },
+  "filters": {
+    "sectionAria": "Filter and sort songs",
+    "searchPlaceholder": "Search titles, artists, or albums",
+    "searchAria": "Search songs",
+    "sortAzAria": "Sort Z–A",
+    "sortZaAria": "Sort A–Z",
+    "sortAzTitle": "Title order A–Z (click for Z–A)",
+    "sortZaTitle": "Title order Z–A (click for A–Z)",
+    "letterGroupAria": "Filter by title initial",
+    "allLetters": "All",
+    "other": "numbers or symbols",
+    "letterWithCount_one": "{{count}} song starting with {{letter}}",
+    "letterWithCount_other": "{{count}} songs starting with {{letter}}",
+    "letterEmpty": "No songs starting with {{letter}}"
+  },
+  "trackList": {
+    "allSongs": "All songs",
+    "filteredCount_one": "Showing {{shown}} of {{total}} song",
+    "filteredCount_other": "Showing {{shown}} of {{total}} songs",
+    "inPlaylist_one": "{{count}} song in playlist",
+    "inPlaylist_other": "{{count}} songs in playlist",
+    "ready_one": "{{count}} song ready to play",
+    "ready_other": "{{count}} songs ready to play",
+    "missing_one": "{{count}} song not found in the current folders",
+    "missing_other": "{{count}} songs not found in the current folders",
+    "rename": "Rename",
+    "delete": "Delete",
+    "playPlaylist": "Play playlist",
+    "playAll": "Play all"
+  },
+  "playlistEmpty": {
+    "title": "This playlist is still empty",
+    "description": "Add songs from the all songs list using the options button (⋮) on a song card.",
+    "showAll": "Show all songs"
+  },
+  "noMatches": {
+    "title": "No matching songs",
+    "description": "Try another keyword or choose a different starting letter.",
+    "clearFilters": "Clear filters"
+  },
+  "trackCard": {
+    "menuAria": "Options for {{title}}",
+    "menuTitle": "Song options",
+    "addToPlaylist": "Add to playlist",
+    "noPlaylists": "No playlists yet",
+    "added": "Added",
+    "removeFromPlaylist": "Remove from this playlist"
+  },
+  "nameDialog": {
+    "titleCreate": "New playlist",
+    "titleRename": "Rename playlist",
+    "descriptionCreate": "Create a playlist to group songs from your music folders.",
+    "descriptionRename": "Enter a new name for this playlist.",
+    "nameLabel": "Playlist name",
+    "placeholder": "Example: Favorites, Late night",
+    "create": "Create playlist",
+    "save": "Save"
+  },
+  "deleteDialog": {
+    "title": "Delete playlist “{{name}}”?",
+    "description": "The playlist will be permanently deleted. Music files on your device will not be removed.",
+    "confirm": "Delete playlist"
+  }
+}

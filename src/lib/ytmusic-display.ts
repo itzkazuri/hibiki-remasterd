@@ -4,6 +4,7 @@ import {
   type YtMusicItem,
   type YtSearchFilter,
 } from "@/lib/ytmusic";
+import { intlLocale, translate } from "@/lib/i18n";
 
 export const YT_MOOD_ORDER = [
   "Chill",
@@ -19,39 +20,42 @@ export const YT_MOOD_ORDER = [
   "Gaming",
 ];
 
-export const YT_MOOD_LABELS: Record<string, string> = {
-  Chill: "Bersantai",
-  Energize: "Mengisi energi",
-  Commute: "Perjalanan",
-  "Feel good": "Senang",
-  Sad: "Sedih",
-  Romance: "Romansa",
-  Workout: "Olahraga",
-  Party: "Pesta",
-  Sleep: "Tidur",
-  Focus: "Fokus",
-  Gaming: "Bermain game",
+const MOOD_KEYS: Record<string, string> = {
+  Chill: "chill",
+  Energize: "energize",
+  Commute: "commute",
+  "Feel good": "feelGood",
+  Sad: "sad",
+  Romance: "romance",
+  Workout: "workout",
+  Party: "party",
+  Sleep: "sleep",
+  Focus: "focus",
+  Gaming: "gaming",
 };
 
-export const YT_SECTION_LABELS: Record<string, string> = {
-  "Song mixes": "Mix lagu",
-  "Listen again": "Dengarkan lagi",
-  "Trending songs for you": "Lagu trending untukmu",
-  "Today's Indonesian Hits": "Hits Indonesia hari ini",
-  "Today's International hits": "Hits internasional hari ini",
-  "Trending community playlists": "Playlist komunitas trending",
-  "New releases": "Rilis baru",
-  Recaps: "Rekap",
-  "Mixed for you": "Campuran untukmu",
-  "Forgotten favorites": "Favorit yang terlupakan",
+const SECTION_KEYS: Record<string, string> = {
+  "Song mixes": "songMixes",
+  "Listen again": "listenAgain",
+  "Trending songs for you": "trendingSongsForYou",
+  "Today's Indonesian Hits": "todaysIndonesianHits",
+  "Today's International hits": "todaysInternationalHits",
+  "Trending community playlists": "trendingCommunityPlaylists",
+  "New releases": "newReleases",
+  Recaps: "recaps",
+  "Mixed for you": "mixedForYou",
+  "Forgotten favorites": "forgottenFavorites",
 };
 
-export const YT_SEARCH_FILTERS: { value: YtSearchFilter; label: string }[] = [
-  { value: "all", label: "Semua" },
-  { value: "songs", label: "Lagu" },
-  { value: "albums", label: "Album" },
-  { value: "artists", label: "Artis" },
-  { value: "playlists", label: "Playlist" },
+export const YT_SEARCH_FILTERS: {
+  value: YtSearchFilter;
+  labelKey: "filters.all" | "filters.songs" | "filters.albums" | "filters.artists" | "filters.playlists";
+}[] = [
+  { value: "all", labelKey: "filters.all" },
+  { value: "songs", labelKey: "filters.songs" },
+  { value: "albums", labelKey: "filters.albums" },
+  { value: "artists", labelKey: "filters.artists" },
+  { value: "playlists", labelKey: "filters.playlists" },
 ];
 
 const VIEW_COUNTS: Record<string, number> = {
@@ -73,18 +77,20 @@ export function sortYtMoods(moods: YtMoodCategory[]): YtMoodCategory[] {
 }
 
 export function ytSectionLabel(title: string): string {
-  return YT_SECTION_LABELS[title] ?? title;
+  const key = SECTION_KEYS[title];
+  return key ? translate(`youtube:sections.${key}`) : title;
 }
 
 export function ytMoodLabel(title: string): string {
-  return YT_MOOD_LABELS[title] ?? title;
+  const key = MOOD_KEYS[title];
+  return key ? translate(`youtube:moods.${key}`) : title;
 }
 
 export function ytTypeLabel(item: YtMusicItem): string {
-  if (item.videoId) return "Lagu";
-  if (item.playlistId) return "Playlist";
-  if (item.browseId?.startsWith("MPRE")) return "Album";
-  if (item.browseId) return "Artis";
+  if (item.videoId) return translate("youtube:types.song");
+  if (item.playlistId) return translate("youtube:types.playlist");
+  if (item.browseId?.startsWith("MPRE")) return translate("youtube:types.album");
+  if (item.browseId) return translate("youtube:types.artist");
   return item.resultType;
 }
 
@@ -93,22 +99,35 @@ export function formatYtViews(raw?: string | null): string | null {
   const text = raw.trim();
   const match = text.match(/^([\d.,]+)\s*([KMB])?/i);
   if (!match) {
-    return /view|pemutaran/i.test(text) ? text.replace(/views?/i, "pemutaran") : text;
+    return /view|pemutaran/i.test(text)
+      ? translate("youtube:views.count", {
+          value: text.replace(/\s*(views?|pemutaran)\s*/i, "").trim(),
+        })
+      : text;
   }
   const value = Number(match[1].replace(",", "."));
   if (!Number.isFinite(value)) return text;
   const suffix = match[2]?.toUpperCase();
   const full = value * (suffix ? VIEW_COUNTS[suffix] : 1);
-  const compact = (divisor: number, unit: string) => {
+  const locale = intlLocale();
+  const compact = (divisor: number, unitKey: string) => {
     const rounded = full / divisor;
     const digits = rounded >= 100 ? 0 : 1;
-    const display = rounded.toFixed(digits).replace(/\.0$/, "").replace(".", ",");
-    return `${display} ${unit} pemutaran`;
+    const display = new Intl.NumberFormat(locale, {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: digits,
+    }).format(rounded);
+    return translate("youtube:views.compact", {
+      value: display,
+      unit: translate(`youtube:views.${unitKey}`),
+    });
   };
-  if (full >= 1_000_000_000) return compact(1_000_000_000, "M");
-  if (full >= 1_000_000) return compact(1_000_000, "jt");
-  if (full >= 1_000) return compact(1_000, "rb");
-  return `${full} pemutaran`;
+  if (full >= 1_000_000_000) return compact(1_000_000_000, "billion");
+  if (full >= 1_000_000) return compact(1_000_000, "million");
+  if (full >= 1_000) return compact(1_000, "thousand");
+  return translate("youtube:views.count", {
+    value: new Intl.NumberFormat(locale).format(full),
+  });
 }
 
 export function ytRowSubtitle(item: YtMusicItem): string {
@@ -121,7 +140,10 @@ export function ytRowSubtitle(item: YtMusicItem): string {
 export function ytCardSubtitle(item: YtMusicItem): string {
   const description = item.description?.trim();
   if (description) return description;
-  if (item.videoId) return `Lagu • ${item.artists || "YouTube Music"}`;
+  if (item.videoId)
+    return translate("youtube:card.song", {
+      artist: item.artists || "YouTube Music",
+    });
   return [ytTypeLabel(item), item.artists].filter(Boolean).join(" • ");
 }
 

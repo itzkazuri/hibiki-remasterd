@@ -1,0 +1,226 @@
+{
+  "page": {
+    "eyebrow": "Preferences",
+    "title": "Settings",
+    "description": "Manage the look, playback, and user data of Hibiki.",
+    "navAria": "Settings sections",
+    "loading": "Loading settings"
+  },
+  "sections": {
+    "appearance": {
+      "label": "Appearance",
+      "description": "Theme, colors, motion"
+    },
+    "playback": {
+      "label": "Playback",
+      "description": "Shuffle, repeat, volume"
+    },
+    "data": {
+      "label": "User data",
+      "description": "Music folders & playlists"
+    },
+    "system": {
+      "label": "System integration",
+      "description": "Default music app"
+    },
+    "development": {
+      "label": "Development",
+      "description": "DevTools & debug"
+    },
+    "tools": {
+      "label": "Tools",
+      "description": "FFmpeg and audio downloads"
+    },
+    "about": {
+      "label": "About",
+      "description": "App information"
+    }
+  },
+  "language": {
+    "title": "Language",
+    "description": "Interface language of Hibiki",
+    "aria": "App language"
+  },
+  "appearance": {
+    "intro": "Theme changes are applied to the whole app immediately.",
+    "reset": "Reset theme",
+    "colorMode": {
+      "title": "Color mode",
+      "description": "Light, dark, or follow the operating system",
+      "light": "Light",
+      "dark": "Dark",
+      "system": "System"
+    },
+    "themeColor": {
+      "title": "Theme color",
+      "description": "Automatically follow the desktop color (Linux & Windows) or customize freely",
+      "autoTitle": "Desktop auto-detect",
+      "autoAria": "Desktop auto-detect",
+      "tauriOnly": "Available in the Tauri desktop app",
+      "scanning": "Scanning desktop colors...",
+      "active": "Active: {{source}} ({{primary}})",
+      "default": "Using the default color",
+      "custom": "Custom color active ({{primary}})",
+      "advancedTitle": "Advanced color options",
+      "advancedDescription": "Pick any color, presets, scheme variants, and contrast",
+      "advancedAria": "Advanced color options"
+    },
+    "customColor": {
+      "title": "Custom color",
+      "description": "Pick any color or use quick palettes",
+      "pickTitle": "Pick a custom color",
+      "pickAria": "Pick a custom color",
+      "hexAria": "Hex color code",
+      "apply": "Apply",
+      "seedAria": "{{name}} color"
+    },
+    "seeds": {
+      "baseline": "Baseline",
+      "teal": "Teal",
+      "blue": "Blue",
+      "green": "Green",
+      "orange": "Orange",
+      "red": "Red",
+      "pink": "Pink",
+      "indigo": "Indigo"
+    },
+    "scheme": {
+      "title": "Scheme variants & contrast",
+      "description": "How the Material 3 palette is shaped and its contrast level",
+      "standard": "Standard",
+      "medium": "Medium",
+      "high": "High"
+    },
+    "motion": {
+      "title": "Motion",
+      "description": "Animation style for transitions and movement",
+      "expressive": "Expressive",
+      "standard": "Standard"
+    },
+    "shape": {
+      "title": "Corner roundness",
+      "description": "Rounded corners on cards, buttons, and dialogs",
+      "scale": "Shape scale",
+      "square": "0.35× square",
+      "default": "1.00× default",
+      "round": "1.60× rounded"
+    }
+  },
+  "playback": {
+    "shuffleTitle": "Shuffle mode",
+    "shuffleDescription": "Play songs in the active queue in random order",
+    "shuffleLabel": "Shuffle playback order",
+    "shuffleHint": "The shuffle button in the bottom player follows this setting.",
+    "shuffleAria": "Shuffle mode",
+    "repeatTitle": "Repeat",
+    "repeatDescription": "Behavior when a song or the queue ends",
+    "repeatOff": "Off",
+    "repeatAll": "All songs",
+    "repeatOne": "One song",
+    "volumeTitle": "Volume",
+    "volumeDescription": "Volume is saved and restored when the app opens again",
+    "mediaSession": "Hibiki registers the playing song with the system <strong>Media Session</strong>, so play/pause, next, and previous buttons on media keys or compatible desktop panels also work."
+  },
+  "userData": {
+    "folders": {
+      "title": "Music folders",
+      "description": "Sources of songs scanned by Hibiki — more than one folder is supported",
+      "stats_one": "Folders: {{folders}} • Songs: {{tracks}} • Albums: {{albums}} • Artists: {{artists}}{{duration}}",
+      "stats_other": "Folders: {{folders}} • Songs: {{tracks}} • Albums: {{albums}} • Artists: {{artists}}{{duration}}",
+      "none": "No music folders selected yet.",
+      "folderLabel": "Music folder {{index}}",
+      "removeAria": "Remove folder {{folder}} from the library",
+      "removeTitle": "Remove folder from the library",
+      "rescan": "Rescan",
+      "add": "Add folder",
+      "removeNote": "Removing a folder only removes its songs from the library. Files on your device are not deleted.",
+      "browserNote": "Folder scanning is available when Hibiki runs as a desktop app (<mono>bun tauri dev</mono>)."
+    },
+    "playlists": {
+      "title": "Playlists",
+      "description": "Playlists saved on this device",
+      "none": "No saved playlists yet. Create playlists on the Music page and add songs from song cards.",
+      "count_one": "{{count}} saved playlist: {{names}}",
+      "count_other": "{{count}} saved playlists: {{names}}",
+      "manage": "Manage playlists",
+      "deleteAll": "Delete all playlists"
+    },
+    "deleteAllDialog": {
+      "title": "Delete all playlists?",
+      "description": "All playlists and their song lists will be permanently deleted. Music files and music folders are not affected.",
+      "confirm": "Delete all"
+    },
+    "storage": {
+      "title": "Data storage",
+      "description": "User data is stored locally on this device",
+      "body": "Music folders, player preferences, playlists, and listening statistics are stored in a local SQLite database. Fetched lyrics are kept in a single JSON cache file in the user data folder, so Hibiki does not need to contact LRCLIB repeatedly.",
+      "dbLocation": "Database location",
+      "lyricsCache": "Lyrics cache file",
+      "loading": "Loading location…",
+      "desktopOnly": "Available in the desktop app"
+    }
+  },
+  "system": {
+    "title": "Default music app",
+    "description": "Open audio files from the file manager or the Open with menu",
+    "desktopOnly": "Audio file integration is available when Hibiki runs as a desktop app.",
+    "checking": "Checking app registration…",
+    "linuxDescription": "Hibiki registers an application entry and MIME associations in the Linux user profile, then makes it the default handler for supported audio formats. Files opened by double-click or the \"Open with\" menu play directly in Hibiki.",
+    "registered": "Hibiki is registered to open audio files.",
+    "notRegistered": "Hibiki is not registered in the user's application menu yet.",
+    "register": "Register & set as default",
+    "updateDefault": "Update & set as default",
+    "registering": "Registering…",
+    "packageNote": "The <mono>.deb</mono> / <mono>.rpm</mono> packages already register associations when installed. This button is useful for standalone binaries or AppImage.",
+    "registerSuccess": "Hibiki was successfully registered as an audio file opener and set as the default app for supported formats.",
+    "windowsDescription": "The Windows installer registers Hibiki as an opener for supported audio formats, so Hibiki appears in the \"Open with\" menu. Windows 10/11 asks you to choose the default app once in Settings; after that, double-clicking an audio file opens Hibiki.",
+    "openWindowsSettings": "Open default apps settings",
+    "windowsFormatNote": "Choose Hibiki for formats such as MP3, FLAC, WAV, M4A, OGG, and MIDI.",
+    "otherPlatform": "Default music app integration is available on Windows and Linux."
+  },
+  "development": {
+    "title": "Development mode",
+    "description": "Debug tools for Hibiki development",
+    "enableLabel": "Enable development mode",
+    "enableDescription": "Shows the DevTools button and debug information on this page, and enables the <kbd>F12</kbd> / <kbd>Ctrl+Shift+I</kbd> shortcuts to open the Web Inspector.",
+    "devtoolsTitle": "WebView DevTools",
+    "devtoolsDescription": "Inspect app elements, console, and network",
+    "open": "Open DevTools",
+    "opening": "Opening DevTools…",
+    "desktopHint": "The Web Inspector opens in a separate window. While this mode is active, the F12 or Ctrl+Shift+I shortcuts also work on any page.",
+    "browserHint": "DevTools can only be opened while Hibiki runs as a Tauri app, not in the browser preview.",
+    "debugTitle": "Debug information",
+    "debugDescription": "Environment details to help with bug reports",
+    "version": "Version",
+    "versionValue": "{{version}} (Tauri)",
+    "versionBrowser": "{{version}} (browser preview)",
+    "uiBuild": "Interface build",
+    "uiDev": "Vite development (HMR)",
+    "uiProd": "Production",
+    "runtime": "Runtime",
+    "runtimeTauri": "Tauri 2 • WebKitGTK (Linux)",
+    "runtimeBrowser": "Web browser",
+    "dbLocation": "Database location",
+    "unknown": "Unknown",
+    "browserStorage": "Browser localStorage",
+    "userAgent": "User agent"
+  },
+  "ffmpeg": {
+    "description": "Required to save YouTube Music songs as audio.",
+    "checking": "Checking FFmpeg…",
+    "ready": "FFmpeg is ready to use.",
+    "missing": "FFmpeg is not detected yet.",
+    "missingHelp": "On Windows, re-run the Hibiki installer and keep the FFmpeg download option checked (requires an internet connection). On Linux, install FFmpeg, add its bin folder to PATH, then restart Hibiki.",
+    "desktopOnly": "FFmpeg detection is available when Hibiki runs as a desktop app."
+  },
+  "about": {
+    "tagline": "Version {{version}} • Lightweight music & video player",
+    "description": "Hibiki reads songs directly from folders on your device, displays titles, artists, albums, covers, and durations, then plays them through the Material 3 Expressive player at the bottom of the window.",
+    "featuresTitle": "Current features",
+    "featuresDescription": "Summary of Hibiki's capabilities in this version",
+    "featureScan": "Scans local music folders and reads titles, artists, albums, covers, and durations.",
+    "featurePlayer": "Music player at the bottom of the window with progress, seek, volume, shuffle, and repeat.",
+    "featurePlaylists": "Playlists saved in local SQLite and fillable from any song card.",
+    "featureTheme": "Material 3 Expressive theme with a custom title bar on every desktop environment."
+  }
+}

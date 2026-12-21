@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { invoke, isTauri } from "@tauri-apps/api/core";
+import { translate } from "@/lib/i18n";
 
 export type Playlist = {
   id: string;
@@ -24,7 +25,7 @@ type PlaylistState = {
   clearError: () => void;
 };
 
-const DESKTOP_ONLY = "Playlist hanya tersedia saat aplikasi berjalan di Tauri.";
+const desktopOnly = () => translate("errors:playlist.desktopOnly");
 
 export const usePlaylistStore = create<PlaylistState>((set, get) => ({
   playlists: [],
@@ -49,7 +50,7 @@ export const usePlaylistStore = create<PlaylistState>((set, get) => ({
 
   create: async (name) => {
     if (!isTauri()) {
-      set({ error: DESKTOP_ONLY });
+      set({ error: desktopOnly() });
       return null;
     }
     set({ error: null });
@@ -65,7 +66,7 @@ export const usePlaylistStore = create<PlaylistState>((set, get) => ({
 
   rename: async (playlistId, name) => {
     if (!isTauri()) {
-      set({ error: DESKTOP_ONLY });
+      set({ error: desktopOnly() });
       return null;
     }
     set({ error: null });
@@ -83,7 +84,7 @@ export const usePlaylistStore = create<PlaylistState>((set, get) => ({
 
   remove: async (playlistId) => {
     if (!isTauri()) {
-      set({ error: DESKTOP_ONLY });
+      set({ error: desktopOnly() });
       return false;
     }
     set({ error: null });
@@ -99,7 +100,7 @@ export const usePlaylistStore = create<PlaylistState>((set, get) => ({
 
   addTrack: async (playlistId, trackPath) => {
     if (!isTauri()) {
-      set({ error: DESKTOP_ONLY });
+      set({ error: desktopOnly() });
       return false;
     }
     set({ error: null });
@@ -120,7 +121,7 @@ export const usePlaylistStore = create<PlaylistState>((set, get) => ({
 
   removeTrack: async (playlistId, trackPath) => {
     if (!isTauri()) {
-      set({ error: DESKTOP_ONLY });
+      set({ error: desktopOnly() });
       return false;
     }
     set({ error: null });
@@ -141,7 +142,7 @@ export const usePlaylistStore = create<PlaylistState>((set, get) => ({
 
   clearAll: async () => {
     if (!isTauri()) {
-      set({ error: DESKTOP_ONLY });
+      set({ error: desktopOnly() });
       return false;
     }
     set({ error: null });

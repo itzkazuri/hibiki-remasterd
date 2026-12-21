@@ -1,4 +1,5 @@
 import type { Track } from "@/lib/media";
+import { intlLocale } from "@/lib/i18n";
 
 export type TrackSortOrder = "az" | "za";
 
@@ -9,7 +10,7 @@ export function normalizeText(value: string) {
   return value
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
-    .toLocaleLowerCase("id-ID")
+    .toLocaleLowerCase(intlLocale())
     .trim();
 }
 
@@ -18,7 +19,7 @@ export function trackLetter(track: Track) {
   const title = track.title.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   const first = Array.from(title).find((char) => /[\p{L}\p{N}]/u.test(char));
   if (!first) return OTHER_LETTER;
-  const upper = first.toLocaleUpperCase("id-ID");
+  const upper = first.toLocaleUpperCase(intlLocale());
   return /^[A-Z]$/.test(upper) ? upper : OTHER_LETTER;
 }
 
@@ -31,11 +32,11 @@ export function matchesQuery(track: Track, query: string) {
 }
 
 function compareTracks(a: Track, b: Track) {
-  const byTitle = normalizeText(a.title).localeCompare(normalizeText(b.title), "id-ID", {
+  const byTitle = normalizeText(a.title).localeCompare(normalizeText(b.title), intlLocale(), {
     numeric: true,
   });
   if (byTitle !== 0) return byTitle;
-  const byArtist = normalizeText(a.artist).localeCompare(normalizeText(b.artist), "id-ID");
+  const byArtist = normalizeText(a.artist).localeCompare(normalizeText(b.artist), intlLocale());
   if (byArtist !== 0) return byArtist;
   return a.path.localeCompare(b.path);
 }

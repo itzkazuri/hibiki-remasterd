@@ -1,4 +1,5 @@
 import { Suspense, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Outlet } from "@tanstack/react-router";
@@ -16,6 +17,7 @@ import { useStatsStore } from "@/lib/stats-store";
 import { LoadingIndicator } from "@/components/m3e/loading-indicator";
 
 export function AppShell() {
+  const { t } = useTranslation("common");
   const initLibrary = useLibraryStore((state) => state.init);
   const initPlaylists = usePlaylistStore((state) => state.init);
   const initPlayer = usePlayerStore((state) => state.init);
@@ -157,7 +159,7 @@ export function AppShell() {
                 role="status"
                 className="flex min-h-64 items-center justify-center text-on-surface-variant"
               >
-                <LoadingIndicator aria-label="Memuat halaman" />
+                <LoadingIndicator aria-label={t("actions.loadingPage")} />
               </div>
             }
           >

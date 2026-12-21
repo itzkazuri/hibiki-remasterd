@@ -1,0 +1,203 @@
+{
+  "page": {
+    "eyebrow": "環境設定",
+    "title": "設定",
+    "description": "Hibiki の外観、再生、ユーザーデータを管理します。",
+    "navAria": "設定セクション",
+    "loading": "設定を読み込み中"
+  },
+  "sections": {
+    "appearance": { "label": "外観", "description": "テーマ、色、モーション" },
+    "playback": { "label": "再生", "description": "シャッフル、リピート、音量" },
+    "data": { "label": "ユーザーデータ", "description": "音楽フォルダとプレイリスト" },
+    "system": { "label": "システム連携", "description": "既定の音楽アプリ" },
+    "development": { "label": "開発", "description": "DevTools とデバッグ" },
+    "tools": { "label": "ツール", "description": "FFmpeg と音声ダウンロード" },
+    "about": { "label": "このアプリについて", "description": "アプリ情報" }
+  },
+  "language": {
+    "title": "言語",
+    "description": "Hibiki の表示言語",
+    "aria": "アプリの言語"
+  },
+  "appearance": {
+    "intro": "テーマの変更はアプリ全体にすぐに反映されます。",
+    "reset": "テーマをリセット",
+    "colorMode": {
+      "title": "カラーモード",
+      "description": "ライト、ダーク、またはオペレーティングシステムに従う",
+      "light": "ライト",
+      "dark": "ダーク",
+      "system": "システム"
+    },
+    "themeColor": {
+      "title": "テーマカラー",
+      "description": "デスクトップの色に自動で合わせる（Linux・Windows）か自由に設定",
+      "autoTitle": "デスクトップの自動検出",
+      "autoAria": "デスクトップの自動検出",
+      "tauriOnly": "Tauri デスクトップアプリで利用可能",
+      "scanning": "デスクトップの色をスキャン中...",
+      "active": "有効：{{source}}（{{primary}}）",
+      "default": "既定の色を使用中",
+      "custom": "カスタムカラーを適用中（{{primary}}）",
+      "advancedTitle": "詳細なカラーオプション",
+      "advancedDescription": "自由な色、プリセット、スキームのバリエーション、コントラストを選択",
+      "advancedAria": "詳細なカラーオプション"
+    },
+    "customColor": {
+      "title": "カスタムカラー",
+      "description": "任意の色を選ぶかクイックパレットを使用",
+      "pickTitle": "カスタムカラーを選択",
+      "pickAria": "カスタムカラーを選択",
+      "hexAria": "16 進カラーコード",
+      "apply": "適用",
+      "seedAria": "{{name}} の色"
+    },
+    "seeds": {
+      "baseline": "Baseline",
+      "teal": "ティール",
+      "blue": "ブルー",
+      "green": "グリーン",
+      "orange": "オレンジ",
+      "red": "レッド",
+      "pink": "ピンク",
+      "indigo": "インディゴ"
+    },
+    "scheme": {
+      "title": "スキームのバリエーションとコントラスト",
+      "description": "Material 3 パレットの生成方法とコントラストの強さ",
+      "standard": "標準",
+      "medium": "中",
+      "high": "高"
+    },
+    "motion": {
+      "title": "モーション",
+      "description": "移動と遷移のアニメーションスタイル",
+      "expressive": "Expressive",
+      "standard": "標準"
+    },
+    "shape": {
+      "title": "角の丸み",
+      "description": "カード、ボタン、ダイアログの角の丸み",
+      "scale": "Shape scale",
+      "square": "0.35× 角ばる",
+      "default": "1.00× 標準",
+      "round": "1.60× 丸い"
+    }
+  },
+  "playback": {
+    "shuffleTitle": "シャッフルモード",
+    "shuffleDescription": "現在のキュー内の曲をランダムな順序で再生",
+    "shuffleLabel": "再生順をシャッフル",
+    "shuffleHint": "下部プレーヤーのシャッフルボタンはこの設定に従います。",
+    "shuffleAria": "シャッフルモード",
+    "repeatTitle": "リピート",
+    "repeatDescription": "曲またはキューが終了したときの動作",
+    "repeatOff": "オフ",
+    "repeatAll": "すべての曲",
+    "repeatOne": "1 曲",
+    "volumeTitle": "音量",
+    "volumeDescription": "音量は保存され、アプリを再度開いたときに復元されます",
+    "mediaSession": "Hibiki は再生中の曲をシステムの <strong>Media Session</strong> に登録するため、メディアキーや対応するデスクトップパネルの再生／一時停止、次へ、前へボタンも動作します。"
+  },
+  "userData": {
+    "folders": {
+      "title": "音楽フォルダ",
+      "description": "Hibiki がスキャンする曲のフォルダ — 複数のフォルダに対応",
+      "stats_other": "登録済み {{folders}} フォルダ • {{tracks}} 曲 • {{albums}} アルバム • {{artists}} アーティスト{{duration}}",
+      "none": "音楽フォルダがまだ選択されていません。",
+      "folderLabel": "音楽フォルダ {{index}}",
+      "removeAria": "フォルダ {{folder}} をライブラリから削除",
+      "removeTitle": "フォルダをライブラリから削除",
+      "rescan": "再スキャン",
+      "add": "フォルダを追加",
+      "removeNote": "フォルダを削除しても、その曲がライブラリから外れるだけです。デバイス上のファイルは削除されません。",
+      "browserNote": "フォルダのスキャンは Hibiki をデスクトップアプリとして実行している場合に利用できます（<mono>bun tauri dev</mono>）。"
+    },
+    "playlists": {
+      "title": "プレイリスト",
+      "description": "このデバイスに保存されたプレイリスト",
+      "none": "保存されたプレイリストはまだありません。ミュージックページでプレイリストを作成し、曲カードから曲を追加してください。",
+      "count_other": "保存されたプレイリスト {{count}} 件：{{names}}",
+      "manage": "プレイリストを管理",
+      "deleteAll": "すべてのプレイリストを削除"
+    },
+    "deleteAllDialog": {
+      "title": "すべてのプレイリストを削除しますか？",
+      "description": "すべてのプレイリストと曲リストが完全に削除されます。音楽ファイルと音楽フォルダは削除されません。",
+      "confirm": "すべて削除"
+    },
+    "storage": {
+      "title": "データストレージ",
+      "description": "ユーザーデータはこのデバイスにローカル保存されます",
+      "body": "音楽フォルダ、プレーヤー設定、プレイリスト、再生統計はローカルの SQLite データベースに保存されます。取得した歌詞はユーザーデータフォルダ内の単一の JSON キャッシュファイルに保存されるため、Hibiki が繰り返し LRCLIB に問い合わせる必要はありません。",
+      "dbLocation": "データベースの場所",
+      "lyricsCache": "歌詞キャッシュファイル",
+      "loading": "場所を読み込み中…",
+      "desktopOnly": "デスクトップアプリで利用可能"
+    }
+  },
+  "system": {
+    "title": "既定の音楽アプリ",
+    "description": "ファイルマネージャーや「プログラムから開く」メニューから音声ファイルを開く",
+    "desktopOnly": "音声ファイル連携は Hibiki をデスクトップアプリとして実行している場合に利用できます。",
+    "checking": "アプリの登録を確認中…",
+    "linuxDescription": "Hibiki は Linux のユーザープロファイルにアプリケーションエントリと MIME 関連付けを登録し、対応する音声形式の既定のハンドラーにします。ダブルクリックや「プログラムから開く」で開いたファイルは Hibiki で直接再生されます。",
+    "registered": "Hibiki は音声ファイルを開くアプリとして登録されています。",
+    "notRegistered": "Hibiki はまだユーザーのアプリケーションメニューに登録されていません。",
+    "register": "登録して既定に設定",
+    "updateDefault": "更新して既定に設定",
+    "registering": "登録中…",
+    "packageNote": "<mono>.deb</mono> / <mono>.rpm</mono> パッケージはインストール時に既に関連付けを登録します。このボタンは単体バイナリや AppImage に便利です。",
+    "registerSuccess": "Hibiki は音声ファイルを開くアプリとして登録され、対応形式の既定のアプリに設定されました。",
+    "windowsDescription": "Windows インストーラーは対応する音声形式の開くアプリとして Hibiki を登録するため、「Open with」メニューに Hibiki が表示されます。Windows 10/11 では設定で既定のアプリを一度選ぶよう求められます。その後は音声ファイルをダブルクリックすると Hibiki が開きます。",
+    "openWindowsSettings": "既定のアプリ設定を開く",
+    "windowsFormatNote": "MP3、FLAC、WAV、M4A、OGG、MIDI などの形式に Hibiki を選択してください。",
+    "otherPlatform": "既定の音楽アプリ連携は Windows と Linux で利用できます。"
+  },
+  "development": {
+    "title": "開発モード",
+    "description": "Hibiki 開発用のデバッグツール",
+    "enableLabel": "開発モードを有効にする",
+    "enableDescription": "このページに DevTools ボタンとデバッグ情報を表示し、Web Inspector を開く <kbd>F12</kbd> / <kbd>Ctrl+Shift+I</kbd> ショートカットを有効にします。",
+    "devtoolsTitle": "WebView DevTools",
+    "devtoolsDescription": "アプリの要素、コンソール、ネットワークを検証",
+    "open": "DevTools を開く",
+    "opening": "DevTools を開いています…",
+    "desktopHint": "Web Inspector は別ウィンドウで開きます。このモードが有効な間は、どのページでも F12 または Ctrl+Shift+I が動作します。",
+    "browserHint": "DevTools は Hibiki が Tauri アプリとして実行されている場合のみ開けます。ブラウザープレビューでは利用できません。",
+    "debugTitle": "デバッグ情報",
+    "debugDescription": "不具合報告に役立つ環境の詳細",
+    "version": "バージョン",
+    "versionValue": "{{version}}（Tauri）",
+    "versionBrowser": "{{version}}（ブラウザープレビュー）",
+    "uiBuild": "インターフェースビルド",
+    "uiDev": "Vite 開発（HMR）",
+    "uiProd": "本番",
+    "runtime": "ランタイム",
+    "runtimeTauri": "Tauri 2 • WebKitGTK（Linux）",
+    "runtimeBrowser": "Web ブラウザー",
+    "dbLocation": "データベースの場所",
+    "unknown": "不明",
+    "browserStorage": "ブラウザーの localStorage",
+    "userAgent": "User agent"
+  },
+  "ffmpeg": {
+    "description": "YouTube Music の曲を音声として保存するために必要です。",
+    "checking": "FFmpeg を確認中…",
+    "ready": "FFmpeg は使用可能です。",
+    "missing": "FFmpeg がまだ検出されていません。",
+    "missingHelp": "Windows では Hibiki のインストーラーを再実行し、FFmpeg ダウンロードのオプションをチェックしたままにしてください（インターネット接続が必要です）。Linux では FFmpeg をインストールして bin フォルダーを PATH に追加し、Hibiki を再起動してください。",
+    "desktopOnly": "FFmpeg の検出は Hibiki をデスクトップアプリとして実行している場合に利用できます。"
+  },
+  "about": {
+    "tagline": "バージョン {{version}} • 軽量な音楽・ビデオプレーヤー",
+    "description": "Hibiki はデバイス上のフォルダから直接曲を読み込み、タイトル、アーティスト、アルバム、カバー、再生時間を表示し、ウィンドウ下部の Material 3 Expressive プレーヤーで再生します。",
+    "featuresTitle": "現在の機能",
+    "featuresDescription": "このバージョンの Hibiki の機能概要",
+    "featureScan": "ローカルの音楽フォルダをスキャンし、タイトル、アーティスト、アルバム、カバー、再生時間を読み取ります。",
+    "featurePlayer": "ウィンドウ下部の音楽プレーヤー。進行状況、シーク、音量、シャッフル、リピートに対応。",
+    "featurePlaylists": "ローカルの SQLite に保存されるプレイリスト。どの曲カードからも追加できます。",
+    "featureTheme": "あらゆるデスクトップ環境で使えるカスタムタイトルバー付き Material 3 Expressive テーマ。"
+  }
+}

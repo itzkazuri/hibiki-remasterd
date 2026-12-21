@@ -1,0 +1,46 @@
+{
+  "player": {
+    "mediaFormat": "この曲を再生できません。システムが形式またはコーデックに対応していない可能性があります。",
+    "audioUnavailable": "この環境では音声を利用できません。",
+    "sourceUnavailable": "ライブラリから曲にアクセスできません。音楽フォルダを再スキャンしてください。",
+    "videoIdMissing": "この曲の YouTube Music 動画 ID がありません。",
+    "youtubeFailed": "この YouTube Music の曲を再生できません。"
+  },
+  "library": {
+    "desktopOnly": "フォルダの選択はアプリが Tauri で実行されている場合のみ利用できます。",
+    "pickFolderTitle": "音楽フォルダを追加",
+    "missingFolders": "フォルダが見つかりません：{{folders}}"
+  },
+  "playlist": {
+    "desktopOnly": "プレイリストはアプリが Tauri で実行されている場合のみ利用できます。",
+    "createFailed": "プレイリストの作成に失敗しました。",
+    "renameFailed": "プレイリストの名前の変更に失敗しました。",
+    "deleteFailed": "プレイリストの削除に失敗しました。"
+  },
+  "lyrics": {
+    "workerFailed": "歌詞ワーカーの起動に失敗しました。再試行してください。",
+    "invalidMessage": "歌詞メッセージを読み取れませんでした。再試行してください。",
+    "requestFailed": "歌詞リクエストの送信に失敗しました。再試行してください。",
+    "loadFailed": "歌詞の読み込みに失敗しました：{{error}}",
+    "badStatus": "LRCLIB がステータスコード {{status}} を返しました。",
+    "invalidResponse": "LRCLIB の応答を読み取れませんでした。",
+    "timeout": "LRCLIB への接続がタイムアウトしました。再試行してください。",
+    "connectionFailed": "LRCLIB に接続できません。インターネット接続を確認してください。",
+    "rateLimited": "LRCLIB がリクエストを制限しています。{{seconds}} 秒後に再試行してください。"
+  },
+  "midi": {
+    "invalidFile": "無効な MIDI ファイルです。",
+    "loadFailed": "MIDI ファイルの読み込みに失敗しました（{{status}}）"
+  },
+  "ytmusic": {
+    "desktopOnly": "YouTube Music の連携は Tauri デスクトップアプリでのみ利用できます。"
+  },
+  "devtools": {
+    "productionDisabled": "本番ビルドでは DevTools が無効になっています。",
+    "tauriOnly": "DevTools は Hibiki が Tauri アプリとして実行されている場合のみ利用できます。",
+    "toggleFailed": "開発モード設定の保存に失敗しました：{{error}}"
+  },
+  "openedFiles": {
+    "openFailed": "音声ファイルを開けませんでした：{{error}}"
+  }
+}

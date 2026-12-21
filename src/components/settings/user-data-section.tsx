@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Trans, useTranslation } from "react-i18next";
 import { isTauri } from "@tauri-apps/api/core";
 import { useNavigate } from "@tanstack/react-router";
 import { Button } from "@/components/m3e/button";
@@ -11,6 +12,7 @@ import { getLyricsCachePath, getStoragePath } from "@/lib/user-settings";
 import { formatTotalDuration } from "@/lib/media";
 
 export function UserDataSection() {
+  const { t } = useTranslation(["settings", "errors"]);
   const navigate = useNavigate();
   const desktop = isTauri();
 
@@ -58,15 +60,25 @@ export function UserDataSection() {
   return (
     <div className="flex flex-col gap-4">
       <SettingsCard
-        title="Folder musik"
-        description="Sumber lagu yang dipindai Hibiki — bisa lebih dari satu folder"
+        title={t("userData.folders.title")}
+        description={t("userData.folders.description")}
         icon="folder_open"
       >
         <div className="flex flex-col gap-3">
           <p className="text-body-medium text-on-surface-variant">
             {folders.length > 0
-              ? `${folders.length} folder terdaftar • ${tracks.length} lagu • ${albumCount} album • ${artistCount} artis${totalDuration > 0 ? ` • ${formatTotalDuration(totalDuration)}` : ""}`
-              : "Belum ada folder musik yang dipilih."}
+              ? t("userData.folders.stats", {
+                  count: folders.length,
+                  folders: folders.length,
+                  tracks: tracks.length,
+                  albums: albumCount,
+                  artists: artistCount,
+                  duration:
+                    totalDuration > 0
+                      ? ` • ${formatTotalDuration(totalDuration)}`
+                      : "",
+                })
+              : t("userData.folders.none")}
           </p>
 
           {folders.length > 0 && (
@@ -82,15 +94,15 @@ export function UserDataSection() {
                       {item}
                     </p>
                     <p className="text-label-small text-on-surface-variant">
-                      Folder musik {index + 1}
+                      {t("userData.folders.folderLabel", { index: index + 1 })}
                     </p>
                   </div>
                   <Button
                     size="icon-sm"
                     variant="ghost"
                     disabled={loading}
-                    aria-label={`Hapus folder ${item} dari pustaka`}
-                    title="Hapus folder dari pustaka"
+                    aria-label={t("userData.folders.removeAria", { folder: item })}
+                    title={t("userData.folders.removeTitle")}
                     onClick={() => void removeFolder(item)}
                   >
                     <Icon name="close" />
@@ -116,45 +128,50 @@ export function UserDataSection() {
               onClick={() => void scan()}
             >
               <Icon name={loading ? "sync" : "refresh"} />
-              Pindai ulang
+              {t("userData.folders.rescan")}
             </Button>
             <Button disabled={loading} onClick={() => void pickFolder()}>
               <Icon name="add" />
-              Tambah folder
+              {t("userData.folders.add")}
             </Button>
           </div>
 
           {folders.length > 0 && (
             <p className="text-label-medium text-on-surface-variant">
-              Menghapus folder hanya mengeluarkan lagunya dari pustaka. File di perangkatmu
-              tidak ikut terhapus.
+              {t("userData.folders.removeNote")}
             </p>
           )}
 
           {!desktop && (
             <p className="text-body-small text-on-surface-variant">
-              Pemindaian folder tersedia saat Hibiki dijalankan sebagai aplikasi desktop
-              (<span className="font-mono">bun tauri dev</span>).
+              <Trans
+                t={t}
+                i18nKey="userData.folders.browserNote"
+                components={{ mono: <span className="font-mono" /> }}
+              />
             </p>
           )}
         </div>
       </SettingsCard>
 
       <SettingsCard
-        title="Playlist"
-        description="Daftar putar yang tersimpan di perangkat"
+        title={t("userData.playlists.title")}
+        description={t("userData.playlists.description")}
         icon="queue_music"
       >
         <div className="flex flex-col gap-3">
           <p className="text-body-medium text-on-surface-variant">
             {playlists.length === 0
-              ? "Belum ada playlist tersimpan. Buat playlist di halaman Music lalu tambahkan lagu dari kartu lagu."
-              : `${playlists.length} playlist tersimpan: ${playlists.map((playlist) => playlist.name).join(", ")}`}
+              ? t("userData.playlists.none")
+              : t("userData.playlists.count", {
+                  count: playlists.length,
+                  names: playlists.map((playlist) => playlist.name).join(", "),
+                })}
           </p>
           <div className="flex flex-wrap gap-2">
             <Button variant="tonal" onClick={() => void navigate({ to: "/music" })}>
               <Icon name="queue_music" />
-              Kelola playlist
+              {t("userData.playlists.manage")}
             </Button>
             {playlists.length > 0 && (
               <Button
@@ -163,7 +180,7 @@ export function UserDataSection() {
                 onClick={() => setConfirmOpen(true)}
               >
                 <Icon name="delete" />
-                Hapus semua playlist
+                {t("userData.playlists.deleteAll")}
               </Button>
             )}
           </div>
@@ -172,40 +189,48 @@ export function UserDataSection() {
         <ConfirmDialog
           open={confirmOpen}
           onOpenChange={setConfirmOpen}
-          title="Hapus semua playlist?"
-          description="Semua playlist beserta daftar lagu di dalamnya akan dihapus permanen. File musik dan folder musik tidak ikut terhapus."
-          confirmLabel="Hapus semua"
+          title={t("userData.deleteAllDialog.title")}
+          description={t("userData.deleteAllDialog.description")}
+          confirmLabel={t("userData.deleteAllDialog.confirm")}
           onConfirm={async () => {
             const success = await clearAllPlaylists();
             return success
               ? null
-              : (usePlaylistStore.getState().error ?? "Gagal menghapus playlist.");
+              : (usePlaylistStore.getState().error ??
+                  t("errors:playlist.deleteFailed"));
           }}
         />
       </SettingsCard>
 
       <SettingsCard
-        title="Penyimpanan data"
-        description="Data pengguna disimpan lokal di perangkat ini"
+        title={t("userData.storage.title")}
+        description={t("userData.storage.description")}
         icon="database"
       >
         <p className="text-body-medium text-on-surface-variant">
-          Folder musik, preferensi pemutar, playlist, dan statistik mendengarkan disimpan dalam
-          basis data SQLite lokal. Lirik yang pernah diambil disimpan di satu file cache JSON
-          di folder data pengguna, jadi Hibiki tidak perlu menghubungi LRCLIB berulang kali.
+          {t("userData.storage.body")}
         </p>
         <div className="mt-3 flex flex-col gap-3 rounded-2xl bg-surface-container-highest px-4 py-3">
           <div>
-            <p className="text-label-medium text-on-surface-variant">Lokasi basis data</p>
+            <p className="text-label-medium text-on-surface-variant">
+              {t("userData.storage.dbLocation")}
+            </p>
             <p className="mt-0.5 font-mono text-body-medium break-all text-on-surface">
-              {storagePath ?? (desktop ? "Memuat lokasi…" : "Tersedia di aplikasi desktop")}
+              {storagePath ??
+                (desktop
+                  ? t("userData.storage.loading")
+                  : t("userData.storage.desktopOnly"))}
             </p>
           </div>
           <div>
-            <p className="text-label-medium text-on-surface-variant">File cache lirik</p>
+            <p className="text-label-medium text-on-surface-variant">
+              {t("userData.storage.lyricsCache")}
+            </p>
             <p className="mt-0.5 font-mono text-body-medium break-all text-on-surface">
               {lyricsCachePath ??
-                (desktop ? "Memuat lokasi…" : "Tersedia di aplikasi desktop")}
+                (desktop
+                  ? t("userData.storage.loading")
+                  : t("userData.storage.desktopOnly"))}
             </p>
           </div>
         </div>

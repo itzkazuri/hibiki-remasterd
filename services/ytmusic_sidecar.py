@@ -10,12 +10,14 @@ go to stderr so stdout stays strictly protocol-only. Uses the unofficial
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
 import time
+import traceback
 from pathlib import Path
 from typing import Any
 
@@ -35,8 +37,65 @@ _STREAM_CACHE_TTL_SECONDS = 20 * 60
 _stream_cache: dict[str, tuple[float, dict[str, Any]]] = {}
 
 
+_MAX_LOG_BYTES = 512 * 1024
+
+
+def _log_path() -> Path | None:
+    """Best-effort log file so startup failures survive a missing stderr.
+
+    GUI apps on Windows launch this sidecar without a console, so `sys.stderr`
+    can be `None`. Logging to a file keeps those failures diagnosable.
+    """
+    try:
+        if sys.platform == "win32":
+            base = os.environ.get("LOCALAPPDATA") or tempfile.gettempdir()
+            return Path(base) / "hibiki-20" / "logs" / "ytmusic-sidecar.log"
+        base = os.environ.get("XDG_CACHE_HOME") or str(Path.home() / ".cache")
+        return Path(base) / "hibiki-20" / "ytmusic-sidecar.log"
+    except Exception:  # noqa: BLE001 - logging must never crash the sidecar
+        return None
+
+
 def _log(msg: str) -> None:
-    print(f"[ytmusic-sidecar] {msg}", file=sys.stderr, flush=True)
+    line = f"[ytmusic-sidecar] {msg}"
+    stream = sys.stderr
+    if stream is not None:
+        try:
+            print(line, file=stream, flush=True)
+        except Exception:  # noqa: BLE001 - broken/closed stderr pipe
+            pass
+    path = _log_path()
+    if path is None:
+        return
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if path.is_file() and path.stat().st_size > _MAX_LOG_BYTES:
+            path.replace(path.with_suffix(".log.old"))
+        with path.open("a", encoding="utf-8", errors="replace") as handle:
+            handle.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {line}\n")
+    except Exception:  # noqa: BLE001 - logging must never crash the sidecar
+        pass
+
+
+def _configure_stdio() -> None:
+    """Force UTF-8 on the protocol pipes.
+
+    Windows pipes default to the ANSI code page, which raises
+    `UnicodeEncodeError` as soon as a response contains Japanese text. That
+    killed the sidecar mid-response and surfaced in the app as "sidecar
+    menutup koneksi tanpa respons".
+    """
+    for stream, errors in (
+        (sys.stdin, "replace"),
+        (sys.stdout, "strict"),
+        (sys.stderr, "replace"),
+    ):
+        if stream is None:
+            continue
+        try:
+            stream.reconfigure(encoding="utf-8", errors=errors, newline="\n")
+        except (AttributeError, ValueError, OSError):
+            pass
 
 
 def _build_client() -> YTMusic:
@@ -287,6 +346,8 @@ def _resolve_stream_url(video_id: str) -> dict[str, Any]:
             cmd,
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             timeout=45,
             check=False,
         )
@@ -500,7 +561,13 @@ def _run_ffmpeg(
     last_error = ""
     for with_cover in attempts:
         proc = subprocess.run(
-            build(with_cover), capture_output=True, text=True, timeout=120, check=False
+            build(with_cover),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=120,
+            check=False,
         )
         if proc.returncode == 0 and output.is_file() and output.stat().st_size > 0:
             return
@@ -561,7 +628,13 @@ def _handle_download_song(params: dict[str, Any]) -> dict[str, Any]:
         ]
         try:
             proc = subprocess.run(
-                cmd, capture_output=True, text=True, timeout=180, check=False
+                cmd,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=180,
+                check=False,
             )
         except FileNotFoundError as exc:
             raise ValueError(
@@ -629,49 +702,98 @@ METHODS = {
 }
 
 
+def _protocol_streams() -> tuple[Any, Any]:
+    """Use the raw byte streams so no locale encoding is involved."""
+    return getattr(sys.stdin, "buffer", sys.stdin), getattr(sys.stdout, "buffer", sys.stdout)
+
+
+def _read_request_line(stream: Any) -> str | None:
+    raw = stream.readline()
+    if not raw:
+        return None
+    if isinstance(raw, bytes):
+        return raw.decode("utf-8", "replace")
+    return str(raw)
+
+
+def _write_response(stream: Any, resp: dict[str, Any]) -> None:
+    payload = json.dumps(resp, ensure_ascii=False) + "\n"
+    try:
+        stream.write(payload.encode("utf-8", "replace"))
+    except TypeError:
+        # Text stream fallback (should not happen with the byte streams above).
+        stream.write(payload)
+    stream.flush()
+
+
+def _handle_line(line: str) -> dict[str, Any]:
+    req_id: Any = None
+    try:
+        req = json.loads(line)
+        req_id = req.get("id")
+        method = req.get("method")
+        params = req.get("params") or {}
+        if not isinstance(method, str) or method not in METHODS:
+            return {
+                "id": req_id,
+                "result": None,
+                "error": {"code": "UNKNOWN_METHOD", "message": f"Method tidak dikenal: {method}"},
+            }
+        result = METHODS[method](params if isinstance(params, dict) else {})
+        return {"id": req_id, "result": result, "error": None}
+    except ValueError as exc:
+        return {
+            "id": req_id,
+            "result": None,
+            "error": {"code": "INVALID_REQUEST", "message": str(exc)},
+        }
+    except Exception as exc:  # noqa: BLE001
+        _log(f"error in request {req_id}: {type(exc).__name__}: {exc}")
+        return {
+            "id": req_id,
+            "result": None,
+            "error": {"code": "YTMUSIC_ERROR", "message": str(exc)},
+        }
+
+
 def main() -> None:
+    stdin, stdout = _protocol_streams()
+    if stdin is None or stdout is None:
+        _log("stdin/stdout tidak tersedia; sidecar tidak dapat berjalan")
+        return
     _log("started")
-    for raw_line in sys.stdin:
+    while True:
+        try:
+            raw_line = _read_request_line(stdin)
+        except (OSError, ValueError) as exc:
+            _log(f"gagal membaca stdin: {exc}")
+            break
+        if raw_line is None:
+            break
         line = raw_line.strip()
         if not line:
             continue
-        req_id: Any = None
+        resp = _handle_line(line)
         try:
-            req = json.loads(line)
-            req_id = req.get("id")
-            method = req.get("method")
-            params = req.get("params") or {}
-            if not isinstance(method, str) or method not in METHODS:
-                resp = {
-                    "id": req_id,
-                    "result": None,
-                    "error": {"code": "UNKNOWN_METHOD", "message": f"Method tidak dikenal: {method}"},
-                }
-            else:
-                result = METHODS[method](params if isinstance(params, dict) else {})
-                resp = {"id": req_id, "result": result, "error": None}
-        except ValueError as exc:
-            resp = {
-                "id": req_id,
-                "result": None,
-                "error": {"code": "INVALID_REQUEST", "message": str(exc)},
-            }
-        except Exception as exc:  # noqa: BLE001
-            _log(f"error in request {req_id}: {type(exc).__name__}: {exc}")
-            resp = {
-                "id": req_id,
-                "result": None,
-                "error": {"code": "YTMUSIC_ERROR", "message": str(exc)},
-            }
-        sys.stdout.write(json.dumps(resp, ensure_ascii=False) + "\n")
-        sys.stdout.flush()
+            _write_response(stdout, resp)
+        except (OSError, ValueError) as exc:
+            _log(f"gagal menulis respons: {exc}")
+            break
+    _log("stopped")
 
 
 if __name__ == "__main__":
-    if len(sys.argv) > 1 and sys.argv[1] == "--yt-dlp":
-        import yt_dlp
+    _configure_stdio()
+    try:
+        if len(sys.argv) > 1 and sys.argv[1] == "--yt-dlp":
+            import yt_dlp
 
-        sys.argv = [sys.argv[0], *sys.argv[2:]]
-        yt_dlp.main()
-    else:
-        main()
+            sys.argv = [sys.argv[0], *sys.argv[2:]]
+            yt_dlp.main()
+        else:
+            main()
+    except SystemExit:
+        raise
+    except BaseException:  # noqa: BLE001 - never die silently
+        _log("fatal:\n" + traceback.format_exc())
+        raise

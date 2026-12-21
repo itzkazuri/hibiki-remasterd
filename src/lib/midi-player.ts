@@ -1,3 +1,5 @@
+import { translate } from "@/lib/i18n";
+
 export type MidiNote = {
   time: number;
   duration: number;
@@ -49,7 +51,7 @@ function readAscii(view: DataView, offset: number, length: number): string {
 export function parseMidi(buffer: ArrayBuffer): ParsedMidi {
   const view = new DataView(buffer);
   if (view.byteLength < 14 || readAscii(view, 0, 4) !== "MThd") {
-    throw new Error("File MIDI tidak valid.");
+    throw new Error(translate("errors:midi.invalidFile"));
   }
 
   const headerLen = view.getUint32(4);
@@ -294,7 +296,7 @@ export class MidiPlayer {
 
     const response = await fetch(url);
     if (!response.ok) {
-      throw new Error(`Gagal memuat file MIDI (${response.status})`);
+      throw new Error(translate("errors:midi.loadFailed", { status: response.status }));
     }
     const buffer = await response.arrayBuffer();
     const parsed = parseMidi(buffer);

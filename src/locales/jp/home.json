@@ -1,0 +1,56 @@
+{
+  "greeting": {
+    "morning": "おはようございます",
+    "afternoon": "こんにちは",
+    "evening": "こんばんは",
+    "night": "こんばんは"
+  },
+  "header": {
+    "title": "ホーム"
+  },
+  "search": {
+    "placeholder": "曲、アーティスト、アルバムを検索",
+    "aria": "音楽を検索"
+  },
+  "loading": {
+    "scanning": "音楽フォルダをスキャン中…"
+  },
+  "empty": {
+    "title": "ライブラリに音楽がまだありません",
+    "description": "デバイス上の音楽フォルダを選択してください。Hibiki が曲をスキャンし、タイトル、アーティスト、アルバム、再生時間を読み取ります。",
+    "chooseFolder": "音楽フォルダを選択"
+  },
+  "featured": {
+    "lastPlayed": "最近再生した曲",
+    "continueListening": "続きを聞く",
+    "nowPlaying": "再生中",
+    "paused": "一時停止中",
+    "seekAria": "注目曲の再生位置",
+    "shuffleTitle": "ライブラリからシャッフル再生"
+  },
+  "summary": {
+    "title": "ライブラリの概要",
+    "description": "再生可能なメディア",
+    "songs": "曲",
+    "albums": "アルバム",
+    "artists": "アーティスト"
+  },
+  "folders": {
+    "title": "音楽フォルダ",
+    "activeCount_other": "有効なフォルダ {{count}} 件",
+    "none": "フォルダが選択されていません",
+    "stats_other": "{{count}} 曲 • {{duration}}",
+    "rescan": "再スキャン",
+    "add": "フォルダを追加"
+  },
+  "noResults": {
+    "title": "結果がありません",
+    "description": "「{{query}}」に一致する曲が見つかりませんでした。別のキーワードをお試しください。"
+  },
+  "sections": {
+    "searchResults": "検索結果",
+    "newestTracks": "新しい曲",
+    "foundCount_other": "{{count}} 曲が見つかりました",
+    "fromFolders_other": "音楽フォルダから {{count}} 曲"
+  }
+}

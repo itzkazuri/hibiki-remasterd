@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Icon } from "@/components/m3e/icon";
 import { cn } from "@/lib/m3e/cn";
 import type { YtMusicItem } from "@/lib/ytmusic";
@@ -14,15 +15,19 @@ export function DownloadButton({
   downloaded,
   onDownload,
 }: YtDownloadProps & { item: YtMusicItem }) {
+  const { t } = useTranslation("youtube");
   if (!item.videoId) return null;
   const videoId = item.videoId;
   const isDownloading = downloadingId === videoId;
   const savedPath = downloaded[videoId];
   const label = isDownloading
-    ? "Mengunduh lagu..."
+    ? t("download.downloading")
     : savedPath
-      ? `Sudah diunduh ke ${savedPath}`
-      : `Unduh “${item.title}” ke Musik/Hibiki (kualitas terbaik)`;
+      ? t("download.downloaded", { path: savedPath })
+      : t("download.downloadAria", {
+          title: item.title,
+          folder: t("download.folder"),
+        });
   return (
     <button
       type="button"

@@ -1,0 +1,97 @@
+{
+  "header": {
+    "eyebrow": "ストリーミング",
+    "title": "YouTube Music"
+  },
+  "desktopOnly": "YouTube Music の連携（閲覧、曲のダウンロード）は Tauri デスクトップアプリでのみ利用できます。",
+  "loading": {
+    "detail": "曲リストを読み込み中...",
+    "mood": "プレイリスト {{mood}} を読み込み中...",
+    "search": "YouTube Music を検索中...",
+    "home": "YouTube Music から読み込み中..."
+  },
+  "empty": {
+    "noRecommendations": "YouTube Music からのおすすめはまだありません。曲を検索してみてください。"
+  },
+  "searchBar": {
+    "placeholder": "曲、アルバム、アーティスト、プレイリストを検索...",
+    "aria": "YouTube Music を検索"
+  },
+  "rateLimit": "YouTube Music からの直接再生は<strong>レート制限</strong>を受けやすいです。ダウンロードボタンで<strong>曲をダウンロード</strong>すると、<mono>ミュージック/Hibiki</mono> フォルダに最高品質でアルバム・アーティストのメタデータ付きで保存されます。",
+  "notice": {
+    "openMusic": "ミュージックを開く"
+  },
+  "detail": {
+    "kindPlaylist": "YouTube Music プレイリスト",
+    "kindAlbum": "YouTube Music アルバム",
+    "trackCount_other": "{{count}} 曲",
+    "playAll": "すべて再生",
+    "empty_other": "この{{kind}}には曲がありません。",
+    "kindPlaylistShort": "プレイリスト",
+    "kindAlbumShort": "アルバム"
+  },
+  "download": {
+    "downloading": "曲をダウンロード中...",
+    "downloaded": "ダウンロード済み：{{path}}",
+    "downloadAria": "「{{title}}」を {{folder}} にダウンロード（最高品質）",
+    "folder": "ミュージック/Hibiki",
+    "success": "「{{title}}」（{{artist}} / {{album}}）を {{path}} に保存しました"
+  },
+  "mood": {
+    "eyebrow": "ムード",
+    "back": "探索に戻る",
+    "noPlaylists": "このムードのプレイリストはありません。"
+  },
+  "search": {
+    "eyebrow": "検索結果",
+    "empty": "「{{query}}」の結果はありません。別のキーワードをお試しください。"
+  },
+  "filters": {
+    "all": "すべて",
+    "songs": "曲",
+    "albums": "アルバム",
+    "artists": "アーティスト",
+    "playlists": "プレイリスト"
+  },
+  "types": {
+    "song": "曲",
+    "playlist": "プレイリスト",
+    "album": "アルバム",
+    "artist": "アーティスト"
+  },
+  "card": {
+    "song": "曲 • {{artist}}"
+  },
+  "views": {
+    "count": "{{value}} 回再生",
+    "compact": "{{value}}{{unit}}回再生",
+    "thousand": "千",
+    "million": "百万",
+    "billion": "十億"
+  },
+  "moods": {
+    "chill": "リラックス",
+    "energize": "元気チャージ",
+    "commute": "通勤",
+    "feelGood": "ご機嫌",
+    "sad": "切ない",
+    "romance": "ロマンス",
+    "workout": "ワークアウト",
+    "party": "パーティー",
+    "sleep": "睡眠",
+    "focus": "集中",
+    "gaming": "ゲーム"
+  },
+  "sections": {
+    "songMixes": "曲のミックス",
+    "listenAgain": "もう一度聴く",
+    "trendingSongsForYou": "あなたへのトレンド曲",
+    "todaysIndonesianHits": "今日のインドネシアヒット",
+    "todaysInternationalHits": "今日のインターナショナルヒット",
+    "trendingCommunityPlaylists": "コミュニティの人気プレイリスト",
+    "newReleases": "新着リリース",
+    "recaps": "まとめ",
+    "mixedForYou": "あなた向けミックス",
+    "forgottenFavorites": "忘れられたお気に入り"
+  }
+}

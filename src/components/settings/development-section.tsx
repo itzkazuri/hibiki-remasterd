@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Trans, useTranslation } from "react-i18next";
 import { getVersion } from "@tauri-apps/api/app";
 import { isTauri } from "@tauri-apps/api/core";
 import { Button } from "@/components/m3e/button";
@@ -8,7 +9,7 @@ import { SettingsCard } from "@/components/settings/settings-card";
 import { useDevModeStore } from "@/lib/dev-mode-store";
 import { getStoragePath } from "@/lib/user-settings";
 
-function Shortcut({ children }: { children: string }) {
+function Shortcut({ children }: { children?: string }) {
   return (
     <kbd className="rounded-md border border-outline-variant/60 bg-surface-container px-1.5 py-0.5 font-mono text-label-medium text-on-surface">
       {children}
@@ -28,6 +29,7 @@ function DebugRow({ label, value, mono = false }: { label: string; value: string
 }
 
 export function DevelopmentSection() {
+  const { t } = useTranslation(["settings", "errors"]);
   const enabled = useDevModeStore((state) => state.enabled);
   const setEnabled = useDevModeStore((state) => state.setEnabled);
   const openDevTools = useDevModeStore((state) => state.openDevTools);
@@ -67,7 +69,9 @@ export function DevelopmentSection() {
     try {
       await setEnabled(next);
     } catch (error) {
-      setToggleError(`Gagal menyimpan pengaturan mode pengembangan: ${String(error)}`);
+      setToggleError(
+        t("errors:devtools.toggleFailed", { error: String(error) }),
+      );
     }
   };
 
@@ -88,23 +92,28 @@ export function DevelopmentSection() {
   return (
     <div className="flex flex-col gap-4">
       <SettingsCard
-        title="Mode pengembangan"
-        description="Alat debug untuk pengembangan Hibiki"
+        title={t("development.title")}
+        description={t("development.description")}
         icon="developer_mode"
       >
         <div className="flex flex-col gap-3">
           <div className="flex items-center justify-between gap-4 rounded-2xl bg-surface-container-highest px-4 py-3">
             <div className="min-w-0">
-              <p className="text-title-small">Aktifkan mode pengembangan</p>
+              <p className="text-title-small">{t("development.enableLabel")}</p>
               <p className="text-body-medium text-on-surface-variant">
-                Menampilkan tombol DevTools dan informasi debug di halaman ini, serta mengaktifkan
-                pintasan <Shortcut>F12</Shortcut> / <Shortcut>Ctrl+Shift+I</Shortcut> untuk membuka
-                Web Inspector.
+                <Trans
+                  t={t}
+                  i18nKey="development.enableDescription"
+                  components={{
+                    kbd: <Shortcut />,
+                  }}
+                  values={{}}
+                />
               </p>
             </div>
             <Switch
               checked={enabled}
-              aria-label="Mode pengembangan"
+              aria-label={t("development.title")}
               onCheckedChange={(checked) => void handleToggle(Boolean(checked))}
             />
           </div>
@@ -122,20 +131,20 @@ export function DevelopmentSection() {
       {enabled && (
         <>
           <SettingsCard
-            title="WebView DevTools"
-            description="Inspeksi elemen, konsol, dan jaringan aplikasi"
+            title={t("development.devtoolsTitle")}
+            description={t("development.devtoolsDescription")}
             icon="bug_report"
           >
             <div className="flex flex-col gap-3">
               <div className="flex flex-wrap items-center gap-3">
                 <Button disabled={!desktop || opening} onClick={() => void handleOpenDevTools()}>
                   <Icon name="terminal" />
-                  {opening ? "Membuka DevTools…" : "Buka DevTools"}
+                  {opening ? t("development.opening") : t("development.open")}
                 </Button>
                 <p className="min-w-0 flex-1 text-body-medium text-on-surface-variant">
                   {desktop
-                    ? "Web Inspector dibuka di jendela terpisah. Selama mode ini aktif, pintasan F12 atau Ctrl+Shift+I juga bekerja di halaman mana pun."
-                    : "DevTools hanya dapat dibuka saat Hibiki berjalan sebagai aplikasi Tauri, bukan di pratinjau peramban."}
+                    ? t("development.desktopHint")
+                    : t("development.browserHint")}
                 </p>
               </div>
               {devToolsError && (
@@ -150,29 +159,50 @@ export function DevelopmentSection() {
           </SettingsCard>
 
           <SettingsCard
-            title="Informasi debug"
-            description="Detail lingkungan untuk membantu pelaporan masalah"
+            title={t("development.debugTitle")}
+            description={t("development.debugDescription")}
             icon="monitor_heart"
           >
             <dl className="flex flex-col gap-2">
               <DebugRow
-                label="Versi"
-                value={desktop ? `${version} (Tauri)` : `${version} (pratinjau peramban)`}
+                label={t("development.version")}
+                value={
+                  desktop
+                    ? t("development.versionValue", { version })
+                    : t("development.versionBrowser", { version })
+                }
               />
               <DebugRow
-                label="Build antarmuka"
-                value={import.meta.env.DEV ? "Vite pengembangan (HMR)" : "Produksi"}
+                label={t("development.uiBuild")}
+                value={
+                  import.meta.env.DEV
+                    ? t("development.uiDev")
+                    : t("development.uiProd")
+                }
               />
               <DebugRow
-                label="Runtime"
-                value={desktop ? "Tauri 2 • WebKitGTK (Linux)" : "Peramban web"}
+                label={t("development.runtime")}
+                value={
+                  desktop
+                    ? t("development.runtimeTauri")
+                    : t("development.runtimeBrowser")
+                }
               />
               <DebugRow
-                label="Lokasi basis data"
-                value={storagePath ?? (desktop ? "Tidak diketahui" : "localStorage peramban")}
+                label={t("development.dbLocation")}
+                value={
+                  storagePath ??
+                  (desktop
+                    ? t("development.unknown")
+                    : t("development.browserStorage"))
+                }
                 mono={Boolean(storagePath)}
               />
-              <DebugRow label="User agent" value={userAgent} mono />
+              <DebugRow
+                label={t("development.userAgent")}
+                value={userAgent}
+                mono
+              />
             </dl>
           </SettingsCard>
         </>

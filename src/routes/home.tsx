@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Link } from "@tanstack/react-router";
 import { Button } from "@/components/m3e/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/m3e/card";
@@ -11,14 +12,6 @@ import { listeningStatToTrack } from "@/lib/listening-stats";
 import { useLibraryStore } from "@/lib/library-store";
 import { useStatsStore } from "@/lib/stats-store";
 
-function greeting() {
-  const hour = new Date().getHours();
-  if (hour < 11) return "Selamat pagi";
-  if (hour < 15) return "Selamat siang";
-  if (hour < 18) return "Selamat sore";
-  return "Selamat malam";
-}
-
 function SectionHeader({
   title,
   description,
@@ -28,6 +21,7 @@ function SectionHeader({
   description: string;
   to: "/music";
 }) {
+  const { t } = useTranslation("common");
   return (
     <div className="flex items-end justify-between gap-4">
       <div>
@@ -38,7 +32,7 @@ function SectionHeader({
         to={to}
         className="state-layer relative inline-flex h-8 shrink-0 items-center gap-1 overflow-hidden rounded-full px-3 text-label-large text-primary outline-none focus-ring"
       >
-        Lihat semua
+        {t("actions.seeAll")}
         <Icon name="arrow_forward" size={18} />
       </Link>
     </div>
@@ -46,6 +40,7 @@ function SectionHeader({
 }
 
 export function HomePage() {
+  const { t } = useTranslation("home");
   const [query, setQuery] = useState("");
   const folders = useLibraryStore((state) => state.folders);
   const tracks = useLibraryStore((state) => state.tracks);
@@ -54,6 +49,16 @@ export function HomePage() {
   const scan = useLibraryStore((state) => state.scan);
   const pickFolder = useLibraryStore((state) => state.pickFolder);
   const lastPlayed = useStatsStore((state) => state.lastPlayed);
+
+  const hour = new Date().getHours();
+  const greetingKey =
+    hour < 11
+      ? "greeting.morning"
+      : hour < 15
+        ? "greeting.afternoon"
+        : hour < 18
+          ? "greeting.evening"
+          : "greeting.night";
 
   const lastPlayedTrack = useMemo(
     () => (lastPlayed ? listeningStatToTrack(lastPlayed, tracks) : null),
@@ -77,18 +82,18 @@ export function HomePage() {
 
   const totalDuration = tracks.reduce((total, track) => total + track.duration, 0);
   const stats = [
-    { label: "Lagu", value: tracks.length, icon: "library_music" },
-    { label: "Album", value: new Set(tracks.map((track) => track.album)).size, icon: "album" },
-    { label: "Artis", value: new Set(tracks.map((track) => track.artist)).size, icon: "person" },
+    { label: t("summary.songs"), value: tracks.length, icon: "library_music" },
+    { label: t("summary.albums"), value: new Set(tracks.map((track) => track.album)).size, icon: "album" },
+    { label: t("summary.artists"), value: new Set(tracks.map((track) => track.artist)).size, icon: "person" },
   ] as const;
 
   return (
     <div className="flex w-full flex-col gap-8 px-6 py-6 lg:px-10 lg:py-8">
       <header className="flex flex-col gap-5 xl:flex-row xl:items-end xl:justify-between">
         <div>
-          <p className="text-label-large text-primary">{greeting()}</p>
+          <p className="text-label-large text-primary">{t(greetingKey)}</p>
           <h1 className="mt-0.5 text-headline-large-emphasized sm:text-display-small">
-            Beranda
+            {t("header.title")}
           </h1>
         </div>
 
@@ -99,8 +104,8 @@ export function HomePage() {
               type="search"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Cari lagu, artis, atau album"
-              aria-label="Cari musik"
+              placeholder={t("search.placeholder")}
+              aria-label={t("search.aria")}
               className="min-w-0 flex-1 bg-transparent text-body-large text-on-surface outline-none placeholder:text-on-surface-variant"
             />
           </label>
@@ -110,7 +115,7 @@ export function HomePage() {
       {loading && tracks.length === 0 ? (
         <div className="flex flex-col items-center gap-4 rounded-4xl bg-surface-container-low px-6 py-20 text-center">
           <LoadingIndicator size={56} />
-          <p className="text-title-medium">Memindai folder musik…</p>
+          <p className="text-title-medium">{t("loading.scanning")}</p>
           {folders.length > 0 && (
             <p
               className="max-w-lg truncate text-body-medium text-on-surface-variant"
@@ -126,10 +131,9 @@ export function HomePage() {
             <Icon name="library_music" size={32} fill />
           </div>
           <div className="max-w-md">
-            <h2 className="text-headline-small">Belum ada musik di pustaka</h2>
+            <h2 className="text-headline-small">{t("empty.title")}</h2>
             <p className="mt-2 text-body-large text-on-surface-variant">
-              Pilih folder musik di perangkatmu. Hibiki akan memindai lagu dan membaca
-              judul, artis, album, serta durasinya.
+              {t("empty.description")}
             </p>
           </div>
           {error && (
@@ -139,7 +143,7 @@ export function HomePage() {
           )}
           <Button size="md" onClick={() => void pickFolder()} disabled={loading}>
             <Icon name="folder_open" />
-            Pilih folder musik
+            {t("empty.chooseFolder")}
           </Button>
         </section>
       ) : (
@@ -155,14 +159,16 @@ export function HomePage() {
               <FeaturedTrack
                 track={featuredTrack}
                 queue={featuredQueue}
-                label={lastPlayedTrack ? "Terakhir diputar" : "Lanjutkan mendengarkan"}
+                label={
+                  lastPlayedTrack ? t("featured.lastPlayed") : t("featured.continueListening")
+                }
               />
 
               <div className="flex flex-col gap-4">
                 <Card variant="filled" className="flex-1 bg-surface-container-low">
                   <CardHeader>
-                    <CardTitle>Ringkasan pustaka</CardTitle>
-                    <CardDescription>Media yang siap diputar</CardDescription>
+                    <CardTitle>{t("summary.title")}</CardTitle>
+                    <CardDescription>{t("summary.description")}</CardDescription>
                   </CardHeader>
                   <CardContent className="grid grid-cols-3 gap-2">
                     {stats.map((stat) => (
@@ -187,12 +193,17 @@ export function HomePage() {
                         <Icon name="folder_open" />
                       </div>
                       <div className="min-w-0 flex-1">
-                        <p className="text-title-medium">Folder musik</p>
+                        <p className="text-title-medium">{t("folders.title")}</p>
                         <p className="text-body-medium text-on-surface-variant">
-                          {folders.length > 0 ? `${folders.length} folder aktif` : "Belum ada folder dipilih"}
+                          {folders.length > 0
+                            ? t("folders.activeCount", { count: folders.length })
+                            : t("folders.none")}
                         </p>
                         <p className="mt-0.5 text-label-medium text-on-surface-variant">
-                          {tracks.length} lagu • {formatTotalDuration(totalDuration)}
+                          {t("folders.stats", {
+                            count: tracks.length,
+                            duration: formatTotalDuration(totalDuration),
+                          })}
                         </p>
                       </div>
                     </div>
@@ -222,7 +233,7 @@ export function HomePage() {
                         onClick={() => void scan()}
                       >
                         <Icon name={loading ? "sync" : "refresh"} />
-                        Pindai ulang
+                        {t("folders.rescan")}
                       </Button>
                       <Button
                         variant="outlined"
@@ -231,7 +242,7 @@ export function HomePage() {
                         onClick={() => void pickFolder()}
                       >
                         <Icon name="add" />
-                        Tambah folder
+                        {t("folders.add")}
                       </Button>
                     </div>
                   </CardContent>
@@ -245,20 +256,19 @@ export function HomePage() {
               <div className="flex size-14 items-center justify-center rounded-2xl bg-surface-container-highest text-on-surface-variant">
                 <Icon name="search_off" size={28} />
               </div>
-              <h2 className="mt-2 text-title-large">Tidak ada hasil</h2>
+              <h2 className="mt-2 text-title-large">{t("noResults.title")}</h2>
               <p className="max-w-sm text-body-medium text-on-surface-variant">
-                Tidak ditemukan lagu yang cocok dengan &ldquo;{query}&rdquo;. Coba kata
-                kunci lain.
+                {t("noResults.description", { query })}
               </p>
             </div>
           ) : (
             <section className="flex flex-col gap-3">
               <SectionHeader
-                title={isSearching ? "Hasil pencarian" : "Musik terbaru"}
+                title={isSearching ? t("sections.searchResults") : t("sections.newestTracks")}
                 description={
                   isSearching
-                    ? `${visibleTracks.length} lagu ditemukan`
-                    : `${tracks.length} lagu dari folder musik`
+                    ? t("sections.foundCount", { count: visibleTracks.length })
+                    : t("sections.fromFolders", { count: tracks.length })
                 }
                 to="/music"
               />

@@ -8,6 +8,7 @@ import {
   type LyricsWorkerRequest,
   type LyricsWorkerResponse,
 } from "@/lib/lyrics-core";
+import i18n, { ensureStandaloneI18n, isAppLanguage } from "@/lib/i18n/core";
 
 const scope = self as unknown as {
   onmessage: ((event: MessageEvent<LyricsWorkerRequest>) => void) | null;
@@ -29,7 +30,7 @@ async function runLookup(input: LyricsInput): Promise<LyricsOutcome> {
     const seconds = Math.ceil((blockedUntil - now) / 1000);
     return {
       kind: "error",
-      message: `LRCLIB membatasi permintaan. Coba lagi dalam ${seconds} detik.`,
+      message: i18n.t("errors:lyrics.rateLimited", { seconds }),
       retryAfterSeconds: seconds,
     };
   }
@@ -45,7 +46,7 @@ async function runLookup(input: LyricsInput): Promise<LyricsOutcome> {
 }
 
 scope.onmessage = (event) => {
-  const { id, input, force } = event.data;
+  const { id, input, force, language } = event.data;
   const key = lyricsCacheKey(input);
   if (!force) {
     const cached = cache.get(key);
@@ -56,6 +57,13 @@ scope.onmessage = (event) => {
   }
 
   queue = queue.then(async () => {
+    try {
+      await ensureStandaloneI18n(
+        isAppLanguage(language) ? language : undefined,
+      );
+    } catch {
+      // Keep the worker alive even if i18n initialization fails.
+    }
     if (!force) {
       const existing = cache.get(key);
       if (existing) {
@@ -67,7 +75,10 @@ scope.onmessage = (event) => {
     try {
       outcome = await runLookup(input);
     } catch (error) {
-      outcome = { kind: "error", message: `Gagal memuat lirik: ${String(error)}` };
+      outcome = {
+        kind: "error",
+        message: i18n.t("errors:lyrics.loadFailed", { error: String(error) }),
+      };
     }
     if (outcome.kind !== "error") cache.set(key, outcome);
     scope.postMessage({ id, outcome });

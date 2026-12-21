@@ -1,6 +1,7 @@
 // Shared LRCLIB lookup + LRC parsing logic. Imported by the lyrics Web Worker
 // (so network/parsing work stays off the main thread) and by the main-thread
 // fallback used when workers are unavailable.
+import i18n from "@/lib/i18n/core";
 
 export type LyricsInput = {
   title: string;
@@ -34,7 +35,12 @@ export type LyricsOutcome =
   | { kind: "not-found" }
   | { kind: "error"; message: string; retryAfterSeconds?: number };
 
-export type LyricsWorkerRequest = { id: number; input: LyricsInput; force?: boolean };
+export type LyricsWorkerRequest = {
+  id: number;
+  input: LyricsInput;
+  force?: boolean;
+  language?: string;
+};
 export type LyricsWorkerResponse = { id: number; outcome: LyricsOutcome };
 
 const LRCLIB_BASE_URL = "https://lrclib.net";
@@ -183,20 +189,20 @@ async function request(url: string): Promise<HttpResult> {
     }
     if (response.status === 400) return { status: "not-found" };
     if (!response.ok) {
-      return { status: "error", message: `LRCLIB membalas dengan kode ${response.status}.` };
+      return { status: "error", message: i18n.t("errors:lyrics.badStatus", { status: response.status }) };
     }
     const contentType = response.headers.get("content-type") ?? "";
     if (!contentType.includes("json")) {
-      return { status: "error", message: "Respons LRCLIB tidak dapat dibaca." };
+      return { status: "error", message: i18n.t("errors:lyrics.invalidResponse") };
     }
     return { status: "ok", data: await response.json() };
   } catch (error) {
     if ((error as { name?: string } | null)?.name === "AbortError") {
-      return { status: "error", message: "Koneksi ke LRCLIB terlalu lama. Coba lagi." };
+      return { status: "error", message: i18n.t("errors:lyrics.timeout") };
     }
     return {
       status: "error",
-      message: "Tidak dapat terhubung ke LRCLIB. Periksa koneksi internetmu.",
+      message: i18n.t("errors:lyrics.connectionFailed"),
     };
   } finally {
     clearTimeout(timeout);
@@ -206,7 +212,7 @@ async function request(url: string): Promise<HttpResult> {
 function rateLimitOutcome(seconds: number): LyricsOutcome {
   return {
     kind: "error",
-    message: `LRCLIB membatasi permintaan. Coba lagi dalam ${seconds} detik.`,
+    message: i18n.t("errors:lyrics.rateLimited", { seconds }),
     retryAfterSeconds: seconds,
   };
 }

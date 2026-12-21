@@ -1,0 +1,84 @@
+{
+  "header": {
+    "eyebrow": "Koleksi musik",
+    "title": "Musik",
+    "summary_other": "{{tracks}} lagu • {{duration}} • {{folders}} folder",
+    "noFolders": "Belum ada folder musik yang dipilih"
+  },
+  "actions": {
+    "rescan": "Pindai ulang",
+    "addFolder": "Tambah folder",
+    "chooseFolder": "Pilih folder musik"
+  },
+  "loading": {
+    "scanning": "Memindai folder musik…"
+  },
+  "empty": {
+    "title": "Belum ada musik",
+    "description": "Pilih folder berisi lagu-lagu di perangkatmu. Hibiki akan membaca judul, artis, album, dan durasi secara otomatis."
+  },
+  "playlists": {
+    "title": "Playlist",
+    "new": "Playlist baru",
+    "allSongs": "Semua lagu",
+    "emptyHint": "Belum ada playlist. Buat playlist, lalu tambahkan lagu lewat tombol opsi (⋮) pada kartu lagu."
+  },
+  "filters": {
+    "sectionAria": "Saring dan urutkan lagu",
+    "searchPlaceholder": "Cari judul, artis, atau album",
+    "searchAria": "Cari lagu",
+    "sortAzAria": "Urutkan Z–A",
+    "sortZaAria": "Urutkan A–Z",
+    "sortAzTitle": "Urutan judul A–Z (klik untuk Z–A)",
+    "sortZaTitle": "Urutan judul Z–A (klik untuk A–Z)",
+    "letterGroupAria": "Filter huruf awal judul",
+    "allLetters": "Semua",
+    "other": "angka atau simbol",
+    "letterWithCount_other": "{{count}} lagu berawalan {{letter}}",
+    "letterEmpty": "Tidak ada lagu berawalan {{letter}}"
+  },
+  "trackList": {
+    "allSongs": "Semua lagu",
+    "filteredCount_other": "{{shown}} dari {{total}} lagu ditampilkan",
+    "inPlaylist_other": "{{count}} lagu di playlist",
+    "ready_other": "{{count}} lagu siap diputar",
+    "missing_other": "{{count}} lagu tidak ditemukan di folder saat ini",
+    "rename": "Ganti nama",
+    "delete": "Hapus",
+    "playPlaylist": "Putar playlist",
+    "playAll": "Putar semua"
+  },
+  "playlistEmpty": {
+    "title": "Playlist ini masih kosong",
+    "description": "Tambahkan lagu dari daftar semua lagu lewat tombol opsi (⋮) di kartu lagu.",
+    "showAll": "Tampilkan semua lagu"
+  },
+  "noMatches": {
+    "title": "Tidak ada lagu yang cocok",
+    "description": "Coba kata kunci lain atau pilih huruf awal yang berbeda.",
+    "clearFilters": "Hapus filter"
+  },
+  "trackCard": {
+    "menuAria": "Opsi untuk {{title}}",
+    "menuTitle": "Opsi lagu",
+    "addToPlaylist": "Tambahkan ke playlist",
+    "noPlaylists": "Belum ada playlist",
+    "added": "Ada",
+    "removeFromPlaylist": "Hapus dari playlist ini"
+  },
+  "nameDialog": {
+    "titleCreate": "Playlist baru",
+    "titleRename": "Ganti nama playlist",
+    "descriptionCreate": "Buat playlist untuk mengelompokkan lagu dari folder musikmu.",
+    "descriptionRename": "Masukkan nama baru untuk playlist ini.",
+    "nameLabel": "Nama playlist",
+    "placeholder": "Contoh: Favorit, Santai malam",
+    "create": "Buat playlist",
+    "save": "Simpan"
+  },
+  "deleteDialog": {
+    "title": "Hapus playlist “{{name}}”?",
+    "description": "Playlist akan dihapus permanen. File musik di perangkatmu tidak ikut terhapus.",
+    "confirm": "Hapus playlist"
+  }
+}

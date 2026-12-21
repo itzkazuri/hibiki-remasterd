@@ -1,0 +1,46 @@
+{
+  "player": {
+    "mediaFormat": "Tidak dapat memutar lagu ini. Format atau codec mungkin tidak didukung sistem.",
+    "audioUnavailable": "Audio tidak tersedia di lingkungan ini.",
+    "sourceUnavailable": "Lagu tidak dapat diakses dari pustaka. Coba pindai ulang folder musik.",
+    "videoIdMissing": "ID video YouTube Music tidak tersedia untuk lagu ini.",
+    "youtubeFailed": "Tidak dapat memutar lagu YouTube Music ini."
+  },
+  "library": {
+    "desktopOnly": "Pemilihan folder hanya tersedia saat aplikasi berjalan di Tauri.",
+    "pickFolderTitle": "Tambah folder musik",
+    "missingFolders": "Folder tidak ditemukan: {{folders}}"
+  },
+  "playlist": {
+    "desktopOnly": "Playlist hanya tersedia saat aplikasi berjalan di Tauri.",
+    "createFailed": "Gagal membuat playlist.",
+    "renameFailed": "Gagal mengganti nama playlist.",
+    "deleteFailed": "Gagal menghapus playlist."
+  },
+  "lyrics": {
+    "workerFailed": "Pekerja lirik gagal dijalankan. Coba lagi.",
+    "invalidMessage": "Pesan lirik tidak dapat dibaca. Coba lagi.",
+    "requestFailed": "Permintaan lirik gagal dikirim. Coba lagi.",
+    "loadFailed": "Gagal memuat lirik: {{error}}",
+    "badStatus": "LRCLIB membalas dengan kode {{status}}.",
+    "invalidResponse": "Respons LRCLIB tidak dapat dibaca.",
+    "timeout": "Koneksi ke LRCLIB terlalu lama. Coba lagi.",
+    "connectionFailed": "Tidak dapat terhubung ke LRCLIB. Periksa koneksi internetmu.",
+    "rateLimited": "LRCLIB membatasi permintaan. Coba lagi dalam {{seconds}} detik."
+  },
+  "midi": {
+    "invalidFile": "File MIDI tidak valid.",
+    "loadFailed": "Gagal memuat file MIDI ({{status}})"
+  },
+  "ytmusic": {
+    "desktopOnly": "Integrasi YouTube Music hanya tersedia di aplikasi desktop Tauri."
+  },
+  "devtools": {
+    "productionDisabled": "DevTools dinonaktifkan pada build produksi.",
+    "tauriOnly": "DevTools hanya tersedia saat Hibiki berjalan sebagai aplikasi Tauri.",
+    "toggleFailed": "Gagal menyimpan pengaturan mode pengembangan: {{error}}"
+  },
+  "openedFiles": {
+    "openFailed": "Gagal membuka file audio: {{error}}"
+  }
+}

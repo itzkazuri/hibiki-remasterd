@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/m3e/button";
 import { FilterChip } from "@/components/m3e/chip";
 import { Icon } from "@/components/m3e/icon";
@@ -31,18 +32,19 @@ export function SearchResults({
   onPlay: (item: YtMusicItem, list: YtMusicItem[]) => void;
   onOpen: (item: YtMusicItem, list: YtMusicItem[]) => void;
 } & YtDownloadProps) {
+  const { t } = useTranslation(["youtube", "common"]);
   const songs = items.filter((item) => Boolean(item.videoId));
   const others = items.filter((item) => !item.videoId);
   return (
     <section className="flex flex-col gap-5">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-label-large text-primary">Hasil pencarian</p>
+          <p className="text-label-large text-primary">{t("search.eyebrow")}</p>
           <h2 className="text-headline-large-emphasized">“{query}”</h2>
         </div>
         <Button variant="outlined" size="sm" onClick={onReset}>
           <Icon name="close" />
-          Reset
+          {t("common:actions.reset")}
         </Button>
       </header>
 
@@ -55,14 +57,14 @@ export function SearchResults({
               if (pressed) onFilter(option.value);
             }}
           >
-            {option.label}
+            {t(option.labelKey)}
           </FilterChip>
         ))}
       </div>
 
       {items.length === 0 ? (
         <p className="rounded-3xl bg-surface-container-low px-6 py-10 text-center text-body-medium text-on-surface-variant">
-          Tidak ada hasil untuk “{query}”. Coba kata kunci lain.
+          {t("search.empty", { query })}
         </p>
       ) : (
         <div className="flex flex-col gap-8">

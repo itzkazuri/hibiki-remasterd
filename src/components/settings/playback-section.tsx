@@ -1,3 +1,4 @@
+import { Trans, useTranslation } from "react-i18next";
 import { Button } from "@/components/m3e/button";
 import { FilterChip } from "@/components/m3e/chip";
 import { Icon } from "@/components/m3e/icon";
@@ -6,13 +7,14 @@ import { Switch } from "@/components/m3e/switch";
 import { SettingsCard } from "@/components/settings/settings-card";
 import { usePlayerStore, type RepeatMode } from "@/lib/player-store";
 
-const REPEAT_OPTIONS: { value: RepeatMode; label: string; icon: string }[] = [
-  { value: "off", label: "Mati", icon: "repeat" },
-  { value: "all", label: "Semua lagu", icon: "repeat" },
-  { value: "one", label: "Satu lagu", icon: "repeat_one" },
+const REPEAT_OPTIONS: { value: RepeatMode; labelKey: "playback.repeatOff" | "playback.repeatAll" | "playback.repeatOne"; icon: string }[] = [
+  { value: "off", labelKey: "playback.repeatOff", icon: "repeat" },
+  { value: "all", labelKey: "playback.repeatAll", icon: "repeat" },
+  { value: "one", labelKey: "playback.repeatOne", icon: "repeat_one" },
 ];
 
 export function PlaybackSection() {
+  const { t } = useTranslation(["settings", "player"]);
   const shuffle = usePlayerStore((state) => state.shuffle);
   const repeat = usePlayerStore((state) => state.repeat);
   const volume = usePlayerStore((state) => state.volume);
@@ -28,28 +30,28 @@ export function PlaybackSection() {
   return (
     <div className="flex flex-col gap-4">
       <SettingsCard
-        title="Mode acak"
-        description="Putar lagu dalam antrean aktif secara acak"
+        title={t("playback.shuffleTitle")}
+        description={t("playback.shuffleDescription")}
         icon="shuffle"
       >
         <div className="flex items-center justify-between gap-4 rounded-2xl bg-surface-container-highest px-4 py-3">
           <div className="min-w-0">
-            <p className="text-title-small">Acak urutan pemutaran</p>
+            <p className="text-title-small">{t("playback.shuffleLabel")}</p>
             <p className="text-body-medium text-on-surface-variant">
-              Tombol acak di pemutar bawah akan mengikuti pengaturan ini.
+              {t("playback.shuffleHint")}
             </p>
           </div>
           <Switch
             checked={shuffle}
-            aria-label="Mode acak"
+            aria-label={t("playback.shuffleAria")}
             onCheckedChange={(checked) => setShuffle(Boolean(checked))}
           />
         </div>
       </SettingsCard>
 
       <SettingsCard
-        title="Pengulangan"
-        description="Perilaku saat lagu atau antrean selesai"
+        title={t("playback.repeatTitle")}
+        description={t("playback.repeatDescription")}
         icon="repeat"
       >
         <div className="flex flex-wrap gap-2">
@@ -62,29 +64,29 @@ export function PlaybackSection() {
                 if (pressed) setRepeat(option.value);
               }}
             >
-              {option.label}
+              {t(option.labelKey)}
             </FilterChip>
           ))}
         </div>
       </SettingsCard>
 
       <SettingsCard
-        title="Volume"
-        description="Volume disimpan dan dipulihkan saat aplikasi dibuka lagi"
+        title={t("playback.volumeTitle")}
+        description={t("playback.volumeDescription")}
         icon={volumeIcon}
       >
         <div className="flex items-center gap-3">
           <Button
             variant="tonal"
             size="icon-sm"
-            aria-label={volumePercent === 0 ? "Bunyikan" : "Bisukan"}
-            title={volumePercent === 0 ? "Bunyikan" : "Bisukan"}
+            aria-label={volumePercent === 0 ? t("player:bar.unmute") : t("player:bar.mute")}
+            title={volumePercent === 0 ? t("player:bar.unmute") : t("player:bar.mute")}
             onClick={toggleMute}
           >
             <Icon name={volumePercent === 0 ? "volume_off" : volumePercent < 50 ? "volume_down" : "volume_up"} />
           </Button>
           <Slider
-            aria-label="Volume"
+            aria-label={t("playback.volumeTitle")}
             className="flex-1"
             value={volumePercent}
             min={0}
@@ -106,9 +108,11 @@ export function PlaybackSection() {
           <Icon name="devices" size={20} />
         </span>
         <p className="text-body-medium text-on-surface-variant">
-          Hibiki mendaftarkan lagu yang diputar ke <span className="text-on-surface">Media Session</span>{" "}
-          sistem, sehingga tombol play/pause, berikutnya, dan sebelumnya di keyboard media atau
-          panel desktop yang mendukungnya ikut berfungsi.
+          <Trans
+            t={t}
+            i18nKey="playback.mediaSession"
+            components={{ strong: <span className="text-on-surface" /> }}
+          />
         </p>
       </div>
     </div>

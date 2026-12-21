@@ -1,9 +1,12 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
+use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::Mutex;
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
+use std::sync::{Arc, Mutex};
+use std::thread;
+use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -17,15 +20,161 @@ use crate::stream::{AudioServer, RemoteSource};
 const EMBEDDED_SIDECAR: &[u8] =
     include_bytes!(concat!(env!("OUT_DIR"), "/embedded-sidecar.bin"));
 
+const SIDECAR_START_TIMEOUT: Duration = Duration::from_secs(60);
+const SIDECAR_DEFAULT_TIMEOUT: Duration = Duration::from_secs(120);
+const SIDECAR_STREAM_TIMEOUT: Duration = Duration::from_secs(180);
+const SIDECAR_DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(900);
+
+fn method_timeout(method: &str) -> Duration {
+    match method {
+        "get_stream" => SIDECAR_STREAM_TIMEOUT,
+        "download_song" => SIDECAR_DOWNLOAD_TIMEOUT,
+        _ => SIDECAR_DEFAULT_TIMEOUT,
+    }
+}
+
 struct SidecarProcess {
     child: Child,
     stdin: ChildStdin,
-    stdout: BufReader<ChildStdout>,
+    lines: Receiver<String>,
+    stderr_tail: Arc<Mutex<VecDeque<String>>>,
+}
+
+impl Drop for SidecarProcess {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+/// Distinguishes a normal JSON-RPC error (the sidecar is healthy) from a
+/// transport failure (the process died or timed out and can be restarted).
+enum CallFailure {
+    Rpc(AppError),
+    Transport(AppError),
+}
+
+impl CallFailure {
+    fn into_error(self) -> AppError {
+        match self {
+            Self::Rpc(err) | Self::Transport(err) => err,
+        }
+    }
 }
 
 impl SidecarProcess {
     fn is_alive(&mut self) -> bool {
         matches!(self.child.try_wait(), Ok(None))
+    }
+
+    fn stderr_summary(&self) -> String {
+        let guard = match self.stderr_tail.lock() {
+            Ok(guard) => guard,
+            Err(_) => return String::new(),
+        };
+        let lines: Vec<&str> = guard
+            .iter()
+            .rev()
+            .take(4)
+            .rev()
+            .map(String::as_str)
+            .collect();
+        let mut text = lines.join(" | ");
+        if text.chars().count() > 600 {
+            let skip = text.chars().count() - 600;
+            text = text.chars().skip(skip).collect();
+        }
+        text
+    }
+
+    fn exit_description(&mut self) -> String {
+        let deadline = Instant::now() + Duration::from_millis(800);
+        loop {
+            match self.child.try_wait() {
+                Ok(Some(status)) => {
+                    return match status.code() {
+                        Some(code) => format!("kode keluar {code}"),
+                        None => "dihentikan oleh sistem".to_string(),
+                    };
+                }
+                Ok(None) if Instant::now() < deadline => {
+                    thread::sleep(Duration::from_millis(25));
+                }
+                _ => return "status tidak diketahui".to_string(),
+            }
+        }
+    }
+
+    fn request(
+        &mut self,
+        id: u64,
+        method: &str,
+        params: Value,
+        timeout: Duration,
+    ) -> Result<Value, CallFailure> {
+        let req = json!({
+            "id": id,
+            "method": method,
+            "params": params,
+        });
+        let line = serde_json::to_string(&req).map_err(|e| {
+            CallFailure::Transport(AppError::InvalidInput(format!(
+                "Gagal serialisasi RPC: {e}"
+            )))
+        })?;
+
+        if let Err(err) = writeln!(self.stdin, "{line}").and_then(|_| self.stdin.flush()) {
+            return Err(CallFailure::Transport(AppError::Io(err)));
+        }
+
+        let deadline = Instant::now() + timeout;
+        loop {
+            let remaining = deadline.saturating_duration_since(Instant::now());
+            if remaining.is_zero() {
+                return Err(CallFailure::Transport(AppError::InvalidInput(format!(
+                    "Python sidecar tidak merespons dalam {} detik.",
+                    timeout.as_secs()
+                ))));
+            }
+            match self.lines.recv_timeout(remaining) {
+                Ok(raw) => {
+                    let trimmed = raw.trim();
+                    if trimmed.is_empty() {
+                        continue;
+                    }
+                    let Ok(resp) = serde_json::from_str::<RpcResponse>(trimmed) else {
+                        // Ignore stray stdout lines (library warnings etc.); the
+                        // protocol response is still on its way.
+                        continue;
+                    };
+                    if let Some(resp_id) = resp.id {
+                        if resp_id != id {
+                            continue;
+                        }
+                    }
+                    if let Some(err) = resp.error {
+                        return Err(CallFailure::Rpc(AppError::InvalidInput(err.message)));
+                    }
+                    return Ok(resp.result.unwrap_or(Value::Null));
+                }
+                Err(RecvTimeoutError::Timeout) => {
+                    return Err(CallFailure::Transport(AppError::InvalidInput(format!(
+                        "Python sidecar tidak merespons dalam {} detik.",
+                        timeout.as_secs()
+                    ))));
+                }
+                Err(RecvTimeoutError::Disconnected) => {
+                    let status = self.exit_description();
+                    let stderr = self.stderr_summary();
+                    let mut message =
+                        format!("Python sidecar menutup koneksi tanpa respons ({status}).");
+                    if !stderr.is_empty() {
+                        message.push_str(&format!(" Log: {stderr}"));
+                    }
+                    return Err(CallFailure::Transport(AppError::InvalidInput(message)));
+                }
+            }
+        }
     }
 }
 
@@ -207,11 +356,16 @@ impl YtMusicService {
         }
         cmd.stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(Stdio::inherit());
+            // Never inherit stderr: GUI apps on Windows have no console handle,
+            // which can hand the child an invalid stderr and crash Python logging.
+            .stderr(Stdio::piped())
+            .env("PYTHONUTF8", "1")
+            .env("PYTHONIOENCODING", "utf-8");
 
         #[cfg(target_os = "windows")]
         {
             use std::os::windows::process::CommandExt;
+            // CREATE_NO_WINDOW
             cmd.creation_flags(0x0800_0000);
         }
 
@@ -230,62 +384,131 @@ impl YtMusicService {
             .stdout
             .take()
             .ok_or_else(|| AppError::InvalidInput("Sidecar stdout tidak tersedia.".to_string()))?;
+        let stderr = child
+            .stderr
+            .take()
+            .ok_or_else(|| AppError::InvalidInput("Sidecar stderr tidak tersedia.".to_string()))?;
+
+        let (tx, lines) = mpsc::channel::<String>();
+        thread::Builder::new()
+            .name("ytmusic-sidecar-stdout".to_string())
+            .spawn(move || {
+                let mut reader = BufReader::new(stdout);
+                let mut buf = Vec::new();
+                loop {
+                    buf.clear();
+                    match reader.read_until(b'\n', &mut buf) {
+                        Ok(0) => break,
+                        Ok(_) => {
+                            let line = String::from_utf8_lossy(&buf).into_owned();
+                            if tx.send(line).is_err() {
+                                break;
+                            }
+                        }
+                        Err(_) => break,
+                    }
+                }
+            })
+            .map_err(|e| {
+                AppError::InvalidInput(format!("Gagal memulai pembaca sidecar: {e}"))
+            })?;
+
+        let stderr_tail = Arc::new(Mutex::new(VecDeque::<String>::new()));
+        let stderr_sink = Arc::clone(&stderr_tail);
+        let _ = thread::Builder::new()
+            .name("ytmusic-sidecar-stderr".to_string())
+            .spawn(move || {
+                let mut reader = BufReader::new(stderr);
+                let mut buf = Vec::new();
+                loop {
+                    buf.clear();
+                    match reader.read_until(b'\n', &mut buf) {
+                        Ok(0) => break,
+                        Ok(_) => {
+                            let line = String::from_utf8_lossy(&buf).trim().to_string();
+                            if line.is_empty() {
+                                continue;
+                            }
+                            if let Ok(mut guard) = stderr_sink.lock() {
+                                if guard.len() >= 40 {
+                                    guard.pop_front();
+                                }
+                                guard.push_back(line);
+                            }
+                        }
+                        Err(_) => break,
+                    }
+                }
+            });
 
         Ok(SidecarProcess {
             child,
             stdin,
-            stdout: BufReader::new(stdout),
+            lines,
+            stderr_tail,
         })
     }
 
+    fn discard_process(&self) {
+        if let Ok(mut guard) = self.process.lock() {
+            *guard = None;
+        }
+    }
+
     pub fn call(&self, method: &str, params: Value) -> AppResult<Value> {
-        let mut guard = self
-            .process
-            .lock()
-            .map_err(|_| AppError::InvalidInput("Sidecar lock rusak.".to_string()))?;
+        match self.call_once(method, params.clone()) {
+            Ok(value) => Ok(value),
+            Err(CallFailure::Rpc(err)) => Err(err),
+            Err(first) => {
+                // The sidecar exited between calls or failed its first start
+                // (common on Windows after an update/antivirus scan): restart
+                // once and retry. Downloads are not retried to avoid duplicates.
+                if method == "download_song" {
+                    return Err(first.into_error());
+                }
+                self.discard_process();
+                self.call_once(method, params)
+                    .map_err(CallFailure::into_error)
+            }
+        }
+    }
+
+    fn call_once(&self, method: &str, params: Value) -> Result<Value, CallFailure> {
+        let mut guard = self.process.lock().map_err(|_| {
+            CallFailure::Transport(AppError::InvalidInput("Sidecar lock rusak.".to_string()))
+        })?;
 
         let needs_spawn = match guard.as_mut() {
             Some(proc) => !proc.is_alive(),
             None => true,
         };
         if needs_spawn {
-            *guard = Some(self.spawn_sidecar()?);
+            *guard = None;
+            let mut proc = self.spawn_sidecar().map_err(CallFailure::Transport)?;
+            if let Err(failure) =
+                proc.request(0, "ping", json!({}), SIDECAR_START_TIMEOUT)
+            {
+                return Err(CallFailure::Transport(AppError::InvalidInput(format!(
+                    "Python sidecar gagal start: {}",
+                    failure.into_error()
+                ))));
+            }
+            *guard = Some(proc);
         }
 
         let proc = guard.as_mut().expect("sidecar spawned above");
         let id = self.next_id.fetch_add(1, Ordering::Relaxed);
-        let req = json!({
-            "id": id,
-            "method": method,
-            "params": params,
-        });
-        let line = serde_json::to_string(&req)
-            .map_err(|e| AppError::InvalidInput(format!("Gagal serialisasi RPC: {e}")))?;
-
-        if let Err(err) = writeln!(proc.stdin, "{line}").and_then(|_| proc.stdin.flush()) {
-            *guard = None;
-            return Err(AppError::Io(err));
+        let timeout = method_timeout(method);
+        match proc.request(id, method, params, timeout) {
+            Ok(value) => Ok(value),
+            Err(CallFailure::Rpc(err)) => Err(CallFailure::Rpc(err)),
+            Err(CallFailure::Transport(err)) => {
+                // Timeout / broken pipe: the process state is unknown, drop it
+                // so the retry gets a clean instance.
+                *guard = None;
+                Err(CallFailure::Transport(err))
+            }
         }
-
-        let mut resp_line = String::new();
-        if let Err(err) = proc.stdout.read_line(&mut resp_line) {
-            *guard = None;
-            return Err(AppError::Io(err));
-        }
-        if resp_line.trim().is_empty() {
-            *guard = None;
-            return Err(AppError::InvalidInput(
-                "Python sidecar menutup koneksi tanpa respons.".to_string(),
-            ));
-        }
-
-        let resp: RpcResponse = serde_json::from_str(&resp_line).map_err(|e| {
-            AppError::InvalidInput(format!("Respons sidecar tidak valid: {e}"))
-        })?;
-        if let Some(err) = resp.error {
-            return Err(AppError::InvalidInput(err.message));
-        }
-        Ok(resp.result.unwrap_or(Value::Null))
     }
 }
 

@@ -1,0 +1,51 @@
+{
+  "app": {
+    "name": "Hibiki",
+    "tagline": "Music player"
+  },
+  "nav": {
+    "home": "Home",
+    "library": "Library",
+    "music": "Music",
+    "youtubeMusic": "YT Music",
+    "stats": "Statistics",
+    "settings": "Settings",
+    "brandAria": "Hibiki — Home",
+    "toggleLight": "Switch to light mode",
+    "toggleDark": "Switch to dark mode"
+  },
+  "window": {
+    "minimize": "Minimize",
+    "minimizeAria": "Minimize window",
+    "maximize": "Maximize",
+    "maximizeAria": "Maximize window",
+    "restore": "Restore",
+    "restoreAria": "Restore window size",
+    "close": "Close",
+    "closeAria": "Close window"
+  },
+  "actions": {
+    "cancel": "Cancel",
+    "delete": "Delete",
+    "processing": "Processing…",
+    "saving": "Saving…",
+    "seeAll": "See all",
+    "back": "Back",
+    "play": "Play",
+    "pause": "Pause",
+    "loadingPage": "Loading page",
+    "closeNotification": "Dismiss notification",
+    "playTitle": "Play {{title}}",
+    "pauseTitle": "Pause {{title}}",
+    "playShuffleLibrary": "Shuffle from library",
+    "queueCount_one": "{{count}} song in queue",
+    "queueCount_other": "{{count}} songs in queue",
+    "reset": "Reset",
+    "search": "Search",
+    "clearSearch": "Clear search"
+  },
+  "duration": {
+    "hoursMinutes": "{{hours}} hr {{minutes}} min",
+    "minutes": "{{minutes}} min"
+  }
+}

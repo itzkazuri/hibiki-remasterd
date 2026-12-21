@@ -1,0 +1,84 @@
+{
+  "header": {
+    "eyebrow": "音楽コレクション",
+    "title": "ミュージック",
+    "summary_other": "{{tracks}} 曲 • {{duration}} • フォルダ {{folders}} 件",
+    "noFolders": "音楽フォルダがまだ選択されていません"
+  },
+  "actions": {
+    "rescan": "再スキャン",
+    "addFolder": "フォルダを追加",
+    "chooseFolder": "音楽フォルダを選択"
+  },
+  "loading": {
+    "scanning": "音楽フォルダをスキャン中…"
+  },
+  "empty": {
+    "title": "曲がまだありません",
+    "description": "デバイス上の曲が入ったフォルダを選択してください。Hibiki がタイトル、アーティスト、アルバム、再生時間を自動で読み取ります。"
+  },
+  "playlists": {
+    "title": "プレイリスト",
+    "new": "新しいプレイリスト",
+    "allSongs": "すべての曲",
+    "emptyHint": "プレイリストはまだありません。曲カードのオプションボタン (⋮) から曲を追加できます。"
+  },
+  "filters": {
+    "sectionAria": "曲を絞り込んで並び替え",
+    "searchPlaceholder": "タイトル、アーティスト、アルバムを検索",
+    "searchAria": "曲を検索",
+    "sortAzAria": "Z–A 順に並び替え",
+    "sortZaAria": "A–Z 順に並び替え",
+    "sortAzTitle": "タイトル順 A–Z（クリックで Z–A）",
+    "sortZaTitle": "タイトル順 Z–A（クリックで A–Z）",
+    "letterGroupAria": "タイトルの頭文字で絞り込み",
+    "allLetters": "すべて",
+    "other": "数字または記号",
+    "letterWithCount_other": "{{letter}} で始まる曲 {{count}} 件",
+    "letterEmpty": "{{letter}} で始まる曲はありません"
+  },
+  "trackList": {
+    "allSongs": "すべての曲",
+    "filteredCount_other": "{{total}} 曲中 {{shown}} 曲を表示",
+    "inPlaylist_other": "プレイリストに {{count}} 曲",
+    "ready_other": "再生可能な曲 {{count}} 件",
+    "missing_other": "現在のフォルダに見つからない曲 {{count}} 件",
+    "rename": "名前を変更",
+    "delete": "削除",
+    "playPlaylist": "プレイリストを再生",
+    "playAll": "すべて再生"
+  },
+  "playlistEmpty": {
+    "title": "このプレイリストはまだ空です",
+    "description": "すべての曲リストから、曲カードのオプションボタン (⋮) で曲を追加してください。",
+    "showAll": "すべての曲を表示"
+  },
+  "noMatches": {
+    "title": "一致する曲がありません",
+    "description": "別のキーワードを試すか、別の頭文字を選択してください。",
+    "clearFilters": "フィルターを解除"
+  },
+  "trackCard": {
+    "menuAria": "{{title}} のオプション",
+    "menuTitle": "曲のオプション",
+    "addToPlaylist": "プレイリストに追加",
+    "noPlaylists": "プレイリストはまだありません",
+    "added": "追加済み",
+    "removeFromPlaylist": "このプレイリストから削除"
+  },
+  "nameDialog": {
+    "titleCreate": "新しいプレイリスト",
+    "titleRename": "プレイリストの名前を変更",
+    "descriptionCreate": "音楽フォルダの曲をまとめるプレイリストを作成します。",
+    "descriptionRename": "このプレイリストの新しい名前を入力してください。",
+    "nameLabel": "プレイリスト名",
+    "placeholder": "例：お気に入り、夜のリラックス",
+    "create": "プレイリストを作成",
+    "save": "保存"
+  },
+  "deleteDialog": {
+    "title": "プレイリスト「{{name}}」を削除しますか？",
+    "description": "プレイリストは完全に削除されます。デバイス上の音楽ファイルは削除されません。",
+    "confirm": "プレイリストを削除"
+  }
+}

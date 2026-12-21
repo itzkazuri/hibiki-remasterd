@@ -4,6 +4,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { useLibraryStore } from "@/lib/library-store";
 import { usePlayerStore } from "@/lib/player-store";
 import { sortYtMoods, ytErrorText } from "@/lib/ytmusic-display";
+import { translate } from "@/lib/i18n";
 import {
   downloadYtSong,
   getYtAlbum,
@@ -243,7 +244,12 @@ export function useYtMusic() {
       setDownloaded((prev) => ({ ...prev, [videoId]: res.path }));
       setNotice({
         kind: "success",
-        text: `“${res.title}” oleh ${res.artist} (${res.album}) tersimpan di ${res.path}`,
+        text: translate("youtube:download.success", {
+          title: res.title,
+          artist: res.artist,
+          album: res.album,
+          path: res.path,
+        }),
       });
       void refreshLibrary();
     } catch (err) {

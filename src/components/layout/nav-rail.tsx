@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Link } from "@tanstack/react-router";
 import { Icon } from "@/components/m3e/icon";
 import { Separator } from "@/components/m3e/separator";
@@ -5,14 +6,16 @@ import { useColorMode } from "@/components/m3e/color-mode-provider";
 import { cn } from "@/lib/m3e/cn";
 
 const mainNav = [
-  { to: "/", label: "Home", icon: "home" },
-  { to: "/library", label: "Library", icon: "video_library" },
-  { to: "/music", label: "Music", icon: "library_music" },
-  { to: "/youtube-music", label: "YT Music", icon: "music_note" },
-  { to: "/statistik", label: "Statistik", icon: "bar_chart" },
+  { to: "/", labelKey: "nav.home", icon: "home" },
+  { to: "/library", labelKey: "nav.library", icon: "video_library" },
+  { to: "/music", labelKey: "nav.music", icon: "library_music" },
+  { to: "/youtube-music", labelKey: "nav.youtubeMusic", icon: "music_note" },
+  { to: "/statistik", labelKey: "nav.stats", icon: "bar_chart" },
 ] as const;
 
-const bottomNav = [{ to: "/settings", label: "Pengaturan", icon: "settings" }] as const;
+const bottomNav = [
+  { to: "/settings", labelKey: "nav.settings", icon: "settings" },
+] as const;
 
 type NavItemProps = {
   to: string;
@@ -55,6 +58,7 @@ function NavItem({ to, label, icon }: NavItemProps) {
 }
 
 export function NavRail() {
+  const { t } = useTranslation("common");
   const { resolvedMode, toggleMode } = useColorMode();
   const isDark = resolvedMode === "dark";
 
@@ -62,7 +66,7 @@ export function NavRail() {
     <aside className="my-2 ml-2 flex w-[88px] shrink-0 flex-col items-center gap-4 rounded-[var(--md-sys-shape-corner-extra-large)] border border-outline-variant/25 bg-surface-container py-4">
       <Link
         to="/"
-        aria-label="Hibiki — Beranda"
+        aria-label={t("nav.brandAria")}
         className="state-layer relative flex size-12 items-center justify-center overflow-hidden rounded-2xl bg-primary text-on-primary shadow-elevation-1 outline-none focus-ring"
       >
         <Icon name="graphic_eq" fill />
@@ -70,7 +74,7 @@ export function NavRail() {
 
       <nav className="flex w-full flex-1 flex-col items-center gap-3 px-2 pt-1">
         {mainNav.map((item) => (
-          <NavItem key={item.to} {...item} />
+          <NavItem key={item.to} to={item.to} label={t(item.labelKey)} icon={item.icon} />
         ))}
       </nav>
 
@@ -79,14 +83,14 @@ export function NavRail() {
         <button
           type="button"
           onClick={toggleMode}
-          title={isDark ? "Ganti ke mode terang" : "Ganti ke mode gelap"}
-          aria-label={isDark ? "Ganti ke mode terang" : "Ganti ke mode gelap"}
+          title={isDark ? t("nav.toggleLight") : t("nav.toggleDark")}
+          aria-label={isDark ? t("nav.toggleLight") : t("nav.toggleDark")}
           className="state-layer relative flex size-10 items-center justify-center overflow-hidden rounded-full text-on-surface-variant outline-none focus-ring hover:text-on-surface"
         >
           <Icon name={isDark ? "light_mode" : "dark_mode"} />
         </button>
         {bottomNav.map((item) => (
-          <NavItem key={item.to} {...item} />
+          <NavItem key={item.to} to={item.to} label={t(item.labelKey)} icon={item.icon} />
         ))}
       </div>
     </aside>

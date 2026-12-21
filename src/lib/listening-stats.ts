@@ -1,5 +1,6 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import type { Track } from "@/lib/media";
+import { translate } from "@/lib/i18n";
 
 export type ListeningTrackStat = {
   id?: string;
@@ -63,13 +64,16 @@ export async function fetchListeningStats(
 export function formatListeningDuration(totalSeconds: number): string {
   const safe =
     Number.isFinite(totalSeconds) && totalSeconds > 0 ? Math.floor(totalSeconds) : 0;
-  if (safe < 60) return `${safe} detik`;
+  if (safe < 60)
+    return translate("stats:duration.seconds", { count: safe });
   const hours = Math.floor(safe / 3600);
   const minutes = Math.floor((safe % 3600) / 60);
   if (hours > 0) {
-    return minutes > 0 ? `${hours} jam ${minutes} menit` : `${hours} jam`;
+    return minutes > 0
+      ? translate("stats:duration.hoursMinutes", { hours, minutes })
+      : translate("stats:duration.hours", { count: hours });
   }
-  return `${minutes} menit`;
+  return translate("stats:duration.minutes", { count: minutes });
 }
 
 /** Maps a stored listening row back to a playable Track when possible. */

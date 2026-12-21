@@ -1,0 +1,52 @@
+{
+  "header": {
+    "eyebrow": "Listening activity",
+    "title": "Statistics",
+    "description": "A recap of the songs you listen to in Hibiki, with the most played songs from your active music folders."
+  },
+  "desktopOnly": "Listening statistics are available in the Tauri desktop app.",
+  "loading": "Loading listening statistics…",
+  "topSectionAria": "Most played songs ranking",
+  "topTitle": "Most played",
+  "topDescription": "Song ranking from active music folders",
+  "manage": "Manage in Music",
+  "activeFolders_one": "{{count}} active folder",
+  "activeFolders_other": "{{count}} active folders",
+  "activeFolder": "Active folder",
+  "noFolders": "No folders selected",
+  "songCount_one": "{{count}} song",
+  "songCount_other": "{{count}} songs",
+  "openMusic": "Open Music",
+  "empty": {
+    "noFoldersTitle": "No music folders selected",
+    "noFoldersDescription": "Add music folders on the Music page so Hibiki can scan songs and calculate rankings.",
+    "noPlaysTitle": "No songs from these folders have been played yet",
+    "noPlaysDescription": "The totals above still count every song ever played. Play songs from your active folders to fill this ranking.",
+    "noHistoryTitle": "No listening history yet",
+    "noHistoryDescription": "Play songs from your music folders. Hibiki will record play counts, total listening time, and your favorite songs ranking."
+  },
+  "summary": {
+    "totalPlays": "Total songs listened to",
+    "uniqueTracks_one": "{{count}} unique title",
+    "uniqueTracks_other": "{{count}} unique titles",
+    "totalTime": "Total listening time",
+    "timeHint": "Accumulated time while songs are playing"
+  },
+  "topTracks": {
+    "playAriaNow": "Now playing {{title}}",
+    "playAria": "Play {{title}}",
+    "playTitle": "Play song",
+    "missingTitle": "File is not in active folders",
+    "playCount_one": "{{count}}× played",
+    "playCount_other": "{{count}}× played"
+  },
+  "duration": {
+    "seconds_one": "{{count}} second",
+    "seconds_other": "{{count}} seconds",
+    "minutes_one": "{{count}} minute",
+    "minutes_other": "{{count}} minutes",
+    "hours_one": "{{count}} hour",
+    "hours_other": "{{count}} hours",
+    "hoursMinutes": "{{hours}} hours {{minutes}} minutes"
+  }
+}

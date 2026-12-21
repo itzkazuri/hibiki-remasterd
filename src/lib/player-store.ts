@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { translate } from "@/lib/i18n";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import type { Track } from "@/lib/media";
 import { getSetting, setSetting } from "@/lib/user-settings";
@@ -140,7 +141,7 @@ function clamp(value: number, min: number, max: number) {
 }
 
 function mediaErrorMessage() {
-  return "Tidak dapat memutar lagu ini. Format atau codec mungkin tidak didukung sistem.";
+  return translate("errors:player.mediaFormat");
 }
 
 function persistPreferences() {
@@ -221,7 +222,7 @@ function setupMediaSession() {
 function ensureAudio() {
   if (audio) return audio;
   if (typeof Audio === "undefined") {
-    throw new Error("Audio tidak tersedia di lingkungan ini.");
+    throw new Error(translate("errors:player.audioUnavailable"));
   }
 
   const element = new Audio();
@@ -331,8 +332,7 @@ function ensureAudio() {
   return element;
 }
 
-const SOURCE_UNAVAILABLE =
-  "Lagu tidak dapat diakses dari pustaka. Coba pindai ulang folder musik.";
+const SOURCE_UNAVAILABLE = "errors:player.sourceUnavailable";
 
 function ensureMidiPlayer() {
   if (midiPlayer) return midiPlayer;
@@ -374,7 +374,7 @@ function disposeMidiIfUnused() {
 async function resolveTrackUrl(track: Track): Promise<{ url: string; duration?: number }> {
   if (isTauri() && track.source === "youtube") {
     if (!track.videoId) {
-      throw new Error("ID video YouTube Music tidak tersedia untuk lagu ini.");
+      throw new Error(translate("errors:player.videoIdMissing"));
     }
     const stream = await prepareYtStream(track.id, track.videoId);
     return { url: stream.url, duration: stream.duration ?? undefined };
@@ -452,14 +452,15 @@ async function startPlayback(track: Track) {
       usePlayerStore.setState({
         isPlaying: false,
         loading: false,
-        error: detail || "Tidak dapat memutar lagu YouTube Music ini.",
+        error:
+          detail || translate("errors:player.youtubeFailed"),
         errorDetail: null,
       });
     } else {
       usePlayerStore.setState({
         isPlaying: false,
         loading: false,
-        error: SOURCE_UNAVAILABLE,
+        error: translate(SOURCE_UNAVAILABLE),
         errorDetail: detail,
       });
     }

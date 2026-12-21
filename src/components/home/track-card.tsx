@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/m3e/button";
 import { Card } from "@/components/m3e/card";
 import { CoverArt } from "@/components/common/cover-art";
@@ -24,6 +25,7 @@ type TrackCardProps = {
 };
 
 export function TrackCard({ track, queue, inPlaylistId }: TrackCardProps) {
+  const { t } = useTranslation(["music", "common"]);
   const currentId = usePlayerStore((state) => state.current?.id);
   const isPlaying = usePlayerStore((state) => state.isPlaying);
   const loading = usePlayerStore((state) => state.loading);
@@ -62,8 +64,8 @@ export function TrackCard({ track, queue, inPlaylistId }: TrackCardProps) {
               <Button
                 size="icon-sm"
                 variant="ghost"
-                aria-label={`Opsi untuk ${track.title}`}
-                title="Opsi lagu"
+                aria-label={t("trackCard.menuAria", { title: track.title })}
+                title={t("trackCard.menuTitle")}
                 className="absolute top-1.5 right-1.5 bg-surface/75 text-on-surface backdrop-blur-sm hover:bg-surface-container-highest"
               />
             }
@@ -71,11 +73,11 @@ export function TrackCard({ track, queue, inPlaylistId }: TrackCardProps) {
             <Icon name="more_vert" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="min-w-56">
-            <DropdownMenuLabel>Tambahkan ke playlist</DropdownMenuLabel>
+            <DropdownMenuLabel>{t("trackCard.addToPlaylist")}</DropdownMenuLabel>
             {playlists.length === 0 ? (
               <DropdownMenuItem disabled>
                 <Icon name="playlist_add" />
-                Belum ada playlist
+                {t("trackCard.noPlaylists")}
               </DropdownMenuItem>
             ) : (
               playlists.map((playlist) => {
@@ -91,7 +93,9 @@ export function TrackCard({ track, queue, inPlaylistId }: TrackCardProps) {
                     <Icon name={alreadyAdded ? "check" : "playlist_add"} />
                     <span className="min-w-0 flex-1 truncate">{playlist.name}</span>
                     {alreadyAdded && (
-                      <span className="text-label-medium text-on-surface-variant">Ada</span>
+                      <span className="text-label-medium text-on-surface-variant">
+                      {t("trackCard.added")}
+                    </span>
                     )}
                   </DropdownMenuItem>
                 );
@@ -105,7 +109,7 @@ export function TrackCard({ track, queue, inPlaylistId }: TrackCardProps) {
                   onClick={() => void removeTrack(inPlaylistId, track.path)}
                 >
                   <Icon name="playlist_remove" />
-                  Hapus dari playlist ini
+                  {t("trackCard.removeFromPlaylist")}
                 </DropdownMenuItem>
               </>
             )}
@@ -115,8 +119,12 @@ export function TrackCard({ track, queue, inPlaylistId }: TrackCardProps) {
         <Button
           size="icon-md"
           variant="filled"
-          aria-label={showPause ? `Jeda ${track.title}` : `Putar ${track.title}`}
-          title={showPause ? "Jeda" : "Putar"}
+          aria-label={
+            showPause
+              ? t("common:actions.pauseTitle", { title: track.title })
+              : t("common:actions.playTitle", { title: track.title })
+          }
+          title={showPause ? t("common:actions.pause") : t("common:actions.play")}
           className="absolute right-2 bottom-2 shadow-elevation-2"
           onClick={handlePlay}
         >

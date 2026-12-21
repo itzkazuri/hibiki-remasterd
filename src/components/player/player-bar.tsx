@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/m3e/button";
 import { Icon } from "@/components/m3e/icon";
 import { Slider } from "@/components/m3e/slider";
@@ -8,13 +9,8 @@ import { formatDuration, trackArt, trackIcon } from "@/lib/media";
 import { useLyricsStore } from "@/lib/lyrics-store";
 import { usePlayerStore } from "@/lib/player-store";
 
-const REPEAT_LABELS = {
-  off: "Ulangi: mati",
-  all: "Ulangi: semua lagu",
-  one: "Ulangi: satu lagu",
-} as const;
-
 export function PlayerBar() {
+  const { t } = useTranslation(["player", "common"]);
   const current = usePlayerStore((state) => state.current);
   const queue = usePlayerStore((state) => state.queue);
   const index = usePlayerStore((state) => state.index);
@@ -49,10 +45,16 @@ export function PlayerBar() {
   const art = current ? trackArt(current.id) : "";
   const volumeLevel = muted ? 0 : volume;
   const volumeIcon = volumeLevel === 0 ? "volume_off" : volumeLevel < 0.5 ? "volume_down" : "volume_up";
+  const repeatLabel =
+    repeat === "off"
+      ? t("bar.repeatOff")
+      : repeat === "all"
+        ? t("bar.repeatAll")
+        : t("bar.repeatOne");
 
   return (
     <section
-      aria-label="Pemutar musik"
+      aria-label={t("bar.aria")}
       className="relative z-20 flex w-full shrink-0 flex-col gap-1.5 border-t border-outline-variant/60 bg-surface-container px-4 py-3 md:px-6"
     >
       <div className="grid items-center gap-x-4 gap-y-3 md:grid-cols-[minmax(0,1fr)_minmax(280px,1.5fr)_minmax(0,1fr)]">
@@ -67,7 +69,7 @@ export function PlayerBar() {
             {cover ? (
               <img
                 src={cover}
-                alt={`Sampul album ${current?.album ?? ""}`}
+                alt={t("bar.coverAlt", { album: current?.album ?? "" })}
                 className="size-full object-cover"
               />
             ) : (
@@ -89,14 +91,16 @@ export function PlayerBar() {
                   {current.album}
                 </p>
                 <p className="hidden truncate text-label-medium text-on-surface-variant/80 lg:block">
-                  {queue.length > 1 ? `Antrean ${index + 1} dari ${queue.length}` : "Satu lagu"}
+                  {queue.length > 1
+                    ? t("bar.queuePosition", { index: index + 1, total: queue.length })
+                    : t("bar.singleTrack")}
                 </p>
               </>
             ) : (
               <>
-                <p className="text-title-medium text-on-surface">Belum ada lagu diputar</p>
+                <p className="text-title-medium text-on-surface">{t("bar.noTrackTitle")}</p>
                 <p className="line-clamp-2 text-body-medium text-on-surface-variant">
-                  Pilih lagu di Beranda atau Music untuk mulai mendengarkan.
+                  {t("bar.noTrackDescription")}
                 </p>
               </>
             )}
@@ -109,9 +113,9 @@ export function PlayerBar() {
             <Button
               variant="ghost"
               size="icon-sm"
-              aria-label={shuffle ? "Matikan mode acak" : "Aktifkan mode acak"}
+              aria-label={shuffle ? t("bar.shuffleOnAria") : t("bar.shuffleOffAria")}
               aria-pressed={shuffle}
-              title={shuffle ? "Matikan mode acak" : "Mode acak"}
+              title={shuffle ? t("bar.shuffleOnAria") : t("bar.shuffleTitle")}
               onClick={toggleShuffle}
               className={cn(
                 shuffle &&
@@ -123,8 +127,8 @@ export function PlayerBar() {
             <Button
               variant="ghost"
               size="icon-sm"
-              aria-label="Lagu sebelumnya"
-              title="Sebelumnya"
+              aria-label={t("bar.previousAria")}
+              title={t("bar.previousTitle")}
               disabled={!current}
               onClick={previous}
             >
@@ -134,8 +138,8 @@ export function PlayerBar() {
               variant="filled"
               size="icon"
               className="size-12 [&_svg:not([class*='size-'])]:size-7"
-              aria-label={isPlaying ? "Jeda" : "Putar"}
-              title={isPlaying ? "Jeda" : "Putar"}
+              aria-label={isPlaying ? t("common:actions.pause") : t("common:actions.play")}
+              title={isPlaying ? t("common:actions.pause") : t("common:actions.play")}
               disabled={!current}
               onClick={togglePlay}
             >
@@ -148,8 +152,8 @@ export function PlayerBar() {
             <Button
               variant="ghost"
               size="icon-sm"
-              aria-label="Lagu berikutnya"
-              title="Berikutnya"
+              aria-label={t("bar.nextAria")}
+              title={t("bar.nextTitle")}
               disabled={!current}
               onClick={next}
             >
@@ -158,9 +162,9 @@ export function PlayerBar() {
             <Button
               variant="ghost"
               size="icon-sm"
-              aria-label={REPEAT_LABELS[repeat]}
+              aria-label={repeatLabel}
               aria-pressed={repeat !== "off"}
-              title={REPEAT_LABELS[repeat]}
+              title={repeatLabel}
               onClick={cycleRepeat}
               className={cn(
                 repeat !== "off" &&
@@ -181,7 +185,7 @@ export function PlayerBar() {
               disabled={!current}
               isPlaying={isPlaying}
               onSeek={seek}
-              ariaLabel="Posisi pemutaran"
+              ariaLabel={t("bar.seekAria")}
             />
             <span className="w-10 shrink-0 text-label-medium tabular-nums text-on-surface-variant">
               {formatDuration(current ? trackDuration : 0)}
@@ -194,15 +198,15 @@ export function PlayerBar() {
           <Button
             variant="ghost"
             size="icon-sm"
-            aria-label={volumeLevel === 0 ? "Bunyikan" : "Bisukan"}
-            title={volumeLevel === 0 ? "Bunyikan" : "Bisukan"}
+            aria-label={volumeLevel === 0 ? t("bar.unmute") : t("bar.mute")}
+            title={volumeLevel === 0 ? t("bar.unmute") : t("bar.mute")}
             onClick={toggleMute}
           >
             <Icon name={volumeIcon} />
           </Button>
           <div className="w-24 lg:w-28 2xl:w-36">
             <Slider
-              aria-label="Volume"
+              aria-label={t("bar.volume")}
               value={dragVolume ?? Math.round(volumeLevel * 100)}
               min={0}
               max={100}
@@ -224,9 +228,9 @@ export function PlayerBar() {
           <Button
             variant="ghost"
             size="icon-sm"
-            aria-label={lyricsOpen ? "Sembunyikan lirik" : "Tampilkan lirik"}
+            aria-label={lyricsOpen ? t("bar.hideLyrics") : t("bar.showLyrics")}
             aria-pressed={lyricsOpen}
-            title={lyricsOpen ? "Sembunyikan lirik" : "Lirik"}
+            title={lyricsOpen ? t("bar.hideLyrics") : t("bar.lyricsTitle")}
             onClick={toggleLyrics}
             className={cn(
               "ml-1",

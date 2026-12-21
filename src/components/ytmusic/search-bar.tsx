@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/m3e/button";
 import { Icon } from "@/components/m3e/icon";
 
@@ -14,6 +15,7 @@ export function YtSearchBar({
   onSubmit: () => void;
   onClear: () => void;
 }) {
+  const { t } = useTranslation(["youtube", "common"]);
   return (
     <form
       onSubmit={(event) => {
@@ -28,14 +30,14 @@ export function YtSearchBar({
           type="search"
           value={query}
           onChange={(event) => onQueryChange(event.target.value)}
-          placeholder="Telusuri lagu, album, artis, playlist..."
-          aria-label="Telusuri YouTube Music"
+          placeholder={t("searchBar.placeholder")}
+          aria-label={t("searchBar.aria")}
           className="w-full bg-transparent text-body-large text-on-surface outline-none placeholder:text-on-surface-variant [&::-webkit-search-cancel-button]:hidden"
         />
         {query && (
           <button
             type="button"
-            aria-label="Hapus pencarian"
+            aria-label={t("common:actions.clearSearch")}
             onClick={onClear}
             className="state-layer grid size-7 shrink-0 place-items-center rounded-full text-on-surface-variant outline-none focus-ring"
           >
@@ -44,7 +46,7 @@ export function YtSearchBar({
         )}
       </div>
       <Button type="submit" disabled={loading || !query.trim()}>
-        Cari
+        {t("common:actions.search")}
       </Button>
     </form>
   );

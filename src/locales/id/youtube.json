@@ -1,0 +1,97 @@
+{
+  "header": {
+    "eyebrow": "Streaming",
+    "title": "YouTube Music"
+  },
+  "desktopOnly": "Integrasi YouTube Music (jelajah, unduh lagu) hanya tersedia di aplikasi desktop Tauri.",
+  "loading": {
+    "detail": "Memuat daftar lagu...",
+    "mood": "Memuat playlist {{mood}}...",
+    "search": "Mencari di YouTube Music...",
+    "home": "Memuat dari YouTube Music..."
+  },
+  "empty": {
+    "noRecommendations": "Belum ada rekomendasi dari YouTube Music. Coba telusuri lagu."
+  },
+  "searchBar": {
+    "placeholder": "Telusuri lagu, album, artis, playlist...",
+    "aria": "Telusuri YouTube Music"
+  },
+  "rateLimit": "Pemutaran langsung dari YouTube Music rawan terkena <strong>rate limit</strong>. Disarankan untuk <strong>mengunduh lagu</strong> lewat tombol unduh agar tersimpan permanen di folder <mono>Musik/Hibiki</mono> dengan kualitas terbaik beserta metadata album dan artisnya.",
+  "notice": {
+    "openMusic": "Buka Music"
+  },
+  "detail": {
+    "kindPlaylist": "Playlist YouTube Music",
+    "kindAlbum": "Album YouTube Music",
+    "trackCount_other": "{{count}} lagu",
+    "playAll": "Putar semua",
+    "empty_other": "Tidak ada lagu di {{kind}} ini.",
+    "kindPlaylistShort": "playlist",
+    "kindAlbumShort": "album"
+  },
+  "download": {
+    "downloading": "Mengunduh lagu...",
+    "downloaded": "Sudah diunduh ke {{path}}",
+    "downloadAria": "Unduh “{{title}}” ke {{folder}} (kualitas terbaik)",
+    "folder": "Musik/Hibiki",
+    "success": "“{{title}}” oleh {{artist}} ({{album}}) tersimpan di {{path}}"
+  },
+  "mood": {
+    "eyebrow": "Suasana",
+    "back": "Kembali ke Jelajah",
+    "noPlaylists": "Tidak ada playlist untuk suasana ini."
+  },
+  "search": {
+    "eyebrow": "Hasil pencarian",
+    "empty": "Tidak ada hasil untuk “{{query}}”. Coba kata kunci lain."
+  },
+  "filters": {
+    "all": "Semua",
+    "songs": "Lagu",
+    "albums": "Album",
+    "artists": "Artis",
+    "playlists": "Playlist"
+  },
+  "types": {
+    "song": "Lagu",
+    "playlist": "Playlist",
+    "album": "Album",
+    "artist": "Artis"
+  },
+  "card": {
+    "song": "Lagu • {{artist}}"
+  },
+  "views": {
+    "count": "{{value}} pemutaran",
+    "compact": "{{value}}{{unit}} pemutaran",
+    "thousand": "rb",
+    "million": "jt",
+    "billion": "M"
+  },
+  "moods": {
+    "chill": "Bersantai",
+    "energize": "Mengisi energi",
+    "commute": "Perjalanan",
+    "feelGood": "Senang",
+    "sad": "Sedih",
+    "romance": "Romansa",
+    "workout": "Olahraga",
+    "party": "Pesta",
+    "sleep": "Tidur",
+    "focus": "Fokus",
+    "gaming": "Bermain game"
+  },
+  "sections": {
+    "songMixes": "Mix lagu",
+    "listenAgain": "Dengarkan lagi",
+    "trendingSongsForYou": "Lagu trending untukmu",
+    "todaysIndonesianHits": "Hits Indonesia hari ini",
+    "todaysInternationalHits": "Hits internasional hari ini",
+    "trendingCommunityPlaylists": "Playlist komunitas trending",
+    "newReleases": "Rilis baru",
+    "recaps": "Rekap",
+    "mixedForYou": "Campuran untukmu",
+    "forgottenFavorites": "Favorit yang terlupakan"
+  }
+}

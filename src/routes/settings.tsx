@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { useSearch } from "@tanstack/react-router";
 import { Icon } from "@/components/m3e/icon";
 import { LoadingIndicator } from "@/components/m3e/loading-indicator";
@@ -47,48 +48,13 @@ const AboutSection = lazy(() =>
  * shortcuts, …) can be appended later without touching the page shell.
  */
 const ALL_SECTIONS = [
-  {
-    id: "tampilan",
-    label: "Tampilan",
-    description: "Tema, warna, gerakan",
-    icon: "palette",
-  },
-  {
-    id: "pemutaran",
-    label: "Pemutaran",
-    description: "Acak, ulangi, volume",
-    icon: "headphones",
-  },
-  {
-    id: "data",
-    label: "Data pengguna",
-    description: "Folder musik & playlist",
-    icon: "database",
-  },
-  {
-    id: "sistem",
-    label: "Integrasi sistem",
-    description: "Aplikasi default musik",
-    icon: "devices",
-  },
-  {
-    id: "pengembangan",
-    label: "Pengembangan",
-    description: "DevTools & debug",
-    icon: "developer_mode",
-  },
-  {
-    id: "peralatan",
-    label: "Peralatan",
-    description: "FFmpeg dan unduhan audio",
-    icon: "info",
-  },
-  {
-    id: "tentang",
-    label: "Tentang",
-    description: "Informasi aplikasi",
-    icon: "info",
-  },
+  { id: "tampilan", key: "appearance", icon: "palette" },
+  { id: "pemutaran", key: "playback", icon: "headphones" },
+  { id: "data", key: "data", icon: "database" },
+  { id: "sistem", key: "system", icon: "devices" },
+  { id: "pengembangan", key: "development", icon: "developer_mode" },
+  { id: "peralatan", key: "tools", icon: "info" },
+  { id: "tentang", key: "about", icon: "info" },
 ] as const;
 
 type SectionId = (typeof ALL_SECTIONS)[number]["id"];
@@ -98,10 +64,13 @@ const SECTIONS = ALL_SECTIONS.filter(
 );
 
 export function SettingsPage() {
+  const { t } = useTranslation("settings");
   const search = useSearch({ from: "/settings" });
   const requestedSection = SECTIONS.find((item) => item.id === search.section)?.id;
   const [section, setSection] = useState<SectionId>(requestedSection ?? "tampilan");
   const activeSection = SECTIONS.find((item) => item.id === section) ?? SECTIONS[0];
+  const labelOf = (key: string) => t(`sections.${key}.label` as never);
+  const descriptionOf = (key: string) => t(`sections.${key}.description` as never);
 
   useEffect(() => {
     if (requestedSection) setSection(requestedSection);
@@ -110,18 +79,18 @@ export function SettingsPage() {
   return (
     <div className="flex w-full flex-col gap-6 px-6 py-6 lg:px-10 lg:py-8">
       <header>
-        <p className="text-label-large text-primary">Preferensi</p>
+        <p className="text-label-large text-primary">{t("page.eyebrow")}</p>
         <h1 className="mt-0.5 text-headline-large-emphasized sm:text-display-small">
-          Pengaturan
+          {t("page.title")}
         </h1>
         <p className="mt-1 max-w-2xl text-body-large text-on-surface-variant">
-          Kelola tampilan, pemutaran, dan data pengguna Hibiki.
+          {t("page.description")}
         </p>
       </header>
 
       <div className="grid items-start gap-6 md:grid-cols-[272px_minmax(0,1fr)]">
         <nav
-          aria-label="Bagian pengaturan"
+          aria-label={t("page.navAria")}
           className="rounded-3xl bg-surface-container-low p-2"
         >
           <ul className="flex flex-col gap-0.5">
@@ -142,7 +111,7 @@ export function SettingsPage() {
                   >
                     <Icon name={item.icon} fill={active} />
                     <span className="min-w-0">
-                      <span className="block text-label-large">{item.label}</span>
+                      <span className="block text-label-large">{labelOf(item.key)}</span>
                       <span
                         className={cn(
                           "block truncate text-body-small",
@@ -151,7 +120,7 @@ export function SettingsPage() {
                             : "text-on-surface-variant",
                         )}
                       >
-                        {item.description}
+                        {descriptionOf(item.key)}
                       </span>
                     </span>
                   </button>
@@ -161,11 +130,11 @@ export function SettingsPage() {
           </ul>
         </nav>
 
-        <section aria-label={activeSection.label} className="flex min-w-0 flex-col gap-4">
+        <section aria-label={labelOf(activeSection.key)} className="flex min-w-0 flex-col gap-4">
           <div>
-            <h2 className="text-headline-small">{activeSection.label}</h2>
+            <h2 className="text-headline-small">{labelOf(activeSection.key)}</h2>
             <p className="text-body-medium text-on-surface-variant">
-              {activeSection.description}
+              {descriptionOf(activeSection.key)}
             </p>
           </div>
 
@@ -175,7 +144,7 @@ export function SettingsPage() {
                 role="status"
                 className="flex min-h-48 items-center justify-center text-on-surface-variant"
               >
-                <LoadingIndicator aria-label="Memuat pengaturan" />
+                <LoadingIndicator aria-label={t("page.loading")} />
               </div>
             }
           >

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { Button } from "@/components/m3e/button";
@@ -18,24 +19,29 @@ import {
   type DetectedPalette,
 } from "@/lib/desktop-theme";
 import type { SchemeVariant } from "@/lib/m3e/color";
+import {
+  LANGUAGES,
+  currentLanguage,
+  setAppLanguage,
+} from "@/lib/i18n";
 import { cn } from "@/lib/m3e/cn";
 
-const MODES: { value: ColorMode; label: string; icon: string }[] = [
-  { value: "light", label: "Terang", icon: "light_mode" },
-  { value: "dark", label: "Gelap", icon: "dark_mode" },
-  { value: "system", label: "Sistem", icon: "brightness_auto" },
+const MODES: { value: ColorMode; labelKey: "colorMode.light" | "colorMode.dark" | "colorMode.system"; icon: string }[] = [
+  { value: "light", labelKey: "colorMode.light", icon: "light_mode" },
+  { value: "dark", labelKey: "colorMode.dark", icon: "dark_mode" },
+  { value: "system", labelKey: "colorMode.system", icon: "brightness_auto" },
 ];
 
 const SEEDS = [
-  { name: "Baseline", hex: "#6750A4" },
-  { name: "Teal", hex: "#006A6A" },
-  { name: "Biru", hex: "#0061A4" },
-  { name: "Hijau", hex: "#3B6939" },
-  { name: "Oranye", hex: "#8B5000" },
-  { name: "Merah", hex: "#B3261E" },
-  { name: "Pink", hex: "#8E4A5B" },
-  { name: "Indigo", hex: "#4F5B92" },
-];
+  { nameKey: "seeds.baseline", hex: "#6750A4" },
+  { nameKey: "seeds.teal", hex: "#006A6A" },
+  { nameKey: "seeds.blue", hex: "#0061A4" },
+  { nameKey: "seeds.green", hex: "#3B6939" },
+  { nameKey: "seeds.orange", hex: "#8B5000" },
+  { nameKey: "seeds.red", hex: "#B3261E" },
+  { nameKey: "seeds.pink", hex: "#8E4A5B" },
+  { nameKey: "seeds.indigo", hex: "#4F5B92" },
+] as const;
 
 const VARIANTS: { value: SchemeVariant; label: string }[] = [
   { value: "tonalSpot", label: "Tonal Spot" },
@@ -50,19 +56,21 @@ const VARIANTS: { value: SchemeVariant; label: string }[] = [
 ];
 
 const CONTRASTS = [
-  { value: "standard", label: "Standar" },
-  { value: "medium", label: "Sedang" },
-  { value: "high", label: "Tinggi" },
+  { value: "standard", labelKey: "scheme.standard" },
+  { value: "medium", labelKey: "scheme.medium" },
+  { value: "high", labelKey: "scheme.high" },
 ] as const;
 
 const MOTIONS = [
-  { value: "expressive", label: "Expressive" },
-  { value: "standard", label: "Standar" },
+  { value: "expressive", labelKey: "motion.expressive" },
+  { value: "standard", labelKey: "motion.standard" },
 ] as const;
 
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;
 
 export function AppearanceSection() {
+  const { t } = useTranslation("settings");
+  const language = currentLanguage();
   const { mode, setMode } = useColorMode();
   const { theme, updateTheme, setSeedColor, resetTheme } = useM3Theme();
 
@@ -149,7 +157,7 @@ export function AppearanceSection() {
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-body-medium text-on-surface-variant">
-          Perubahan tema langsung diterapkan ke seluruh aplikasi.
+          {t("appearance.intro")}
         </p>
         <Button
           variant="outlined"
@@ -163,14 +171,39 @@ export function AppearanceSection() {
           }}
         >
           <Icon name="restart_alt" />
-          Atur ulang tema
+          {t("appearance.reset")}
         </Button>
       </div>
 
+      <SettingsCard
+        title={t("language.title")}
+        description={t("language.description")}
+        icon="translate"
+      >
+        <div
+          role="radiogroup"
+          aria-label={t("language.aria")}
+          className="flex flex-wrap gap-2"
+        >
+          {LANGUAGES.map((item) => (
+            <FilterChip
+              key={item.code}
+              icon={language === item.code ? "check" : "translate"}
+              pressed={language === item.code}
+              onPressedChange={(pressed) => {
+                if (pressed) void setAppLanguage(item.code);
+              }}
+            >
+              {item.label}
+            </FilterChip>
+          ))}
+        </div>
+      </SettingsCard>
+
       <div className="grid gap-4 xl:grid-cols-2">
         <SettingsCard
-          title="Mode warna"
-          description="Terang, gelap, atau ikuti sistem operasi"
+          title={t("appearance.colorMode.title")}
+          description={t("appearance.colorMode.description")}
           icon="contrast"
         >
           <div className="flex flex-wrap gap-2">
@@ -183,15 +216,15 @@ export function AppearanceSection() {
                   if (pressed) setMode(item.value);
                 }}
               >
-                {item.label}
+                {t(`appearance.${item.labelKey}`)}
               </FilterChip>
             ))}
           </div>
         </SettingsCard>
 
         <SettingsCard
-          title="Warna tema"
-          description="Otomatis mengikuti warna desktop (Linux & Windows) atau atur bebas"
+          title={t("appearance.themeColor.title")}
+          description={t("appearance.themeColor.description")}
           icon="palette"
         >
           <div className="flex flex-col gap-3">
@@ -203,24 +236,29 @@ export function AppearanceSection() {
                   title={theme.source.primary}
                 />
                 <div className="min-w-0">
-                  <p className="text-title-small">Deteksi otomatis desktop</p>
+                  <p className="text-title-small">{t("appearance.themeColor.autoTitle")}</p>
                   <p className="truncate text-body-small text-on-surface-variant">
                     {!isTauri()
-                      ? "Tersedia di aplikasi desktop Tauri"
+                      ? t("appearance.themeColor.tauriOnly")
                       : autoDesktop
                         ? detecting
-                          ? "Memindai warna desktop..."
+                          ? t("appearance.themeColor.scanning")
                           : detected
-                            ? `Aktif: ${detected.source} (${detected.primary})`
-                            : "Menggunakan warna default"
-                        : `Warna kustom aktif (${theme.source.primary})`}
+                            ? t("appearance.themeColor.active", {
+                                source: detected.source,
+                                primary: detected.primary,
+                              })
+                            : t("appearance.themeColor.default")
+                        : t("appearance.themeColor.custom", {
+                            primary: theme.source.primary,
+                          })}
                   </p>
                 </div>
               </div>
               <Switch
                 checked={autoDesktop}
                 disabled={!isTauri()}
-                aria-label="Deteksi otomatis desktop"
+                aria-label={t("appearance.themeColor.autoAria")}
                 onCheckedChange={(checked) =>
                   handleToggleAutoDesktop(Boolean(checked))
                 }
@@ -229,14 +267,14 @@ export function AppearanceSection() {
 
             <div className="flex items-center justify-between gap-4 rounded-2xl border border-outline-variant/60 px-4 py-2.5">
               <div className="min-w-0">
-                <p className="text-label-large">Opsi lanjutan warna</p>
+                <p className="text-label-large">{t("appearance.themeColor.advancedTitle")}</p>
                 <p className="text-body-small text-on-surface-variant">
-                  Pilih warna bebas, preset, varian skema, dan kontras
+                  {t("appearance.themeColor.advancedDescription")}
                 </p>
               </div>
               <Switch
                 checked={advancedColors}
-                aria-label="Opsi lanjutan warna"
+                aria-label={t("appearance.themeColor.advancedAria")}
                 onCheckedChange={(checked) =>
                   handleToggleAdvancedColors(Boolean(checked))
                 }
@@ -248,19 +286,19 @@ export function AppearanceSection() {
         {advancedColors && (
           <>
             <SettingsCard
-              title="Warna bebas"
-              description="Pilih warna apa saja atau gunakan palet cepat"
+              title={t("appearance.customColor.title")}
+              description={t("appearance.customColor.description")}
               icon="palette"
             >
               <div className="flex flex-wrap items-center gap-3">
                 <label
                   className="relative flex size-11 cursor-pointer items-center justify-center overflow-hidden rounded-full border-2 border-outline-variant transition-transform active:scale-95"
                   style={{ backgroundColor: theme.source.primary }}
-                  title="Pilih warna bebas"
+                  title={t("appearance.customColor.pickTitle")}
                 >
                   <input
                     type="color"
-                    aria-label="Pilih warna bebas"
+                    aria-label={t("appearance.customColor.pickAria")}
                     value={
                       HEX_COLOR.test(customHex)
                         ? customHex
@@ -276,7 +314,7 @@ export function AppearanceSection() {
 
                 <input
                   type="text"
-                  aria-label="Kode warna hex"
+                  aria-label={t("appearance.customColor.hexAria")}
                   value={customHex}
                   onChange={(e) => setCustomHex(e.target.value)}
                   onBlur={() => applyCustomColor(customHex)}
@@ -292,7 +330,7 @@ export function AppearanceSection() {
                   onClick={() => applyCustomColor(customHex)}
                   disabled={!HEX_COLOR.test(customHex)}
                 >
-                  Terapkan
+                  {t("appearance.customColor.apply")}
                 </Button>
               </div>
 
@@ -304,8 +342,10 @@ export function AppearanceSection() {
                     <button
                       key={seed.hex}
                       type="button"
-                      title={seed.name}
-                      aria-label={`Warna ${seed.name}`}
+                      title={t(`appearance.${seed.nameKey}`)}
+                      aria-label={t("appearance.customColor.seedAria", {
+                        name: t(`appearance.${seed.nameKey}`),
+                      })}
                       aria-pressed={selected}
                       onClick={() => applyCustomColor(seed.hex)}
                       className={cn(
@@ -325,8 +365,8 @@ export function AppearanceSection() {
             </SettingsCard>
 
             <SettingsCard
-              title="Varian & kontras skema"
-              description="Cara palet Material 3 dibentuk dan tingkat kontrasnya"
+              title={t("appearance.scheme.title")}
+              description={t("appearance.scheme.description")}
               icon="auto_awesome"
             >
               <div className="flex flex-col gap-3">
@@ -352,7 +392,7 @@ export function AppearanceSection() {
                         if (pressed) updateTheme({ contrast: item.value });
                       }}
                     >
-                      {item.label}
+                      {t(`appearance.${item.labelKey}`)}
                     </FilterChip>
                   ))}
                 </div>
@@ -362,8 +402,8 @@ export function AppearanceSection() {
         )}
 
         <SettingsCard
-          title="Gerakan (motion)"
-          description="Gaya animasi perpindahan dan transisi"
+          title={t("appearance.motion.title")}
+          description={t("appearance.motion.description")}
           icon="animation"
         >
           <div className="flex flex-wrap gap-2">
@@ -375,24 +415,24 @@ export function AppearanceSection() {
                   if (pressed) updateTheme({ motion: item.value });
                 }}
               >
-                {item.label}
+                {t(`appearance.${item.labelKey}`)}
               </FilterChip>
             ))}
           </div>
         </SettingsCard>
 
         <SettingsCard
-          title="Kelengkungan sudut"
-          description="Sudut membulat pada kartu, tombol, dan dialog"
+          title={t("appearance.shape.title")}
+          description={t("appearance.shape.description")}
           icon="rounded_corner"
         >
           <div className="flex flex-col gap-2">
             <div className="flex items-center justify-between text-label-large">
-              <span className="text-on-surface-variant">Shape scale</span>
+              <span className="text-on-surface-variant">{t("appearance.shape.scale")}</span>
               <span className="text-primary">{theme.shapeScale.toFixed(2)}×</span>
             </div>
             <Slider
-              aria-label="Shape scale"
+              aria-label={t("appearance.shape.scale")}
               value={theme.shapeScale}
               min={0.35}
               max={1.6}
@@ -403,9 +443,9 @@ export function AppearanceSection() {
               }}
             />
             <div className="flex justify-between text-label-medium text-on-surface-variant">
-              <span>0.35× persegi</span>
-              <span>1.00× default</span>
-              <span>1.60× membulat</span>
+              <span>{t("appearance.shape.square")}</span>
+              <span>{t("appearance.shape.default")}</span>
+              <span>{t("appearance.shape.round")}</span>
             </div>
           </div>
         </SettingsCard>

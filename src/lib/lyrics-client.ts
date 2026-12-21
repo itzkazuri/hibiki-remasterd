@@ -7,6 +7,7 @@ import {
   type LyricsWorkerResponse,
 } from "@/lib/lyrics-core";
 import { getCachedLyrics, rememberCachedLyrics } from "@/lib/lyrics-cache";
+import i18n, { currentLanguage } from "@/lib/i18n";
 
 type Pending = { resolve: (outcome: LyricsOutcome) => void };
 
@@ -40,13 +41,13 @@ function ensureWorker(): Worker | null {
     const failed = worker;
     worker = null;
     failed?.terminate();
-    settleAll("Pekerja lirik gagal dijalankan. Coba lagi.");
+    settleAll(i18n.t("errors:lyrics.workerFailed"));
   };
   worker.onmessageerror = () => {
     const failed = worker;
     worker = null;
     failed?.terminate();
-    settleAll("Pesan lirik tidak dapat dibaca. Coba lagi.");
+    settleAll(i18n.t("errors:lyrics.invalidMessage"));
   };
   return worker;
 }
@@ -56,19 +57,19 @@ function requestFromWorker(input: LyricsInput, force: boolean): Promise<LyricsOu
   if (!activeWorker) {
     return lookupLyrics(input).catch((error: unknown) => ({
       kind: "error" as const,
-      message: `Gagal memuat lirik: ${String(error)}`,
+      message: i18n.t("errors:lyrics.loadFailed", { error: String(error) }),
     }));
   }
 
   const id = ++nextId;
   return new Promise<LyricsOutcome>((resolve) => {
     pending.set(id, { resolve });
-    const request: LyricsWorkerRequest = { id, input, force };
+    const request: LyricsWorkerRequest = { id, input, force, language: currentLanguage() };
     try {
       activeWorker.postMessage(request);
     } catch {
       pending.delete(id);
-      resolve({ kind: "error", message: "Permintaan lirik gagal dikirim. Coba lagi." });
+      resolve({ kind: "error", message: i18n.t("errors:lyrics.requestFailed") });
     }
   });
 }

@@ -1,4 +1,5 @@
 import { useEffect, useState, type MouseEvent } from "react";
+import { useTranslation } from "react-i18next";
 import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { Icon } from "@/components/m3e/icon";
@@ -37,6 +38,7 @@ function isInteractiveTarget(target: EventTarget | null) {
  * window managers / desktop environments, Windows and macOS.
  */
 export function TitleBar() {
+  const { t } = useTranslation("common");
   const tauri = isTauri();
   const [maximized, setMaximized] = useState(false);
 
@@ -106,9 +108,9 @@ export function TitleBar() {
         <span className="flex size-7 items-center justify-center rounded-lg bg-primary text-on-primary">
           <Icon name="graphic_eq" size={18} fill />
         </span>
-        <span className="text-title-medium">Hibiki</span>
+        <span className="text-title-medium">{t("app.name")}</span>
         <span className="hidden text-label-medium text-on-surface-variant sm:inline">
-          Pemutar musik
+          {t("app.tagline")}
         </span>
       </div>
 
@@ -116,8 +118,8 @@ export function TitleBar() {
         <div className="flex items-center gap-0.5" data-no-drag>
           <button
             type="button"
-            aria-label="Minimalkan jendela"
-            title="Minimalkan"
+            aria-label={t("window.minimizeAria")}
+            title={t("window.minimize")}
             onClick={() => runWindowAction("minimize")}
             className="flex size-9 items-center justify-center rounded-full text-on-surface-variant outline-none transition-colors hover:bg-on-surface/8 hover:text-on-surface focus-ring"
           >
@@ -125,8 +127,8 @@ export function TitleBar() {
           </button>
           <button
             type="button"
-            aria-label={maximized ? "Pulihkan ukuran jendela" : "Perbesar jendela"}
-            title={maximized ? "Pulihkan" : "Perbesar"}
+            aria-label={maximized ? t("window.restoreAria") : t("window.maximizeAria")}
+            title={maximized ? t("window.restore") : t("window.maximize")}
             onClick={() => void getCurrentWindow().toggleMaximize().catch(() => {})}
             className="flex size-9 items-center justify-center rounded-full text-on-surface-variant outline-none transition-colors hover:bg-on-surface/8 hover:text-on-surface focus-ring"
           >
@@ -134,8 +136,8 @@ export function TitleBar() {
           </button>
           <button
             type="button"
-            aria-label="Tutup jendela"
-            title="Tutup"
+            aria-label={t("window.closeAria")}
+            title={t("window.close")}
             onClick={() => runWindowAction("close")}
             className="flex size-9 items-center justify-center rounded-full text-on-surface-variant outline-none transition-colors hover:bg-error hover:text-on-error focus-ring"
           >

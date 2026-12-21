@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/m3e/button";
 import {
   Dialog,
@@ -28,10 +29,11 @@ export function ConfirmDialog({
   onOpenChange,
   title,
   description,
-  confirmLabel = "Hapus",
+  confirmLabel,
   icon = "delete",
   onConfirm,
 }: ConfirmDialogProps) {
+  const { t } = useTranslation("common");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -82,10 +84,10 @@ export function ConfirmDialog({
 
         <DialogFooter>
           <Button variant="text" disabled={busy} onClick={() => onOpenChange(false)}>
-            Batal
+            {t("actions.cancel")}
           </Button>
           <Button variant="destructive" disabled={busy} onClick={() => void handleConfirm()}>
-            {busy ? "Memproses…" : confirmLabel}
+            {busy ? t("actions.processing") : (confirmLabel ?? t("actions.delete"))}
           </Button>
         </DialogFooter>
       </DialogContent>

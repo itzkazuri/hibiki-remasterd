@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { translate } from "@/lib/i18n";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import type { Track } from "@/lib/media";
@@ -75,7 +76,9 @@ async function persistFolders(folders: string[]): Promise<void> {
 
 function missingMessage(missing: string[]): string | null {
   if (missing.length === 0) return null;
-  return `Folder tidak ditemukan: ${missing.join(", ")}`;
+  return translate("errors:library.missingFolders", {
+    folders: missing.join(", "),
+  });
 }
 
 async function scanFolders(paths: string[]): Promise<FolderScanResult> {
@@ -151,14 +154,14 @@ export const useLibraryStore = create<LibraryState>((set, get) => {
 
     pickFolder: async () => {
       if (!isTauri()) {
-        set({ error: "Pemilihan folder hanya tersedia saat aplikasi berjalan di Tauri." });
+        set({ error: translate("errors:library.desktopOnly") });
         return;
       }
       try {
         const selected = await open({
           directory: true,
           multiple: true,
-          title: "Tambah folder musik",
+          title: translate("errors:library.pickFolderTitle"),
         });
         const list = Array.isArray(selected) ? selected : selected ? [selected] : [];
         const paths = list.filter((value): value is string => typeof value === "string");

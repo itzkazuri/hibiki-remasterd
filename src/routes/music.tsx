@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/m3e/button";
 import { FilterChip } from "@/components/m3e/chip";
 import { Icon } from "@/components/m3e/icon";
@@ -32,6 +33,7 @@ type NameDialogState =
   | null;
 
 export function MusicPage() {
+  const { t } = useTranslation(["music", "errors", "common"]);
   const folders = useLibraryStore((state) => state.folders);
   const tracks = useLibraryStore((state) => state.tracks);
   const loading = useLibraryStore((state) => state.loading);
@@ -117,17 +119,22 @@ export function MusicPage() {
     <div className="flex w-full flex-col gap-6 px-6 py-6 lg:px-10 lg:py-8">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
-          <p className="text-label-large text-primary">Koleksi musik</p>
+          <p className="text-label-large text-primary">{t("header.eyebrow")}</p>
           <h1 className="mt-0.5 text-headline-large-emphasized sm:text-display-small">
-            Music
+            {t("header.title")}
           </h1>
           <p
             className="mt-1 max-w-2xl truncate text-body-medium text-on-surface-variant"
             title={folders.join("\n")}
           >
             {folders.length > 0
-              ? `${tracks.length} lagu • ${formatTotalDuration(totalDuration)} • ${folders.length} folder`
-              : "Belum ada folder musik yang dipilih"}
+              ? t("header.summary", {
+                  count: tracks.length,
+                  tracks: tracks.length,
+                  duration: formatTotalDuration(totalDuration),
+                  folders: folders.length,
+                })
+              : t("header.noFolders")}
           </p>
         </div>
 
@@ -139,12 +146,14 @@ export function MusicPage() {
               onClick={() => void scan()}
             >
               <Icon name={loading ? "sync" : "refresh"} />
-              Pindai ulang
+              {t("actions.rescan")}
             </Button>
           )}
           <Button disabled={loading} onClick={() => void pickFolder()}>
             <Icon name={folders.length > 0 ? "add" : "folder_open"} />
-            {folders.length > 0 ? "Tambah folder" : "Pilih folder musik"}
+            {folders.length > 0
+              ? t("actions.addFolder")
+              : t("actions.chooseFolder")}
           </Button>
         </div>
       </header>
@@ -161,7 +170,7 @@ export function MusicPage() {
       {loading ? (
         <div className="flex flex-col items-center gap-4 rounded-4xl bg-surface-container-low px-6 py-20 text-center">
           <LoadingIndicator size={56} />
-          <p className="text-title-medium">Memindai folder musik…</p>
+          <p className="text-title-medium">{t("loading.scanning")}</p>
           {folders.length > 0 && (
             <p
               className="max-w-lg truncate text-body-medium text-on-surface-variant"
@@ -177,16 +186,13 @@ export function MusicPage() {
             <EmptyMedia variant="icon" className="size-14 rounded-2xl">
               <Icon name="library_music" size={28} />
             </EmptyMedia>
-            <EmptyTitle>Belum ada musik</EmptyTitle>
-            <EmptyDescription>
-              Pilih folder berisi lagu-lagu di perangkatmu. Hibiki akan membaca judul,
-              artis, album, dan durasi secara otomatis.
-            </EmptyDescription>
+            <EmptyTitle>{t("empty.title")}</EmptyTitle>
+            <EmptyDescription>{t("empty.description")}</EmptyDescription>
           </EmptyHeader>
           <EmptyContent>
             <Button size="md" onClick={() => void pickFolder()}>
               <Icon name="folder_open" />
-              Pilih folder musik
+              {t("actions.chooseFolder")}
             </Button>
           </EmptyContent>
         </Empty>
@@ -198,7 +204,7 @@ export function MusicPage() {
                 <span className="flex size-8 items-center justify-center rounded-full bg-secondary-container text-on-secondary-container">
                   <Icon name="queue_music" size={20} />
                 </span>
-                <h2 className="text-title-medium">Playlist</h2>
+                <h2 className="text-title-medium">{t("playlists.title")}</h2>
                 <span className="rounded-full bg-surface-container-highest px-2 py-0.5 text-label-medium text-on-surface-variant">
                   {playlists.length}
                 </span>
@@ -209,7 +215,7 @@ export function MusicPage() {
                 onClick={() => setNameDialog({ mode: "create" })}
               >
                 <Icon name="add" />
-                Playlist baru
+                {t("playlists.new")}
               </Button>
             </div>
 
@@ -221,7 +227,7 @@ export function MusicPage() {
                   if (pressed) selectPlaylist(null);
                 }}
               >
-                Semua lagu
+                {t("playlists.allSongs")}
               </FilterChip>
               {playlists.map((playlist) => (
                 <FilterChip
@@ -240,14 +246,13 @@ export function MusicPage() {
 
             {playlists.length === 0 && (
               <p className="text-body-medium text-on-surface-variant">
-                Belum ada playlist. Buat playlist, lalu tambahkan lagu lewat tombol opsi (⋮)
-                pada kartu lagu.
+                {t("playlists.emptyHint")}
               </p>
             )}
           </section>
 
           <section
-            aria-label="Saring dan urutkan lagu"
+            aria-label={t("filters.sectionAria")}
             className="flex flex-col gap-3 rounded-3xl bg-surface-container-low p-4"
           >
             <div className="flex flex-wrap items-center gap-3">
@@ -257,14 +262,14 @@ export function MusicPage() {
                   type="search"
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
-                  placeholder="Cari judul, artis, atau album"
-                  aria-label="Cari lagu"
+                  placeholder={t("filters.searchPlaceholder")}
+                  aria-label={t("filters.searchAria")}
                   className="min-w-0 flex-1 bg-transparent text-body-large text-on-surface outline-none placeholder:text-on-surface-variant [&::-webkit-search-cancel-button]:hidden"
                 />
                 {query && (
                   <button
                     type="button"
-                    aria-label="Hapus pencarian"
+                    aria-label={t("common:actions.clearSearch")}
                     onClick={() => setQuery("")}
                     className="state-layer relative inline-grid size-8 shrink-0 cursor-pointer place-items-center rounded-full focus-ring"
                   >
@@ -275,11 +280,11 @@ export function MusicPage() {
               <Button
                 variant="outlined"
                 size="sm"
-                aria-label={order === "az" ? "Urutkan Z–A" : "Urutkan A–Z"}
+                aria-label={order === "az" ? t("filters.sortAzAria") : t("filters.sortZaAria")}
                 title={
                   order === "az"
-                    ? "Urutan judul A–Z (klik untuk Z–A)"
-                    : "Urutan judul Z–A (klik untuk A–Z)"
+                    ? t("filters.sortAzTitle")
+                    : t("filters.sortZaTitle")
                 }
                 onClick={() => setOrder((current) => (current === "az" ? "za" : "az"))}
               >
@@ -290,7 +295,7 @@ export function MusicPage() {
 
             <div
               role="group"
-              aria-label="Filter huruf awal judul"
+              aria-label={t("filters.letterGroupAria")}
               className="flex flex-wrap items-center gap-1.5"
             >
               <FilterChip
@@ -299,11 +304,11 @@ export function MusicPage() {
                   if (pressed) setLetter(null);
                 }}
               >
-                Semua
+                {t("filters.allLetters")}
               </FilterChip>
               {chipLetters.map((item) => {
                 const count = letterCounts.get(item) ?? 0;
-                const label = item === OTHER_LETTER ? "angka atau simbol" : item;
+                const label = item === OTHER_LETTER ? t("filters.other") : item;
                 return (
                   <FilterChip
                     key={item}
@@ -311,8 +316,8 @@ export function MusicPage() {
                     disabled={count === 0 && letter !== item}
                     title={
                       count > 0
-                        ? `${count} lagu berawalan ${label}`
-                        : `Tidak ada lagu berawalan ${label}`
+                        ? t("filters.letterWithCount", { count, letter: label })
+                        : t("filters.letterEmpty", { letter: label })
                     }
                     onPressedChange={(pressed) => setLetter(pressed ? item : null)}
                     className="min-w-10 justify-center px-2"
@@ -327,15 +332,20 @@ export function MusicPage() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
               <h2 className="truncate text-title-large">
-                {selectedPlaylist ? selectedPlaylist.name : "Semua lagu"}
+                {selectedPlaylist ? selectedPlaylist.name : t("trackList.allSongs")}
               </h2>
               <p className="text-body-medium text-on-surface-variant">
                 {filtersActive
-                  ? `${filteredTracks.length} dari ${displayTracks.length} lagu ditampilkan`
+                  ? t("trackList.filteredCount", {
+                      count: filteredTracks.length,
+                      shown: filteredTracks.length,
+                      total: displayTracks.length,
+                    })
                   : selectedPlaylist
-                    ? `${playlistTracks.length} lagu di playlist`
-                    : `${tracks.length} lagu siap diputar`}
-                {missingCount > 0 && ` • ${missingCount} lagu tidak ditemukan di folder saat ini`}
+                    ? t("trackList.inPlaylist", { count: playlistTracks.length })
+                    : t("trackList.ready", { count: tracks.length })}
+                {missingCount > 0 &&
+                  ` • ${t("trackList.missing", { count: missingCount })}`}
               </p>
             </div>
 
@@ -350,7 +360,7 @@ export function MusicPage() {
                     }
                   >
                     <Icon name="edit" />
-                    Ganti nama
+                    {t("trackList.rename")}
                   </Button>
                   <Button
                     variant="outlined"
@@ -358,7 +368,7 @@ export function MusicPage() {
                     onClick={() => setDeleteTarget(selectedPlaylist)}
                   >
                     <Icon name="delete" />
-                    Hapus
+                    {t("trackList.delete")}
                   </Button>
                 </>
               )}
@@ -370,7 +380,7 @@ export function MusicPage() {
                 }}
               >
                 <Icon name="play_arrow" fill />
-                Putar {selectedPlaylist ? "playlist" : "semua"}
+                {selectedPlaylist ? t("trackList.playPlaylist") : t("trackList.playAll")}
               </Button>
             </div>
           </div>
@@ -381,15 +391,13 @@ export function MusicPage() {
                 <EmptyMedia variant="icon" className="size-14 rounded-2xl">
                   <Icon name="queue_music" size={28} />
                 </EmptyMedia>
-                <EmptyTitle>Playlist ini masih kosong</EmptyTitle>
-                <EmptyDescription>
-                  Tambahkan lagu dari daftar semua lagu lewat tombol opsi (⋮) di kartu lagu.
-                </EmptyDescription>
+                <EmptyTitle>{t("playlistEmpty.title")}</EmptyTitle>
+                <EmptyDescription>{t("playlistEmpty.description")}</EmptyDescription>
               </EmptyHeader>
               <EmptyContent>
                 <Button variant="tonal" onClick={() => setSelectedId(null)}>
                   <Icon name="library_music" />
-                  Tampilkan semua lagu
+                  {t("playlistEmpty.showAll")}
                 </Button>
               </EmptyContent>
             </Empty>
@@ -399,15 +407,13 @@ export function MusicPage() {
                 <EmptyMedia variant="icon" className="size-14 rounded-2xl">
                   <Icon name="search_off" size={28} />
                 </EmptyMedia>
-                <EmptyTitle>Tidak ada lagu yang cocok</EmptyTitle>
-                <EmptyDescription>
-                  Coba kata kunci lain atau pilih huruf awal yang berbeda.
-                </EmptyDescription>
+                <EmptyTitle>{t("noMatches.title")}</EmptyTitle>
+                <EmptyDescription>{t("noMatches.description")}</EmptyDescription>
               </EmptyHeader>
               <EmptyContent>
                 <Button variant="tonal" onClick={clearFilters}>
                   <Icon name="filter_alt_off" />
-                  Hapus filter
+                  {t("noMatches.clearFilters")}
                 </Button>
               </EmptyContent>
             </Empty>
@@ -429,7 +435,10 @@ export function MusicPage() {
           if (nameDialog.mode === "create") {
             const created = await createPlaylist(name);
             if (!created) {
-              return usePlaylistStore.getState().error ?? "Gagal membuat playlist.";
+              return (
+                usePlaylistStore.getState().error ??
+                t("errors:playlist.createFailed")
+              );
             }
             selectPlaylist(created.id);
             return null;
@@ -437,7 +446,8 @@ export function MusicPage() {
           const updated = await renamePlaylist(nameDialog.playlistId, name);
           return updated
             ? null
-            : (usePlaylistStore.getState().error ?? "Gagal mengganti nama playlist.");
+            : (usePlaylistStore.getState().error ??
+                t("errors:playlist.renameFailed"));
         }}
       />
 
@@ -446,15 +456,18 @@ export function MusicPage() {
         onOpenChange={(open) => {
           if (!open) setDeleteTarget(null);
         }}
-        title={`Hapus playlist “${deleteTarget?.name ?? ""}”?`}
-        description="Playlist akan dihapus permanen. File musik di perangkatmu tidak ikut terhapus."
-        confirmLabel="Hapus playlist"
+        title={t("deleteDialog.title", { name: deleteTarget?.name ?? "" })}
+        description={t("deleteDialog.description")}
+        confirmLabel={t("deleteDialog.confirm")}
         onConfirm={async () => {
           if (!deleteTarget) return null;
           const targetId = deleteTarget.id;
           const removed = await removePlaylist(targetId);
           if (!removed) {
-            return usePlaylistStore.getState().error ?? "Gagal menghapus playlist.";
+            return (
+              usePlaylistStore.getState().error ??
+              t("errors:playlist.deleteFailed")
+            );
           }
           if (selectedId === targetId) setSelectedId(null);
           return null;

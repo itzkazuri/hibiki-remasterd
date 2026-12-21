@@ -1,4 +1,5 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
+import { translate } from "@/lib/i18n";
 import type { Track } from "@/lib/media";
 
 export type YtMusicItem = {
@@ -115,7 +116,7 @@ export function ytQueueFor(items: YtMusicItem[], clicked?: YtMusicItem): Track[]
 
 function requireTauri() {
   if (!isTauri()) {
-    throw new Error("Integrasi YouTube Music hanya tersedia di aplikasi desktop Tauri.");
+    throw new Error(translate("errors:ytmusic.desktopOnly"));
   }
 }
 

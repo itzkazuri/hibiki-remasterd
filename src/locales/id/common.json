@@ -1,0 +1,50 @@
+{
+  "app": {
+    "name": "Hibiki",
+    "tagline": "Pemutar musik"
+  },
+  "nav": {
+    "home": "Beranda",
+    "library": "Pustaka",
+    "music": "Musik",
+    "youtubeMusic": "YT Music",
+    "stats": "Statistik",
+    "settings": "Pengaturan",
+    "brandAria": "Hibiki — Beranda",
+    "toggleLight": "Ganti ke mode terang",
+    "toggleDark": "Ganti ke mode gelap"
+  },
+  "window": {
+    "minimize": "Minimalkan",
+    "minimizeAria": "Minimalkan jendela",
+    "maximize": "Perbesar",
+    "maximizeAria": "Perbesar jendela",
+    "restore": "Pulihkan",
+    "restoreAria": "Pulihkan ukuran jendela",
+    "close": "Tutup",
+    "closeAria": "Tutup jendela"
+  },
+  "actions": {
+    "cancel": "Batal",
+    "delete": "Hapus",
+    "processing": "Memproses…",
+    "saving": "Menyimpan…",
+    "seeAll": "Lihat semua",
+    "back": "Kembali",
+    "play": "Putar",
+    "pause": "Jeda",
+    "loadingPage": "Memuat halaman",
+    "closeNotification": "Tutup pemberitahuan",
+    "playTitle": "Putar {{title}}",
+    "pauseTitle": "Jeda {{title}}",
+    "playShuffleLibrary": "Putar acak dari pustaka",
+    "queueCount_other": "{{count}} lagu dalam antrean",
+    "reset": "Reset",
+    "search": "Cari",
+    "clearSearch": "Hapus pencarian"
+  },
+  "duration": {
+    "hoursMinutes": "{{hours}} jam {{minutes}} menit",
+    "minutes": "{{minutes}} menit"
+  }
+}

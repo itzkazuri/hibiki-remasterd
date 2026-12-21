@@ -1,4 +1,5 @@
 // @icons music_note album graphic_eq headphones queue_music radio piano
+import { translate } from "@/lib/i18n";
 
 export type Track = {
   id: string;
@@ -65,6 +66,6 @@ export function formatDuration(totalSeconds: number) {
 export function formatTotalDuration(totalSeconds: number) {
   const hours = Math.floor(totalSeconds / 3600);
   const minutes = Math.floor((totalSeconds % 3600) / 60);
-  if (hours > 0) return `${hours} jam ${minutes} menit`;
-  return `${minutes} menit`;
+  if (hours > 0) return translate("common:duration.hoursMinutes", { hours, minutes });
+  return translate("common:duration.minutes", { minutes });
 }

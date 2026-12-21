@@ -2,6 +2,7 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type { Track } from "@/lib/media";
 import { usePlayerStore } from "@/lib/player-store";
+import { translate } from "@/lib/i18n";
 
 const OPENED_AUDIO_EVENT = "opened-audio-files";
 
@@ -39,7 +40,9 @@ export function setupOpenedAudioFiles(ready: Promise<unknown>): () => void {
       .catch((error) => {
         if (!active) return;
         usePlayerStore.setState({
-          error: `Gagal membuka file audio: ${String(error)}`,
+          error: translate("errors:openedFiles.openFailed", {
+            error: String(error),
+          }),
           errorDetail: null,
         });
       });

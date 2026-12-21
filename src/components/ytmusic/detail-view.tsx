@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/m3e/button";
 import { Icon } from "@/components/m3e/icon";
 import { cn } from "@/lib/m3e/cn";
@@ -25,6 +26,7 @@ export function DetailView({
   onPlay: (item: YtMusicItem) => void;
   onPlayAll: () => void;
 } & YtDownloadProps) {
+  const { t } = useTranslation(["youtube", "common"]);
   const playableCount = detail.items.filter(isYtPlayable).length;
   const cover =
     detail.items.find((item) => item.videoId)?.thumbnail ??
@@ -38,7 +40,7 @@ export function DetailView({
         className="state-layer inline-flex w-fit items-center gap-1.5 rounded-full py-1.5 pl-1.5 pr-3 text-label-large text-on-surface-variant outline-none hover:text-on-surface focus-ring"
       >
         <Icon name="arrow_back" size={20} />
-        Kembali
+        {t("common:actions.back")}
       </button>
 
       <header className="flex flex-col gap-5 sm:flex-row sm:items-end">
@@ -58,7 +60,7 @@ export function DetailView({
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <p className="text-label-large text-primary">
-            {detail.kind === "playlist" ? "Playlist YouTube Music" : "Album YouTube Music"}
+            {detail.kind === "playlist" ? t("detail.kindPlaylist") : t("detail.kindAlbum")}
           </p>
           <h2 className="text-headline-large-emphasized text-on-surface">
             {detail.title}
@@ -66,11 +68,11 @@ export function DetailView({
           {detail.subtitle && (
             <p className="text-body-large text-on-surface-variant">{detail.subtitle}</p>
           )}
-          <p className="text-body-small text-on-surface-variant">{playableCount} lagu</p>
+          <p className="text-body-small text-on-surface-variant">{t("detail.trackCount", { count: playableCount })}</p>
           <div className="mt-2 flex flex-wrap gap-2">
             <Button disabled={playableCount === 0} onClick={onPlayAll}>
               <Icon name="play_arrow" fill />
-              Putar semua
+              {t("detail.playAll")}
             </Button>
           </div>
         </div>
@@ -78,7 +80,13 @@ export function DetailView({
 
       {detail.items.length === 0 ? (
         <p className="text-body-medium text-on-surface-variant">
-          Tidak ada lagu di {detail.kind === "playlist" ? "playlist" : "album"} ini.
+          {t("detail.empty", {
+            count: playableCount,
+            kind:
+              detail.kind === "playlist"
+                ? t("detail.kindPlaylistShort")
+                : t("detail.kindAlbumShort"),
+          })}
         </p>
       ) : (
         <ul className="flex flex-col gap-0.5">

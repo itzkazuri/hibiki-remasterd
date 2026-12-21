@@ -1,0 +1,99 @@
+{
+  "header": {
+    "eyebrow": "Streaming",
+    "title": "YouTube Music"
+  },
+  "desktopOnly": "YouTube Music integration (browsing, downloading songs) is only available in the Tauri desktop app.",
+  "loading": {
+    "detail": "Loading song list...",
+    "mood": "Loading playlist {{mood}}...",
+    "search": "Searching YouTube Music...",
+    "home": "Loading from YouTube Music..."
+  },
+  "empty": {
+    "noRecommendations": "No recommendations from YouTube Music yet. Try searching for a song."
+  },
+  "searchBar": {
+    "placeholder": "Search songs, albums, artists, playlists...",
+    "aria": "Search YouTube Music"
+  },
+  "rateLimit": "Direct playback from YouTube Music is prone to <strong>rate limits</strong>. We recommend <strong>downloading songs</strong> with the download button so they are saved permanently in the <mono>Music/Hibiki</mono> folder at the best quality with album and artist metadata.",
+  "notice": {
+    "openMusic": "Open Music"
+  },
+  "detail": {
+    "kindPlaylist": "YouTube Music playlist",
+    "kindAlbum": "YouTube Music album",
+    "trackCount_one": "{{count}} song",
+    "trackCount_other": "{{count}} songs",
+    "playAll": "Play all",
+    "empty_one": "There are no songs in this {{kind}}.",
+    "empty_other": "No songs in this {{kind}}.",
+    "kindPlaylistShort": "playlist",
+    "kindAlbumShort": "album"
+  },
+  "download": {
+    "downloading": "Downloading song...",
+    "downloaded": "Already downloaded to {{path}}",
+    "downloadAria": "Download “{{title}}” to {{folder}} (best quality)",
+    "folder": "Music/Hibiki",
+    "success": "“{{title}}” by {{artist}} ({{album}}) saved to {{path}}"
+  },
+  "mood": {
+    "eyebrow": "Moods",
+    "back": "Back to Explore",
+    "noPlaylists": "No playlists for this mood."
+  },
+  "search": {
+    "eyebrow": "Search results",
+    "empty": "No results for “{{query}}”. Try another keyword."
+  },
+  "filters": {
+    "all": "All",
+    "songs": "Songs",
+    "albums": "Albums",
+    "artists": "Artists",
+    "playlists": "Playlists"
+  },
+  "types": {
+    "song": "Song",
+    "playlist": "Playlist",
+    "album": "Album",
+    "artist": "Artist"
+  },
+  "card": {
+    "song": "Song • {{artist}}"
+  },
+  "views": {
+    "count": "{{value}} views",
+    "compact": "{{value}}{{unit}} views",
+    "thousand": "K",
+    "million": "M",
+    "billion": "B"
+  },
+  "moods": {
+    "chill": "Chill",
+    "energize": "Energize",
+    "commute": "Commute",
+    "feelGood": "Feel good",
+    "sad": "Sad",
+    "romance": "Romance",
+    "workout": "Workout",
+    "party": "Party",
+    "sleep": "Sleep",
+    "focus": "Focus",
+    "gaming": "Gaming"
+  },
+  "sections": {
+    "songMixes": "Song mixes",
+    "listenAgain": "Listen again",
+    "trendingSongsForYou": "Trending songs for you",
+    "todaysIndonesianHits": "Today's Indonesian Hits",
+    "todaysInternationalHits": "Today's International hits",
+    "trendingCommunityPlaylists": "Trending community playlists",
+    "newReleases": "New releases",
+    "recaps": "Recaps",
+    "mixedForYou": "Mixed for you",
+    "forgottenFavorites": "Forgotten favorites"
+  }
+}

@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { getSetting, setSetting } from "@/lib/user-settings";
+import { translate } from "@/lib/i18n";
 
 const DEV_MODE_SETTING = "developer_mode";
 
@@ -49,10 +50,10 @@ export const useDevModeStore = create<DevModeState>((set, get) => ({
 
   openDevTools: async () => {
     if (!import.meta.env.DEV) {
-      throw new Error("DevTools dinonaktifkan pada build produksi.");
+      throw new Error(translate("errors:devtools.productionDisabled"));
     }
     if (!isTauri()) {
-      throw new Error("DevTools hanya tersedia saat Hibiki berjalan sebagai aplikasi Tauri.");
+      throw new Error(translate("errors:devtools.tauriOnly"));
     }
     await invoke("open_devtools");
   },

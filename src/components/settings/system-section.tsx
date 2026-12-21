@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Trans, useTranslation } from "react-i18next";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { Button } from "@/components/m3e/button";
 import { Icon } from "@/components/m3e/icon";
@@ -12,6 +13,7 @@ type FileAssociationStatus = {
 };
 
 export function SystemSection() {
+  const { t } = useTranslation("settings");
   const desktop = isTauri();
   const [status, setStatus] = useState<FileAssociationStatus | null>(null);
   const [busy, setBusy] = useState(false);
@@ -40,10 +42,7 @@ export function SystemSection() {
     try {
       const next = await invoke<FileAssociationStatus>("register_audio_file_associations");
       setStatus(next);
-      setMessage(
-        next.detail ??
-          "Hibiki berhasil terdaftar sebagai pembuka file audio dan dijadikan aplikasi default untuk format yang didukung.",
-      );
+      setMessage(next.detail ?? t("system.registerSuccess"));
     } catch (err) {
       setError(String(err));
     } finally {
@@ -66,24 +65,22 @@ export function SystemSection() {
   return (
     <div className="flex flex-col gap-4">
       <SettingsCard
-        title="Aplikasi default musik"
-        description="Buka file audio dari file manager atau menu Open with"
+        title={t("system.title")}
+        description={t("system.description")}
         icon="music_note"
       >
         {!desktop ? (
           <p className="text-body-medium text-on-surface-variant">
-            Integrasi file audio tersedia saat Hibiki berjalan sebagai aplikasi desktop.
+            {t("system.desktopOnly")}
           </p>
         ) : status === null && error === null ? (
           <p role="status" className="text-body-medium text-on-surface-variant">
-            Memeriksa pendaftaran aplikasi…
+            {t("system.checking")}
           </p>
         ) : status?.platform === "linux" ? (
           <div className="flex flex-col gap-3">
             <p className="text-body-medium text-on-surface-variant">
-              Hibiki mendaftarkan entri aplikasi dan asosiasi MIME di profil pengguna Linux,
-              lalu menjadikannya penangan default untuk format audio yang didukung. File yang
-              dibuka lewat klik ganda atau menu "Buka dengan" akan langsung diputar di Hibiki.
+              {t("system.linuxDescription")}
             </p>
 
             <div
@@ -97,8 +94,8 @@ export function SystemSection() {
               <div className="min-w-0">
                 <p className="text-title-small">
                   {status.registered
-                    ? "Hibiki sudah terdaftar untuk membuka file audio."
-                    : "Hibiki belum terdaftar di menu aplikasi pengguna."}
+                    ? t("system.registered")
+                    : t("system.notRegistered")}
                 </p>
                 {status.desktopEntry && (
                   <p className="mt-0.5 break-all font-mono text-body-small text-on-surface-variant">
@@ -112,15 +109,17 @@ export function SystemSection() {
               <Button disabled={busy} onClick={() => void registerAssociations()}>
                 <Icon name={busy ? "sync" : "music_note"} />
                 {busy
-                  ? "Mendaftarkan…"
+                  ? t("system.registering")
                   : status.registered
-                    ? "Perbarui & jadikan default"
-                    : "Daftarkan & jadikan default"}
+                    ? t("system.updateDefault")
+                    : t("system.register")}
               </Button>
               <p className="min-w-0 flex-1 text-label-medium text-on-surface-variant">
-                Paket <span className="font-mono">.deb</span> /{" "}
-                <span className="font-mono">.rpm</span> sudah mendaftarkan asosiasi saat
-                dipasang. Tombol ini berguna untuk binary tunggal atau AppImage.
+                <Trans
+                  t={t}
+                  i18nKey="system.packageNote"
+                  components={{ mono: <span className="font-mono" /> }}
+                />
               </p>
             </div>
 
@@ -144,19 +143,16 @@ export function SystemSection() {
         ) : status?.platform === "windows" ? (
           <div className="flex flex-col gap-3">
             <p className="text-body-medium text-on-surface-variant">
-              Installer Windows mendaftarkan Hibiki sebagai pembuka untuk format audio yang
-              didukung, sehingga Hibiki muncul di menu "Open with". Windows 10/11 meminta kamu
-              memilih aplikasi default sekali di Pengaturan; setelah itu klik ganda file audio
-              akan membuka Hibiki.
+              {t("system.windowsDescription")}
             </p>
 
             <div className="flex flex-wrap items-center gap-3">
               <Button disabled={busy} onClick={() => void openWindowsSettings()}>
                 <Icon name="settings" />
-                Buka pengaturan aplikasi default
+                {t("system.openWindowsSettings")}
               </Button>
               <p className="min-w-0 flex-1 text-label-medium text-on-surface-variant">
-                Pilih Hibiki untuk format seperti MP3, FLAC, WAV, M4A, OGG, dan MIDI.
+                {t("system.windowsFormatNote")}
               </p>
             </div>
 
@@ -171,7 +167,7 @@ export function SystemSection() {
           </div>
         ) : (
           <p className="text-body-medium text-on-surface-variant">
-            Integrasi aplikasi default musik tersedia di Windows dan Linux.
+            {t("system.otherPlatform")}
           </p>
         )}
       </SettingsCard>

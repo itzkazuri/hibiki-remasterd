@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/m3e/button";
 import { Icon } from "@/components/m3e/icon";
 import { ytMoodLabel } from "@/lib/ytmusic-display";
@@ -19,21 +20,22 @@ export function MoodResults({
   onClear: () => void;
   onOpen: (item: YtMusicItem, list: YtMusicItem[]) => void;
 }) {
+  const { t } = useTranslation("youtube");
   return (
     <section className="flex flex-col gap-5">
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-label-large text-primary">Suasana</p>
+          <p className="text-label-large text-primary">{t("mood.eyebrow")}</p>
           <h2 className="text-headline-large-emphasized">{ytMoodLabel(mood.title)}</h2>
         </div>
         <Button variant="tonal" size="sm" onClick={onClear}>
           <Icon name="arrow_back" />
-          Kembali ke Jelajah
+          {t("mood.back")}
         </Button>
       </header>
       {items.length === 0 ? (
         <p className="text-body-medium text-on-surface-variant">
-          Tidak ada playlist untuk suasana ini.
+          {t("mood.noPlaylists")}
         </p>
       ) : (
         <CardGrid

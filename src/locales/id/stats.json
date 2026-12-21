@@ -1,0 +1,45 @@
+{
+  "header": {
+    "eyebrow": "Aktivitas mendengarkan",
+    "title": "Statistik",
+    "description": "Rekap lagu yang kamu dengarkan di Hibiki, lengkap dengan peringkat lagu paling sering diputar dari folder musik aktif."
+  },
+  "desktopOnly": "Statistik mendengarkan tersedia di aplikasi desktop Tauri.",
+  "loading": "Memuat statistik mendengarkan…",
+  "topSectionAria": "Peringkat lagu sering didengarkan",
+  "topTitle": "Paling sering didengarkan",
+  "topDescription": "Peringkat lagu dari folder musik aktif",
+  "manage": "Atur di Music",
+  "activeFolders_other": "{{count}} folder aktif",
+  "activeFolder": "Folder aktif",
+  "noFolders": "Belum ada folder dipilih",
+  "songCount_other": "{{count}} lagu",
+  "openMusic": "Buka Music",
+  "empty": {
+    "noFoldersTitle": "Folder musik belum dipilih",
+    "noFoldersDescription": "Tambah folder musik di halaman Music agar Hibiki bisa memindai lagu dan menghitung peringkatnya.",
+    "noPlaysTitle": "Belum ada lagu dari folder ini yang diputar",
+    "noPlaysDescription": "Total di atas tetap menghitung semua lagu yang pernah diputar. Putar lagu dari folder musik aktif untuk mengisi peringkat ini.",
+    "noHistoryTitle": "Belum ada riwayat mendengarkan",
+    "noHistoryDescription": "Putar lagu dari folder musikmu. Hibiki akan mencatat jumlah pemutaran, total waktu mendengarkan, dan peringkat lagu favoritmu."
+  },
+  "summary": {
+    "totalPlays": "Total lagu didengarkan",
+    "uniqueTracks_other": "{{count}} judul unik",
+    "totalTime": "Total waktu mendengarkan",
+    "timeHint": "Akumulasi waktu saat lagu diputar"
+  },
+  "topTracks": {
+    "playAriaNow": "Sedang memutar {{title}}",
+    "playAria": "Putar {{title}}",
+    "playTitle": "Putar lagu",
+    "missingTitle": "File tidak ada di folder aktif",
+    "playCount_other": "{{count}}× diputar"
+  },
+  "duration": {
+    "seconds_other": "{{count}} detik",
+    "minutes_other": "{{count}} menit",
+    "hours_other": "{{count}} jam",
+    "hoursMinutes": "{{hours}} jam {{minutes}} menit"
+  }
+}

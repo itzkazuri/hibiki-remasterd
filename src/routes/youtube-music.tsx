@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useNavigate } from "@tanstack/react-router";
 import { FilterChip } from "@/components/m3e/chip";
 import { LoadingIndicator } from "@/components/m3e/loading-indicator";
@@ -14,6 +15,7 @@ import { useYtMusic } from "@/lib/use-ytmusic";
 import { ytMoodLabel } from "@/lib/ytmusic-display";
 
 export function YouTubeMusicPage() {
+  const { t } = useTranslation("youtube");
   const navigate = useNavigate();
   const yt = useYtMusic();
 
@@ -21,13 +23,13 @@ export function YouTubeMusicPage() {
     return (
       <div className="flex w-full flex-col gap-6 px-6 py-6 lg:px-10 lg:py-8">
         <header>
-          <p className="text-label-large text-primary">Streaming</p>
+          <p className="text-label-large text-primary">{t("header.eyebrow")}</p>
           <h1 className="mt-0.5 text-headline-large-emphasized sm:text-display-small">
-            YouTube Music
+            {t("header.title")}
           </h1>
         </header>
         <div className="rounded-3xl bg-surface-container-low p-6 text-body-medium text-on-surface-variant">
-          Integrasi YouTube Music (jelajah, unduh lagu) hanya tersedia di aplikasi desktop Tauri.
+          {t("desktopOnly")}
         </div>
       </div>
     );
@@ -40,12 +42,12 @@ export function YouTubeMusicPage() {
   };
 
   const loadingText = yt.detailLoading
-    ? "Memuat daftar lagu..."
+    ? t("loading.detail")
     : yt.activeMood && yt.searchResults === null
-      ? `Memuat playlist ${ytMoodLabel(yt.activeMood.title)}...`
+      ? t("loading.mood", { mood: ytMoodLabel(yt.activeMood.title) })
       : yt.submittedQuery
-        ? "Mencari di YouTube Music..."
-        : "Memuat dari YouTube Music...";
+        ? t("loading.search")
+        : t("loading.home");
 
   return (
     <div className="flex w-full flex-col gap-5 px-6 py-6 lg:px-10 lg:py-7">
@@ -133,7 +135,7 @@ export function YouTubeMusicPage() {
         />
       ) : yt.sections.length === 0 ? (
         <p className="rounded-3xl bg-surface-container-low px-6 py-10 text-center text-body-medium text-on-surface-variant">
-          Belum ada rekomendasi dari YouTube Music. Coba telusuri lagu.
+          {t("empty.noRecommendations")}
         </p>
       ) : (
         <div className="flex flex-col gap-8">

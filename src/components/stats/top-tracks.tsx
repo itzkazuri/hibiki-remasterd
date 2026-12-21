@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/m3e/button";
 import { Icon } from "@/components/m3e/icon";
 import { CoverArt } from "@/components/common/cover-art";
@@ -21,6 +22,7 @@ export function TopTracks({
   isPlaying: boolean;
   onPlay: (track: Track, queue: Track[]) => void;
 }) {
+  const { t } = useTranslation("stats");
   const trackByPath = new Map(tracks.map((track) => [track.path, track]));
   const queue = items
     .map((item) => trackByPath.get(item.path))
@@ -89,7 +91,7 @@ export function TopTracks({
             </div>
             <div className="shrink-0 text-right">
               <p className="whitespace-nowrap text-label-large tabular-nums">
-                {item.playCount.toLocaleString("id-ID")}× diputar
+                {t("topTracks.playCount", { count: item.playCount })}
               </p>
               <p className="mt-0.5 hidden text-body-small text-on-surface-variant tabular-nums sm:block">
                 {formatListeningDuration(item.listenedSeconds)}
@@ -101,10 +103,10 @@ export function TopTracks({
               disabled={!libraryTrack}
               aria-label={
                 active && isPlaying
-                  ? `Sedang memutar ${item.title}`
-                  : `Putar ${item.title}`
+                  ? t("topTracks.playAriaNow", { title: item.title })
+                  : t("topTracks.playAria", { title: item.title })
               }
-              title={libraryTrack ? "Putar lagu" : "File tidak ada di folder aktif"}
+              title={libraryTrack ? t("topTracks.playTitle") : t("topTracks.missingTitle")}
               onClick={() => {
                 if (libraryTrack) onPlay(libraryTrack, queue);
               }}

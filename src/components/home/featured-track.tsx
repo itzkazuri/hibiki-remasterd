@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/m3e/button";
 import { Icon } from "@/components/m3e/icon";
 import { CoverArt } from "@/components/common/cover-art";
@@ -18,12 +19,13 @@ function shuffledCopy(queue: Track[]) {
 export function FeaturedTrack({
   track,
   queue,
-  label = "Lanjutkan mendengarkan",
+  label,
 }: {
   track: Track;
   queue: Track[];
   label?: string;
 }) {
+  const { t } = useTranslation(["home", "common"]);
   const currentId = usePlayerStore((state) => state.current?.id);
   const isPlaying = usePlayerStore((state) => state.isPlaying);
   const loading = usePlayerStore((state) => state.loading);
@@ -37,6 +39,7 @@ export function FeaturedTrack({
   const showPause = isCurrent && isPlaying;
   const shownDuration = isCurrent && duration > 0 ? duration : track.duration;
   const shownTime = isCurrent ? currentTime : 0;
+  const shownLabel = label ?? t("home:featured.continueListening");
 
   function handlePlay() {
     if (isCurrent) {
@@ -66,12 +69,12 @@ export function FeaturedTrack({
         <div className="flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/12 px-3 py-1 text-label-large">
             <Icon name="history" size={18} />
-            {label}
+            {shownLabel}
           </span>
           {isCurrent && (
             <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/12 px-3 py-1 text-label-large">
               <Icon name={showPause ? "graphic_eq" : "pause"} size={18} />
-              {showPause ? "Sedang diputar" : "Dijeda"}
+              {showPause ? t("home:featured.nowPlaying") : t("home:featured.paused")}
             </span>
           )}
         </div>
@@ -95,7 +98,11 @@ export function FeaturedTrack({
               <Button
                 size="md"
                 variant="filled"
-                aria-label={showPause ? `Jeda ${track.title}` : `Putar ${track.title}`}
+                aria-label={
+                  showPause
+                    ? t("common:actions.pauseTitle", { title: track.title })
+                    : t("common:actions.playTitle", { title: track.title })
+                }
                 onClick={handlePlay}
               >
                 <Icon
@@ -103,19 +110,19 @@ export function FeaturedTrack({
                   fill={!(showPause && loading)}
                   className={cn(showPause && loading && "animate-spin")}
                 />
-                {showPause ? "Jeda" : "Putar"}
+                {showPause ? t("common:actions.pause") : t("common:actions.play")}
               </Button>
               <Button
                 variant="tonal"
                 size="icon-md"
-                aria-label="Putar acak dari pustaka"
-                title="Putar acak dari pustaka"
+                aria-label={t("home:featured.shuffleTitle")}
+                title={t("home:featured.shuffleTitle")}
                 onClick={handleShuffle}
               >
                 <Icon name="shuffle" />
               </Button>
               <span className="text-label-large opacity-80">
-                {queue.length} lagu dalam antrean
+                {t("common:actions.queueCount", { count: queue.length })}
               </span>
             </div>
           </div>
@@ -127,7 +134,7 @@ export function FeaturedTrack({
             max={Math.max(shownDuration, 1)}
             onSeek={seek}
             disabled={!isCurrent}
-            ariaLabel="Posisi pemutaran lagu unggulan"
+            ariaLabel={t("home:featured.seekAria")}
           />
           <div className="flex justify-between text-label-medium tabular-nums opacity-80">
             <span>{formatDuration(shownTime)}</span>

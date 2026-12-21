@@ -1,0 +1,56 @@
+{
+  "greeting": {
+    "morning": "Selamat pagi",
+    "afternoon": "Selamat siang",
+    "evening": "Selamat sore",
+    "night": "Selamat malam"
+  },
+  "header": {
+    "title": "Beranda"
+  },
+  "search": {
+    "placeholder": "Cari lagu, artis, atau album",
+    "aria": "Cari musik"
+  },
+  "loading": {
+    "scanning": "Memindai folder musik…"
+  },
+  "empty": {
+    "title": "Belum ada musik di pustaka",
+    "description": "Pilih folder musik di perangkatmu. Hibiki akan memindai lagu dan membaca judul, artis, album, serta durasinya.",
+    "chooseFolder": "Pilih folder musik"
+  },
+  "featured": {
+    "lastPlayed": "Terakhir diputar",
+    "continueListening": "Lanjutkan mendengarkan",
+    "nowPlaying": "Sedang diputar",
+    "paused": "Dijeda",
+    "seekAria": "Posisi pemutaran lagu unggulan",
+    "shuffleTitle": "Putar acak dari pustaka"
+  },
+  "summary": {
+    "title": "Ringkasan pustaka",
+    "description": "Media yang siap diputar",
+    "songs": "Lagu",
+    "albums": "Album",
+    "artists": "Artis"
+  },
+  "folders": {
+    "title": "Folder musik",
+    "activeCount_other": "{{count}} folder aktif",
+    "none": "Belum ada folder dipilih",
+    "stats_other": "{{count}} lagu • {{duration}}",
+    "rescan": "Pindai ulang",
+    "add": "Tambah folder"
+  },
+  "noResults": {
+    "title": "Tidak ada hasil",
+    "description": "Tidak ditemukan lagu yang cocok dengan “{{query}}”. Coba kata kunci lain."
+  },
+  "sections": {
+    "searchResults": "Hasil pencarian",
+    "newestTracks": "Musik terbaru",
+    "foundCount_other": "{{count}} lagu ditemukan",
+    "fromFolders_other": "{{count}} lagu dari folder musik"
+  }
+}

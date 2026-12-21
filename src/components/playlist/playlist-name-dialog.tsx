@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/components/m3e/button";
 import {
   Dialog,
@@ -27,6 +28,7 @@ export function PlaylistNameDialog({
   onOpenChange,
   onSubmit,
 }: PlaylistNameDialogProps) {
+  const { t } = useTranslation(["music", "common"]);
   const [name, setName] = useState(initialName);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -68,25 +70,29 @@ export function PlaylistNameDialog({
           <DialogIcon>
             <Icon name={isCreate ? "playlist_add" : "edit"} />
           </DialogIcon>
-          <DialogTitle>{isCreate ? "Playlist baru" : "Ganti nama playlist"}</DialogTitle>
+          <DialogTitle>
+            {isCreate ? t("nameDialog.titleCreate") : t("nameDialog.titleRename")}
+          </DialogTitle>
           <DialogDescription>
             {isCreate
-              ? "Buat playlist untuk mengelompokkan lagu dari folder musikmu."
-              : "Masukkan nama baru untuk playlist ini."}
+              ? t("nameDialog.descriptionCreate")
+              : t("nameDialog.descriptionRename")}
           </DialogDescription>
         </DialogHeader>
 
         <form className="flex flex-col gap-3" onSubmit={(event) => void handleSubmit(event)}>
           <label className="flex flex-col gap-1.5">
-            <span className="text-label-large text-on-surface-variant">Nama playlist</span>
+            <span className="text-label-large text-on-surface-variant">
+              {t("nameDialog.nameLabel")}
+            </span>
             <input
               autoFocus
               value={name}
               maxLength={80}
               disabled={busy}
               onChange={(event) => setName(event.target.value)}
-              placeholder="Contoh: Favorit, Santai malam"
-              aria-label="Nama playlist"
+              placeholder={t("nameDialog.placeholder")}
+              aria-label={t("nameDialog.nameLabel")}
               className="h-14 w-full rounded-xl bg-surface-container-highest px-4 text-body-large text-on-surface outline-none placeholder:text-on-surface-variant focus:ring-2 focus:ring-primary"
             />
           </label>
@@ -107,10 +113,14 @@ export function PlaylistNameDialog({
               disabled={busy}
               onClick={() => onOpenChange(false)}
             >
-              Batal
+              {t("common:actions.cancel")}
             </Button>
             <Button type="submit" disabled={busy || name.trim().length === 0}>
-              {busy ? "Menyimpan…" : isCreate ? "Buat playlist" : "Simpan"}
+              {busy
+                ? t("common:actions.saving")
+                : isCreate
+                  ? t("nameDialog.create")
+                  : t("nameDialog.save")}
             </Button>
           </DialogFooter>
         </form>

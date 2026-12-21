@@ -1,23 +1,27 @@
 // @icons headphones schedule
+import { useTranslation } from "react-i18next";
 import { Icon } from "@/components/m3e/icon";
 import {
   formatListeningDuration,
   type ListeningStats,
 } from "@/lib/listening-stats";
+import { intlLocale } from "@/lib/i18n";
 
 export function StatsSummary({ stats }: { stats: ListeningStats }) {
+  const { t } = useTranslation("stats");
+  const locale = intlLocale();
   const cards = [
     {
-      label: "Total lagu didengarkan",
-      value: stats.totalPlays.toLocaleString("id-ID"),
-      hint: `${stats.uniqueTracks.toLocaleString("id-ID")} judul unik`,
+      label: t("summary.totalPlays"),
+      value: stats.totalPlays.toLocaleString(locale),
+      hint: t("summary.uniqueTracks", { count: stats.uniqueTracks }),
       icon: "headphones",
       tone: "bg-primary-container text-on-primary-container",
     },
     {
-      label: "Total waktu mendengarkan",
+      label: t("summary.totalTime"),
       value: formatListeningDuration(stats.totalSeconds),
-      hint: "Akumulasi waktu saat lagu diputar",
+      hint: t("summary.timeHint"),
       icon: "schedule",
       tone: "bg-tertiary-container text-on-tertiary-container",
     },

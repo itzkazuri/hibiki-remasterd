@@ -1,0 +1,46 @@
+{
+  "player": {
+    "mediaFormat": "This song cannot be played. The format or codec may not be supported by the system.",
+    "audioUnavailable": "Audio is not available in this environment.",
+    "sourceUnavailable": "The song cannot be accessed from the library. Try rescanning your music folders.",
+    "videoIdMissing": "YouTube Music video ID is not available for this song.",
+    "youtubeFailed": "This YouTube Music song cannot be played."
+  },
+  "library": {
+    "desktopOnly": "Folder selection is only available while the app runs in Tauri.",
+    "pickFolderTitle": "Add music folder",
+    "missingFolders": "Folder not found: {{folders}}"
+  },
+  "playlist": {
+    "desktopOnly": "Playlists are only available while the app runs in Tauri.",
+    "createFailed": "Failed to create playlist.",
+    "renameFailed": "Failed to rename playlist.",
+    "deleteFailed": "Failed to delete playlist."
+  },
+  "lyrics": {
+    "workerFailed": "Lyrics worker failed to start. Try again.",
+    "invalidMessage": "Lyrics message could not be read. Try again.",
+    "requestFailed": "Lyrics request failed to send. Try again.",
+    "loadFailed": "Failed to load lyrics: {{error}}",
+    "badStatus": "LRCLIB responded with status code {{status}}.",
+    "invalidResponse": "LRCLIB response could not be read.",
+    "timeout": "Connecting to LRCLIB took too long. Try again.",
+    "connectionFailed": "Cannot connect to LRCLIB. Check your internet connection.",
+    "rateLimited": "LRCLIB rate limited requests. Try again in {{seconds}} seconds."
+  },
+  "midi": {
+    "invalidFile": "Invalid MIDI file.",
+    "loadFailed": "Failed to load MIDI file ({{status}})"
+  },
+  "ytmusic": {
+    "desktopOnly": "YouTube Music integration is only available in the Tauri desktop app."
+  },
+  "devtools": {
+    "productionDisabled": "DevTools are disabled in production builds.",
+    "tauriOnly": "DevTools are only available while Hibiki runs as a Tauri app.",
+    "toggleFailed": "Failed to save the development mode setting: {{error}}"
+  },
+  "openedFiles": {
+    "openFailed": "Failed to open audio file: {{error}}"
+  }
+}

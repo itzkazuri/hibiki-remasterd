@@ -1,0 +1,60 @@
+{
+  "greeting": {
+    "morning": "Good morning",
+    "afternoon": "Good afternoon",
+    "evening": "Good evening",
+    "night": "Good night"
+  },
+  "header": {
+    "title": "Home"
+  },
+  "search": {
+    "placeholder": "Search songs, artists, or albums",
+    "aria": "Search music"
+  },
+  "loading": {
+    "scanning": "Scanning music folders…"
+  },
+  "empty": {
+    "title": "No music in your library yet",
+    "description": "Choose a music folder on your device. Hibiki will scan songs and read their titles, artists, albums, and durations.",
+    "chooseFolder": "Choose music folder"
+  },
+  "featured": {
+    "lastPlayed": "Last played",
+    "continueListening": "Continue listening",
+    "nowPlaying": "Now playing",
+    "paused": "Paused",
+    "seekAria": "Featured track playback position",
+    "shuffleTitle": "Shuffle from library"
+  },
+  "summary": {
+    "title": "Library summary",
+    "description": "Media ready to play",
+    "songs": "Songs",
+    "albums": "Albums",
+    "artists": "Artists"
+  },
+  "folders": {
+    "title": "Music folders",
+    "activeCount_one": "{{count}} active folder",
+    "activeCount_other": "{{count}} active folders",
+    "none": "No folders selected",
+    "stats_one": "{{count}} song • {{duration}}",
+    "stats_other": "{{count}} songs • {{duration}}",
+    "rescan": "Rescan",
+    "add": "Add folder"
+  },
+  "noResults": {
+    "title": "No results",
+    "description": "No songs match “{{query}}”. Try another keyword."
+  },
+  "sections": {
+    "searchResults": "Search results",
+    "newestTracks": "Recent music",
+    "foundCount_one": "{{count}} song found",
+    "foundCount_other": "{{count}} songs found",
+    "fromFolders_one": "{{count}} song from music folders",
+    "fromFolders_other": "{{count}} songs from music folders"
+  }
+}
