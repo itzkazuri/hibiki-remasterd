@@ -28,6 +28,7 @@ ManifestDPIAwareness PerMonitorV2
 !include FileFunc.nsh
 !include x64.nsh
 !include WordFunc.nsh
+!include WinVer.nsh
 !include "FileAssociation.nsh"
 !include "Win\COM.nsh"
 !include "Win\Propkey.nsh"
@@ -250,7 +251,10 @@ Page custom PageReinstall PageLeaveReinstall
 !define MUI_PAGE_CUSTOMFUNCTION_PRE SkipIfPassive
 !insertmacro MUI_PAGE_DIRECTORY
 
-; 5b. Optional components page (FFmpeg checklist)
+; 5b. WebView2 Runtime requirement page (shown only when missing)
+Page custom WebView2RequirementPage WebView2RequirementPageLeave
+
+; 5c. Optional components page (FFmpeg checklist)
 Page custom FfmpegOptionsPage FfmpegOptionsPageLeave
 
 ; 6. Start menu shortcut page
@@ -318,6 +322,83 @@ LangString choowHowToInstall 0 ""
 Var InstallFFmpeg
 Var FfmpegCheckbox
 Var FfmpegOption
+Var WebView2Available
+Var WebView2StatusLabel
+
+Function DetectWebView2
+  StrCpy $WebView2Available "0"
+  ${If} ${RunningX64}
+    ReadRegStr $0 HKLM "SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}" "pv"
+  ${Else}
+    ReadRegStr $0 HKLM "SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}" "pv"
+  ${EndIf}
+  ${If} $0 == ""
+    ReadRegStr $0 HKCU "SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}" "pv"
+  ${EndIf}
+  ${If} $0 != ""
+    StrCpy $WebView2Available "1"
+  ${EndIf}
+FunctionEnd
+
+Function WebView2RequirementPage
+  Call DetectWebView2
+  ${If} $WebView2Available == "1"
+    Abort
+  ${EndIf}
+  ${If} $PassiveMode = 1
+  ${OrIf} ${Silent}
+    Abort
+  ${EndIf}
+
+  !insertmacro MUI_HEADER_TEXT "Microsoft Edge WebView2 dibutuhkan" "Hibiki memerlukan WebView2 Runtime agar dapat berjalan."
+  nsDialogs::Create 1018
+  Pop $0
+  ${If} $0 == error
+    Abort
+  ${EndIf}
+
+  ${NSD_CreateLabel} 0 0 100% 36u "Microsoft Edge WebView2 Runtime belum terpasang. Hibiki membutuhkan WebView2 agar dapat berjalan. Klik tombol di bawah untuk membuka halaman resmi WebView2, unduh dan pasang runtime-nya, lalu klik Periksa ulang."
+  Pop $0
+  ${NSD_CreateLabel} 0 42u 100% 16u "Status: Microsoft Edge WebView2 belum terpasang."
+  Pop $WebView2StatusLabel
+  ${NSD_CreateButton} 0 62u 100% 16u "Buka halaman WebView2"
+  Pop $0
+  ${NSD_OnClick} $0 OpenWebView2Page
+  ${NSD_CreateButton} 0 82u 100% 16u "Periksa ulang status WebView2"
+  Pop $0
+  ${NSD_OnClick} $0 RecheckWebView2
+
+  ; Require a successful re-check before continuing with installation.
+  GetDlgItem $0 $HWNDPARENT 1
+  EnableWindow $0 0
+
+  nsDialogs::Show
+FunctionEnd
+
+Function OpenWebView2Page
+  Pop $0
+  ExecShell "open" "https://developer.microsoft.com/microsoft-edge/webview2/"
+FunctionEnd
+
+Function RecheckWebView2
+  Pop $0
+  Call DetectWebView2
+  ${If} $WebView2Available == "1"
+    ${NSD_SetText} $WebView2StatusLabel "Status: Microsoft Edge WebView2 terdeteksi. Klik Lanjut untuk melanjutkan."
+    GetDlgItem $0 $HWNDPARENT 1
+    EnableWindow $0 1
+  ${Else}
+    ${NSD_SetText} $WebView2StatusLabel "Status: Microsoft Edge WebView2 masih belum terdeteksi. Pastikan pemasangan selesai, lalu periksa ulang."
+  ${EndIf}
+FunctionEnd
+
+Function WebView2RequirementPageLeave
+  Call DetectWebView2
+  ${If} $WebView2Available != "1"
+    MessageBox MB_ICONEXCLAMATION|MB_OK "Microsoft Edge WebView2 Runtime belum terpasang. Silakan pasang WebView2 dari halaman resmi Microsoft terlebih dahulu." /SD IDOK
+    Abort
+  ${EndIf}
+FunctionEnd
 
 Function FfmpegOptionsPage
   ${If} $PassiveMode = 1
@@ -371,6 +452,29 @@ Function .onInit
   ${GetOptions} $InstallerArgs "/UPDATE" $UpdateMode
   ${IfNot} ${Errors}
     StrCpy $UpdateMode 1
+  ${EndIf}
+
+  ; Windows 7/8.1 cannot run current WebView2 runtimes; tell the user and stop.
+  ${IfNot} ${AtLeastWin10}
+    ${If} ${Silent}
+      !insertmacro WriteErrorToConsole "Hibiki membutuhkan Windows 10 atau Windows 11. Windows 7/8.1 tidak didukung.$\r$\n"
+    ${Else}
+      MessageBox MB_ICONSTOP|MB_OK "Hibiki membutuhkan Windows 10 atau Windows 11.$\r$\n$\r$\nWindows 7 dan Windows 8.1 tidak lagi didukung karena Microsoft Edge WebView2 tidak tersedia untuk versi tersebut. Silakan upgrade ke Windows 10 atau Windows 11 terlebih dahulu." /SD IDOK
+    ${EndIf}
+    Abort
+  ${EndIf}
+
+  ; Interactive installs show WebView2RequirementPage when the runtime is missing.
+  ${If} ${Silent}
+  ${OrIf} $PassiveMode = 1
+    Call DetectWebView2
+    ${If} $WebView2Available != "1"
+      !insertmacro WriteErrorToConsole "Microsoft Edge WebView2 Runtime belum terpasang. Pasang dari https://developer.microsoft.com/microsoft-edge/webview2/ lalu jalankan ulang installer.$\r$\n"
+      ${IfNot} ${Silent}
+        MessageBox MB_ICONSTOP|MB_OK "Microsoft Edge WebView2 Runtime belum terpasang.$\r$\n$\r$\nHibiki membutuhkan WebView2. Unduh dan pasang dari halaman resmi WebView2, lalu jalankan ulang installer:$\r$\nhttps://developer.microsoft.com/microsoft-edge/webview2/" /SD IDOK
+      ${EndIf}
+      Abort
+    ${EndIf}
   ${EndIf}
 
   !if "${DISPLAYLANGUAGESELECTOR}" == "true"

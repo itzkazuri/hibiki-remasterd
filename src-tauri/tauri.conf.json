@@ -304,10 +304,18 @@
     ],
     "linux": {
       "deb": {
-        "desktopTemplate": "linux/hibiki.desktop.hbs"
+        "desktopTemplate": "linux/hibiki.desktop.hbs",
+        "depends": [
+          "libwebkit2gtk-4.1-0",
+          "libgtk-3-0 | libgtk-3-0t64"
+        ]
       },
       "rpm": {
-        "desktopTemplate": "linux/hibiki.desktop.hbs"
+        "desktopTemplate": "linux/hibiki.desktop.hbs",
+        "depends": [
+          "webkit2gtk4.1",
+          "gtk3"
+        ]
       }
     }
   }

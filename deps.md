@@ -36,6 +36,22 @@ embeds the resulting sidecar into the Rust binary at compile time. The final
 demand, so no separate sidecar file is shipped. FFmpeg is still required on the
 end-user machine for downloads and audio conversion.
 
+### Linux runtime dependencies
+
+Hibiki requires GTK 3 and WebKitGTK 4.1 (WebKit2GTK 4.1). The `.deb` and `.rpm`
+packages declare these dependencies, so installing the package pulls in
+WebKitGTK automatically. When running the standalone `hibiki-20` binary or an
+AppImage, install WebKitGTK 4.1 manually:
+
+```bash
+# Fedora
+sudo dnf install gtk3 webkit2gtk4.1
+# Debian / Ubuntu
+sudo apt install libgtk-3-0 libwebkit2gtk-4.1-0
+# Arch Linux
+sudo pacman -S gtk3 webkit2gtk-4.1
+```
+
 ### Linux audio file associations
 
 The `.deb` and `.rpm` packages install a `.desktop` entry with the supported
@@ -110,7 +126,18 @@ extracted to the user cache dir on demand. It includes `ytmusicapi`, `requests`,
 and `yt-dlp`; a Python installation is not required on end-user machines.
 
 The NSIS installer uses the custom template at `src-tauri/nsis/installer.nsi`.
-During installation it shows a **Komponen tambahan** page with a checked-by-default
+Hibiki requires Windows 10 or Windows 11: on Windows 7/8.1 the installer shows
+an unsupported-OS notice and stops because current Microsoft Edge WebView2
+runtimes no longer support those versions. If Microsoft Edge WebView2 Runtime is
+not installed, the installer shows a **WebView2** requirement page with a button
+to open the official [WebView2 download page](https://developer.microsoft.com/microsoft-edge/webview2/)
+and a re-check button; installation continues once WebView2 is detected. Silent
+or passive installs stop with an error message pointing to the same page when
+WebView2 is missing. The window uses an opaque native frame on Windows: Windows
+11 gets DWM rounded corners without transparent corner cutouts, and Windows 10
+uses square corners without the default undecorated white border.
+
+During installation the installer also shows a **Komponen tambahan** page with a checked-by-default
 checkbox **Unduh dan pasang FFmpeg (disarankan)**. When checked, the installer
 downloads FFmpeg essentials from gyan.dev over the network and extracts
 `ffmpeg.exe` next to `hibiki-20.exe`; Hibiki uses it automatically. If the

@@ -44,6 +44,9 @@ ureq = { version = "2", default-features = false, features = ["tls"] }
 [target.'cfg(target_os = "linux")'.dependencies]
 zbus = "5"
 
+# Native DWM rounded corners / border tuning for the undecorated Windows window.
+[target.'cfg(target_os = "windows")'.dependencies]
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_Graphics_Dwm"] }
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
 [profile.release]

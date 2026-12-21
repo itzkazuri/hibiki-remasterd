@@ -8,6 +8,8 @@ mod media_controls;
 mod opened_files;
 mod storage;
 mod stream;
+#[cfg(target_os = "windows")]
+mod windows_chrome;
 mod ytmusic;
 
 use std::fs;
@@ -58,6 +60,10 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
+            #[cfg(target_os = "windows")]
+            if let Some(window) = app.get_webview_window("main") {
+                windows_chrome::configure(&window);
+            }
             let data_dir = app.path().app_data_dir()?;
             fs::create_dir_all(&data_dir)?;
             let storage = Storage::open(&data_dir.join("hibiki.db"))?;
