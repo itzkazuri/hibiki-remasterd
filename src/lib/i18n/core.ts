@@ -13,6 +13,47 @@ export function languageMeta(code: AppLanguage) {
   return LANGUAGES.find((item) => item.code === code) ?? LANGUAGES[0];
 }
 
+/** Maps a BCP-47 device locale tag (e.g. "ja-JP", "en_US") to an app language. */
+export function mapLocaleToLanguage(
+  locale: string | null | undefined,
+): AppLanguage | null {
+  const value = (locale ?? "").trim().toLowerCase().replaceAll("_", "-");
+  if (!value) return null;
+  if (value === "ja" || value.startsWith("ja-")) return "jp";
+  if (value === "en" || value.startsWith("en-")) return "en";
+  // "in" is the legacy ISO code some platforms still report for Indonesian.
+  if (
+    value === "id" ||
+    value.startsWith("id-") ||
+    value === "in" ||
+    value.startsWith("in-")
+  ) {
+    return "id";
+  }
+  return null;
+}
+
+/** Detects the device/browser locale, with Indonesian as the final fallback. */
+export function detectDeviceLanguage(): AppLanguage {
+  try {
+    const nav = typeof navigator !== "undefined" ? navigator : null;
+    const candidates: (string | null | undefined)[] = [
+      ...(nav?.languages ?? []),
+      nav?.language,
+    ];
+    if (typeof Intl !== "undefined") {
+      candidates.push(Intl.DateTimeFormat().resolvedOptions().locale);
+    }
+    for (const candidate of candidates) {
+      const mapped = mapLocaleToLanguage(candidate);
+      if (mapped) return mapped;
+    }
+  } catch {
+    // navigator / Intl may be unavailable in restricted contexts.
+  }
+  return "id";
+}
+
 export function detectInitialLanguage(): AppLanguage {
   try {
     const stored =
@@ -21,7 +62,7 @@ export function detectInitialLanguage(): AppLanguage {
   } catch {
     // localStorage may be unavailable in restricted contexts.
   }
-  return "id";
+  return detectDeviceLanguage();
 }
 
 export function baseI18nOptions(language: AppLanguage) {
