@@ -22,15 +22,31 @@ export function CoverArt({
   lazy = true,
 }: CoverArtProps) {
   const isLocal = track.source !== "youtube";
-  const remoteCover = track.source === "youtube" ? (track.thumbnail ?? null) : null;
+  const remotePrimary =
+    track.source === "youtube" ? (track.thumbnail?.trim() || null) : null;
+  const remoteFallback =
+    track.source === "youtube" && track.videoId && /^[A-Za-z0-9_-]{1,32}$/.test(track.videoId)
+      ? `https://i.ytimg.com/vi/${track.videoId}/hqdefault.jpg`
+      : null;
 
   const [cover, setCover] = useState<string | null | undefined>(() =>
     isLocal ? getCachedCover(track.path) : undefined,
+  );
+  const [remoteCover, setRemoteCover] = useState<string | null>(
+    () => remotePrimary ?? remoteFallback,
+  );
+  const [triedRemoteFallback, setTriedRemoteFallback] = useState(
+    () => !remotePrimary && Boolean(remoteFallback),
   );
   const [shouldLoad, setShouldLoad] = useState(
     () => !isLocal || !lazy || getCachedCover(track.path) !== undefined,
   );
   const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    setRemoteCover(remotePrimary ?? remoteFallback);
+    setTriedRemoteFallback(!remotePrimary && Boolean(remoteFallback));
+  }, [remotePrimary, remoteFallback]);
 
   useEffect(() => {
     if (!isLocal) return;
@@ -97,6 +113,16 @@ export function CoverArt({
           loading="lazy"
           decoding="async"
           referrerPolicy="no-referrer"
+          onError={() => {
+            if (isLocal) {
+              setCover(null);
+            } else if (!triedRemoteFallback && remoteFallback && remoteCover !== remoteFallback) {
+              setTriedRemoteFallback(true);
+              setRemoteCover(remoteFallback);
+            } else {
+              setRemoteCover(null);
+            }
+          }}
           className="absolute inset-0 size-full object-cover"
         />
       ) : (

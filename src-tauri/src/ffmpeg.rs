@@ -1,6 +1,8 @@
 use serde::Serialize;
+use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
-use std::{fs, io::Read};
+use std::time::Duration;
+use std::fs;
 
 use crate::error::{AppError, AppResult};
 use tauri::Emitter;
@@ -11,6 +13,19 @@ pub struct FfmpegDownloadProgress {
     pub downloaded: u64,
     pub total: u64,
     pub percent: u8,
+}
+
+const FFMPEG_WINDOWS_ZIP_URL: &str =
+    "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip";
+const MAX_FFMPEG_ARCHIVE_BYTES: u64 = 300 * 1024 * 1024;
+const MIN_FFMPEG_BINARY_BYTES: u64 = 20 * 1024 * 1024;
+
+struct TempFileGuard(PathBuf);
+
+impl Drop for TempFileGuard {
+    fn drop(&mut self) {
+        let _ = fs::remove_file(&self.0);
+    }
 }
 
 fn executable_name() -> &'static str {
@@ -72,61 +87,90 @@ pub fn locate_ffmpeg() -> Option<PathBuf> {
     None
 }
 
-#[tauri::command]
-pub fn ffmpeg_download_supported() -> bool {
-    #[cfg(target_os = "windows")]
-    {
-        use windows::Win32::System::SystemInformation::{GetVersionExW, OSVERSIONINFOW};
-        let mut info = OSVERSIONINFOW {
-            dwOSVersionInfoSize: std::mem::size_of::<OSVERSIONINFOW>() as u32,
-            ..Default::default()
-        };
-        // Windows 10 version 1803 is build 17134. The Tauri manifest enables
-        // modern version reporting, but use the build number as the gate.
-        unsafe { GetVersionExW(&mut info).is_ok() && info.dwBuildNumber >= 17134 }
-    }
-    #[cfg(not(target_os = "windows"))]
-    {
-        false
-    }
+fn is_ffmpeg_archive_binary(entry_name: &str) -> bool {
+    let normalized = entry_name.replace('\\', "/").to_ascii_lowercase();
+    normalized.ends_with("/bin/ffmpeg.exe")
+        || normalized == "bin/ffmpeg.exe"
+        || normalized == "ffmpeg.exe"
+}
+
+fn is_ffmpeg_archive_license(entry_name: &str) -> bool {
+    let normalized = entry_name.replace('\\', "/").to_ascii_uppercase();
+    normalized.ends_with("/LICENSE")
+        || normalized.ends_with("/LICENSE.TXT")
+        || normalized == "LICENSE"
+        || normalized == "LICENSE.TXT"
 }
 
 #[tauri::command]
-pub fn download_ffmpeg(
-    app: tauri::AppHandle,
-    accepted_license: bool,
-) -> Result<String, String> {
+pub fn ffmpeg_download_supported() -> bool {
+    // Allow Windows users to attempt the download directly without relying on
+    // GetVersionExW (which can report an older build number without a manifest
+    // or block Windows 10 setups unnecessarily). Real failures return an error.
+    cfg!(target_os = "windows")
+}
+
+fn download_ffmpeg_blocking(app: tauri::AppHandle, accepted_license: bool) -> Result<String, String> {
     if !accepted_license {
         return Err("Persetujuan lisensi FFmpeg diperlukan.".into());
     }
-    if !ffmpeg_download_supported() {
+    if !cfg!(target_os = "windows") {
         return Err(
-            "Unduhan otomatis FFmpeg memerlukan Windows 10 versi 1803 atau lebih baru.".into(),
+            "Unduhan otomatis FFmpeg hanya tersedia di Windows. Di Linux, pasang melalui package manager distro.".into(),
         );
     }
+
     let directory = dirs::data_local_dir()
-        .ok_or("Direktori data lokal tidak tersedia")?
+        .ok_or("Direktori data lokal tidak tersedia.")?
         .join("Hibiki");
-    fs::create_dir_all(&directory).map_err(|e| e.to_string())?;
-    let response = ureq::get("https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip")
+    fs::create_dir_all(&directory).map_err(|e| format!("Gagal membuat folder Hibiki: {e}"))?;
+
+    let agent = ureq::AgentBuilder::new()
+        .timeout_connect(Duration::from_secs(20))
+        .timeout_read(Duration::from_secs(120))
+        .redirects(5)
+        .build();
+    let response = agent
+        .get(FFMPEG_WINDOWS_ZIP_URL)
+        .set("User-Agent", "Hibiki/0.1")
         .call()
-        .map_err(|e| format!("Gagal mengunduh FFmpeg: {e}"))?;
+        .map_err(|e| match e {
+            ureq::Error::Status(code, _) => {
+                format!("Gagal mengunduh FFmpeg (HTTP {code}). Periksa koneksi internet lalu coba lagi.")
+            }
+            ureq::Error::Transport(err) => {
+                format!("Gagal mengunduh FFmpeg: {err}. Periksa koneksi internet atau dukungan TLS sistem.")
+            }
+        })?;
+
     let total = response
         .header("Content-Length")
         .and_then(|value| value.parse::<u64>().ok())
         .unwrap_or(0);
-    let mut bytes = Vec::new();
-    let mut reader = response.into_reader().take(300 * 1024 * 1024);
+
+    let archive_temp = directory.join("ffmpeg-download.zip.tmp");
+    let _archive_guard = TempFileGuard(archive_temp.clone());
+    let mut archive_file = fs::File::create(&archive_temp)
+        .map_err(|e| format!("Gagal menyiapkan file unduhan sementara: {e}"))?;
+
+    let mut reader = response.into_reader().take(MAX_FFMPEG_ARCHIVE_BYTES + 1);
     let mut downloaded = 0u64;
     let mut last_percent = u8::MAX;
     let mut chunk = [0u8; 64 * 1024];
     loop {
-        let count = reader.read(&mut chunk).map_err(|error| error.to_string())?;
+        let count = reader
+            .read(&mut chunk)
+            .map_err(|error| format!("Gagal membaca unduhan FFmpeg: {error}"))?;
         if count == 0 {
             break;
         }
-        bytes.extend_from_slice(&chunk[..count]);
-        downloaded += count as u64;
+        downloaded = downloaded.saturating_add(count as u64);
+        if downloaded > MAX_FFMPEG_ARCHIVE_BYTES {
+            return Err("Ukuran arsip FFmpeg melebihi batas yang diizinkan.".into());
+        }
+        archive_file
+            .write_all(&chunk[..count])
+            .map_err(|error| format!("Gagal menulis file unduhan FFmpeg: {error}"))?;
         let percent = if total == 0 {
             0
         } else {
@@ -144,38 +188,58 @@ pub fn download_ffmpeg(
             last_percent = percent;
         }
     }
+    archive_file
+        .flush()
+        .map_err(|error| format!("Gagal menyelesaikan file unduhan FFmpeg: {error}"))?;
+    drop(archive_file);
+
+    let file = fs::File::open(&archive_temp)
+        .map_err(|e| format!("Gagal membuka arsip FFmpeg: {e}"))?;
     let mut archive =
-        zip::ZipArchive::new(std::io::Cursor::new(bytes)).map_err(|e| e.to_string())?;
+        zip::ZipArchive::new(file).map_err(|e| format!("Arsip FFmpeg tidak valid: {e}"))?;
+
     let binary_index = (0..archive.len())
         .find(|&index| {
             archive
                 .by_index(index)
-                .map(|entry| entry.name().ends_with("/bin/ffmpeg.exe"))
+                .map(|entry| entry.is_file() && is_ffmpeg_archive_binary(entry.name()))
                 .unwrap_or(false)
         })
-        .ok_or("ffmpeg.exe tidak ditemukan di arsip")?;
-    let mut binary = archive.by_index(binary_index).map_err(|e| e.to_string())?;
+        .ok_or("ffmpeg.exe tidak ditemukan di arsip.")?;
+
     let target = directory.join("ffmpeg.exe");
     let temp = directory.join("ffmpeg.exe.download");
-    let mut output = fs::File::create(&temp).map_err(|e| e.to_string())?;
-    if let Err(error) = std::io::copy(&mut binary, &mut output) {
-        let _ = fs::remove_file(&temp);
-        return Err(error.to_string());
+    let _temp_guard = TempFileGuard(temp.clone());
+    {
+        let mut binary = archive
+            .by_index(binary_index)
+            .map_err(|e| format!("Gagal membaca ffmpeg.exe dari arsip: {e}"))?;
+        let mut output =
+            fs::File::create(&temp).map_err(|e| format!("Gagal membuat ffmpeg.exe: {e}"))?;
+        io::copy(&mut binary, &mut output)
+            .map_err(|error| format!("Gagal mengekstrak ffmpeg.exe: {error}"))?;
+        output
+            .flush()
+            .map_err(|error| format!("Gagal menyimpan ffmpeg.exe: {error}"))?;
     }
-    drop(binary);
-    drop(output);
-    if fs::metadata(&temp).map_err(|e| e.to_string())?.len() < 20 * 1024 * 1024 {
-        let _ = fs::remove_file(&temp);
-        return Err("Ukuran ffmpeg.exe tidak valid.".into());
+
+    if fs::metadata(&temp)
+        .map_err(|e| format!("Gagal memeriksa ffmpeg.exe: {e}"))?
+        .len()
+        < MIN_FFMPEG_BINARY_BYTES
+    {
+        return Err("Ukuran ffmpeg.exe hasil unduhan tidak valid.".into());
     }
-    fs::rename(&temp, &target).map_err(|e| e.to_string())?;
+
+    if target.exists() {
+        let _ = fs::remove_file(&target);
+    }
+    fs::rename(&temp, &target).map_err(|e| format!("Gagal memasang ffmpeg.exe: {e}"))?;
+
     let license_index = (0..archive.len()).find(|&index| {
         archive
             .by_index(index)
-            .map(|entry| {
-                entry.name().to_ascii_uppercase().ends_with("/LICENSE")
-                    || entry.name().to_ascii_uppercase().ends_with("/LICENSE.TXT")
-            })
+            .map(|entry| entry.is_file() && is_ffmpeg_archive_license(entry.name()))
             .unwrap_or(false)
     });
     if let Some(index) = license_index
@@ -186,6 +250,7 @@ pub fn download_ffmpeg(
             let _ = fs::write(directory.join("FFMPEG-LICENSE.txt"), contents);
         }
     }
+
     let _ = app.emit(
         "ffmpeg-download-progress",
         FfmpegDownloadProgress {
@@ -195,6 +260,16 @@ pub fn download_ffmpeg(
         },
     );
     Ok(target.to_string_lossy().into_owned())
+}
+
+#[tauri::command]
+pub async fn download_ffmpeg(
+    app: tauri::AppHandle,
+    accepted_license: bool,
+) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || download_ffmpeg_blocking(app, accepted_license))
+        .await
+        .map_err(|e| format!("Proses unduhan FFmpeg gagal: {e}"))?
 }
 
 #[tauri::command]
@@ -301,5 +376,15 @@ mod tests {
         assert_eq!(candidates[0], directory.join(executable_name()));
         assert!(candidates.contains(&directory.join("resources").join(executable_name())));
         assert!(candidates.contains(&directory.join("binaries").join(executable_name())));
+    }
+
+    #[test]
+    fn matches_ffmpeg_archive_entries_case_insensitively() {
+        assert!(is_ffmpeg_archive_binary("ffmpeg-7.1-essentials_build/bin/ffmpeg.exe"));
+        assert!(is_ffmpeg_archive_binary("ffmpeg-7.1\\BIN\\FFMPEG.EXE"));
+        assert!(is_ffmpeg_archive_binary("bin/ffmpeg.exe"));
+        assert!(!is_ffmpeg_archive_binary("ffmpeg-7.1/doc/ffmpeg.txt"));
+        assert!(is_ffmpeg_archive_license("ffmpeg-7.1/LICENSE"));
+        assert!(is_ffmpeg_archive_license("ffmpeg-7.1/LICENSE.txt"));
     }
 }

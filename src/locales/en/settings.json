@@ -210,7 +210,7 @@
     "checking": "Checking FFmpeg…",
     "ready": "FFmpeg is ready to use.",
     "missing": "FFmpeg is not detected yet.",
-    "missingHelp": "On Windows, FFmpeg can be downloaded here on Windows 10 version 1803 or later. On Linux, install FFmpeg with your distribution package manager and accept its FFmpeg license terms there.",
+    "missingHelp": "On Windows, you can download the FFmpeg package directly using the button below. If the download fails, an error message will be shown. On Linux, install FFmpeg with your distribution package manager and accept its license terms there.",
     "licenseTitle": "GNU General Public License version 3",
     "licenseIntro": "The Windows build from Gyan.dev is distributed under GPLv3. Read the complete license below before downloading.",
     "desktopOnly": "FFmpeg detection is available when Hibiki runs as a desktop app.",

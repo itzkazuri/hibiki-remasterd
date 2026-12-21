@@ -6,6 +6,7 @@ import {
   DownloadButton,
   type YtDownloadProps,
 } from "@/components/ytmusic/download-button";
+import { YtThumbnail } from "@/components/ytmusic/yt-thumbnail";
 
 export function SongRow({
   item,
@@ -34,19 +35,7 @@ export function SongRow({
         className="flex min-w-0 flex-1 items-center gap-3 rounded-2xl p-2 text-left outline-none focus-ring"
       >
         <span className="relative block size-12 shrink-0 overflow-hidden rounded-xl bg-surface-container-highest">
-          {item.thumbnail ? (
-            <img
-              src={item.thumbnail}
-              alt=""
-              loading="lazy"
-              referrerPolicy="no-referrer"
-              className="size-full object-cover"
-            />
-          ) : (
-            <span className="grid size-full place-items-center text-on-surface-variant">
-              <Icon name="music_note" />
-            </span>
-          )}
+          <YtThumbnail src={item.thumbnail} videoId={item.videoId} />
           <span
             className={cn(
               "absolute inset-0 grid place-items-center bg-black/45 text-white transition-opacity",

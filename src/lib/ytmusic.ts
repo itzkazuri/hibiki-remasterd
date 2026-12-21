@@ -35,12 +35,14 @@ export type YtMoodCategories = {
 export type YtPlaylistDetail = {
   title: string;
   author?: string | null;
+  thumbnail?: string | null;
   items: YtMusicItem[];
 };
 
 export type YtAlbumDetail = {
   title: string;
   artists?: string | null;
+  thumbnail?: string | null;
   items: YtMusicItem[];
 };
 
@@ -48,6 +50,7 @@ export type YtDetail = {
   kind: "playlist" | "album";
   title: string;
   subtitle?: string | null;
+  thumbnail?: string | null;
   items: YtMusicItem[];
 };
 

@@ -208,7 +208,7 @@
     "checking": "FFmpeg を確認中…",
     "ready": "FFmpeg は使用可能です。",
     "missing": "FFmpeg がまだ検出されていません。",
-    "missingHelp": "Windows 10 バージョン 1803 以降では、ここから FFmpeg をダウンロードできます。Linux ではディストリビューションのパッケージマネージャーで FFmpeg をインストールし、そこでライセンス条項に同意してください。",
+    "missingHelp": "Windows では下のボタンから FFmpeg パッケージを直接ダウンロードできます。失敗した場合はエラーが表示されます。Linux ではディストリビューションのパッケージマネージャーで FFmpeg をインストールし、そこでライセンス条項に同意してください。",
     "licenseTitle": "GNU General Public License バージョン3",
     "licenseIntro": "Gyan.dev の Windows ビルドは GPLv3 で配布されています。ダウンロード前に以下のライセンス全文をお読みください。",
     "desktopOnly": "FFmpeg の検出は Hibiki をデスクトップアプリとして実行している場合に利用できます。",

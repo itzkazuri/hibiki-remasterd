@@ -21,7 +21,7 @@ import traceback
 from collections import OrderedDict
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import urljoin, urlsplit
 
 import requests
 from ytmusicapi import YTMusic
@@ -38,10 +38,28 @@ THUMBNAIL_SIZE_RE = re.compile(r"=w\d+-h\d+")
 _STREAM_CACHE_TTL_SECONDS = 20 * 60
 _MAX_STREAM_CACHE_ENTRIES = 64
 _stream_cache: OrderedDict[str, tuple[float, dict[str, Any]]] = OrderedDict()
+_yt_client: YTMusic | None = None
 
+_VALID_SEARCH_FILTERS = {
+    "songs",
+    "videos",
+    "albums",
+    "artists",
+    "playlists",
+    "community_playlists",
+    "featured_playlists",
+}
 
+_MAX_IMAGE_REDIRECTS = 3
 _MAX_LOG_BYTES = 512 * 1024
 _MAX_REQUEST_BYTES = 2 * 1024 * 1024
+
+
+def _subprocess_kwargs() -> dict[str, Any]:
+    kwargs: dict[str, Any] = {}
+    if sys.platform == "win32":
+        kwargs["creationflags"] = 0x0800_0000  # CREATE_NO_WINDOW
+    return kwargs
 
 
 def _log_path() -> Path | None:
@@ -103,7 +121,93 @@ def _configure_stdio() -> None:
 
 
 def _build_client() -> YTMusic:
-    return YTMusic()
+    global _yt_client
+    if _yt_client is None:
+        _yt_client = YTMusic()
+    return _yt_client
+
+
+def _clean_text(value: Any) -> str | None:
+    if isinstance(value, str):
+        text = value.strip()
+        return text if text else None
+    return None
+
+
+def _clean_id(value: Any) -> str | None:
+    return _clean_text(value)
+
+
+def _clamp_int(value: Any, default: int, minimum: int, maximum: int) -> int:
+    try:
+        parsed = int(value)
+    except (TypeError, ValueError):
+        return default
+    return max(minimum, min(parsed, maximum))
+
+
+def _ytimg_fallback(video_id: str | None) -> str | None:
+    if video_id and VIDEO_ID_RE.fullmatch(video_id):
+        return f"https://i.ytimg.com/vi/{video_id}/hqdefault.jpg"
+    return None
+
+
+def _normalize_thumbnail_url(url: Any) -> str | None:
+    if not isinstance(url, str):
+        return None
+    cleaned = url.strip()
+    if not cleaned:
+        return None
+    if cleaned.startswith("//"):
+        cleaned = f"https:{cleaned}"
+    elif cleaned.startswith("http://"):
+        cleaned = f"https://{cleaned[len('http://'):]}"
+    parsed = urlsplit(cleaned)
+    host = (parsed.hostname or "").lower()
+    if parsed.scheme != "https" or parsed.port not in (None, 443) or not host:
+        return None
+    return cleaned
+
+
+def _best_thumbnail_from_list(thumbs: Any) -> str | None:
+    if not isinstance(thumbs, list):
+        return None
+    best_url: str | None = None
+    best_area = -1
+    for entry in thumbs:
+        if not isinstance(entry, dict):
+            continue
+        url = _normalize_thumbnail_url(entry.get("url"))
+        if not url:
+            continue
+        width = entry.get("width")
+        height = entry.get("height")
+        if isinstance(width, (int, float)) and isinstance(height, (int, float)):
+            area = int(width) * int(height)
+        else:
+            area = 0
+        # Prefer the largest entry; break ties in favor of later entries.
+        if area >= best_area:
+            best_area = area
+            best_url = url
+    return best_url
+
+
+def _is_allowed_image_url(value: str) -> bool:
+    parsed = urlsplit(value)
+    host = (parsed.hostname or "").lower()
+    return (
+        parsed.scheme == "https"
+        and parsed.port in (None, 443)
+        and (
+            host == "ytimg.com"
+            or host.endswith(".ytimg.com")
+            or host == "googleusercontent.com"
+            or host.endswith(".googleusercontent.com")
+            or host == "ggpht.com"
+            or host.endswith(".ggpht.com")
+        )
+    )
 
 
 def _yt_dlp_command() -> list[str]:
@@ -122,42 +226,77 @@ def _require_video_id(value: Any) -> str:
     return video_id
 
 
-def _pick_thumbnail(item: dict[str, Any]) -> str | None:
-    thumbs = item.get("thumbnails")
-    if isinstance(thumbs, list) and thumbs:
-        last = thumbs[-1]
-        if isinstance(last, dict):
-            url = last.get("url")
-            if isinstance(url, str):
-                return url
-    return None
+def _pick_thumbnail(
+    item: dict[str, Any],
+    fallback_thumbnail: str | None = None,
+) -> str | None:
+    best = _best_thumbnail_from_list(item.get("thumbnails"))
+    if best:
+        return best
+    nested = item.get("thumbnail")
+    if isinstance(nested, dict):
+        best = _best_thumbnail_from_list(nested.get("thumbnails"))
+        if best:
+            return best
+        direct = _normalize_thumbnail_url(nested.get("url"))
+        if direct:
+            return direct
+    elif isinstance(nested, str):
+        direct = _normalize_thumbnail_url(nested)
+        if direct:
+            return direct
+    elif isinstance(nested, list):
+        best = _best_thumbnail_from_list(nested)
+        if best:
+            return best
+    normalized_fallback = _normalize_thumbnail_url(fallback_thumbnail)
+    if normalized_fallback:
+        return normalized_fallback
+    return _ytimg_fallback(_clean_id(item.get("videoId")))
 
 
 def _join_artists(item: dict[str, Any]) -> str:
     artists = item.get("artists")
     if isinstance(artists, list):
         names = [
-            a.get("name", "")
+            a["name"].strip()
             for a in artists
-            if isinstance(a, dict) and a.get("name")
+            if isinstance(a, dict) and isinstance(a.get("name"), str) and a["name"].strip()
         ]
         if names:
             return ", ".join(names)
+    elif isinstance(artists, str) and artists.strip():
+        return artists.strip()
     author = item.get("author")
-    if isinstance(author, str) and author:
-        return author
+    if isinstance(author, dict):
+        name = _clean_text(author.get("name"))
+        if name:
+            return name
+    elif isinstance(author, str) and author.strip():
+        return author.strip()
     return ""
 
 
-def _normalize_item(item: dict[str, Any]) -> dict[str, Any]:
+def _normalize_item(
+    item: dict[str, Any],
+    fallback_thumbnail: str | None = None,
+) -> dict[str, Any]:
     album_obj = item.get("album")
-    album_name = album_obj.get("name") if isinstance(album_obj, dict) else None
-    browse_id = item.get("browseId")
-    if item.get("resultType") or item.get("category"):
-        result_type = item.get("resultType") or item.get("category")
-    elif item.get("playlistId"):
+    if isinstance(album_obj, dict):
+        album_name = _clean_text(album_obj.get("name"))
+    elif isinstance(album_obj, str):
+        album_name = _clean_text(album_obj)
+    else:
+        album_name = None
+    video_id = _clean_id(item.get("videoId"))
+    browse_id = _clean_id(item.get("browseId"))
+    playlist_id = _clean_id(item.get("playlistId"))
+    raw_type = _clean_text(item.get("resultType")) or _clean_text(item.get("category"))
+    if raw_type:
+        result_type = raw_type
+    elif playlist_id:
         result_type = "playlist"
-    elif item.get("videoId"):
+    elif video_id:
         result_type = "song"
     elif isinstance(browse_id, str) and browse_id.startswith("MPRE"):
         result_type = "album"
@@ -165,25 +304,26 @@ def _normalize_item(item: dict[str, Any]) -> dict[str, Any]:
         result_type = "artist"
     else:
         result_type = "song"
-    views = item.get("views")
-    description = item.get("description")
+    duration_seconds = item.get("duration_seconds")
+    if not isinstance(duration_seconds, (int, float)):
+        duration_seconds = item.get("durationSeconds")
     return {
-        "videoId": item.get("videoId"),
+        "videoId": video_id,
         "browseId": browse_id,
-        "playlistId": item.get("playlistId"),
-        "title": item.get("title") or item.get("name") or "Tanpa judul",
+        "playlistId": playlist_id,
+        "title": _clean_text(item.get("title")) or _clean_text(item.get("name")) or "Tanpa judul",
         "artists": _join_artists(item),
         "album": album_name,
-        "duration": item.get("duration"),
+        "duration": _clean_text(item.get("duration")),
         "durationSeconds": (
-            int(item["duration_seconds"])
-            if isinstance(item.get("duration_seconds"), (int, float))
+            int(duration_seconds)
+            if isinstance(duration_seconds, (int, float))
             else None
         ),
         "resultType": result_type,
-        "thumbnail": _pick_thumbnail(item),
-        "views": views if isinstance(views, str) else None,
-        "description": description if isinstance(description, str) else None,
+        "thumbnail": _pick_thumbnail(item, fallback_thumbnail=fallback_thumbnail),
+        "views": _clean_text(item.get("views")),
+        "description": _clean_text(item.get("description")),
     }
 
 
@@ -191,26 +331,29 @@ def _handle_search(params: dict[str, Any]) -> dict[str, Any]:
     query = str(params.get("query") or "").strip()
     if not query:
         return {"items": []}
-    filter_type = params.get("filter")
-    limit = int(params.get("limit") or 20)
+    raw_filter = _clean_text(params.get("filter"))
+    filter_type = raw_filter if raw_filter in _VALID_SEARCH_FILTERS else None
+    limit = _clamp_int(params.get("limit"), default=20, minimum=1, maximum=100)
     yt = _build_client()
     raw = yt.search(query, filter=filter_type, limit=limit)
-    items = [_normalize_item(x) for x in raw if isinstance(x, dict)]
+    items = [_normalize_item(x) for x in (raw or []) if isinstance(x, dict)]
     return {"items": items}
 
 
 def _handle_get_home(params: dict[str, Any]) -> dict[str, Any]:
-    limit = int(params.get("limit") or 3)
+    limit = _clamp_int(params.get("limit"), default=8, minimum=1, maximum=50)
     yt = _build_client()
     sections_raw = yt.get_home(limit=limit)
     sections = []
-    for sec in sections_raw:
+    for sec in sections_raw or []:
         if not isinstance(sec, dict):
             continue
         contents = sec.get("contents") or []
         items = [_normalize_item(x) for x in contents if isinstance(x, dict)]
         if items:
-            sections.append({"title": sec.get("title") or "Rekomendasi", "items": items})
+            sections.append(
+                {"title": _clean_text(sec.get("title")) or "Rekomendasi", "items": items}
+            )
     return {"sections": sections}
 
 
@@ -257,22 +400,32 @@ def _handle_get_playlist(params: dict[str, Any]) -> dict[str, Any]:
     if not playlist_id:
         raise ValueError("ID playlist YouTube Music tidak valid.")
     requested_limit = params.get("limit", 100)
-    limit = int(requested_limit) if requested_limit is not None else None
-    if limit is not None and limit <= 0:
-        limit = None
+    limit: int | None
+    try:
+        parsed_limit = int(requested_limit) if requested_limit is not None else 0
+    except (TypeError, ValueError):
+        parsed_limit = 100
+    limit = parsed_limit if parsed_limit > 0 else None
     yt = _build_client()
     res = yt.get_playlist(playlist_id, limit=limit)
     if not isinstance(res, dict):
         raise ValueError("Playlist YouTube Music tidak dapat dibaca.")
+    playlist_cover = _pick_thumbnail(res)
     tracks = res.get("tracks") or []
     items = [
-        _normalize_item(item)
+        _normalize_item(item, fallback_thumbnail=playlist_cover)
         for item in tracks
-        if isinstance(item, dict) and item.get("videoId")
+        if isinstance(item, dict) and _clean_id(item.get("videoId"))
     ]
+    author_raw = res.get("author")
+    if isinstance(author_raw, dict):
+        author = _clean_text(author_raw.get("name"))
+    else:
+        author = _clean_text(author_raw)
     return {
-        "title": res.get("title") or "Playlist",
-        "author": res.get("author") if isinstance(res.get("author"), str) else None,
+        "title": _clean_text(res.get("title")) or "Playlist",
+        "author": author,
+        "thumbnail": playlist_cover,
         "items": items,
     }
 
@@ -285,23 +438,18 @@ def _handle_get_album(params: dict[str, Any]) -> dict[str, Any]:
     res = yt.get_album(browse_id)
     if not isinstance(res, dict):
         raise ValueError("Album YouTube Music tidak dapat dibaca.")
+    album_cover = _pick_thumbnail(res)
     tracks = res.get("tracks") or []
     items = [
-        _normalize_item(item)
+        _normalize_item(item, fallback_thumbnail=album_cover)
         for item in tracks
-        if isinstance(item, dict) and item.get("videoId")
+        if isinstance(item, dict) and _clean_id(item.get("videoId"))
     ]
-    artists = res.get("artists")
-    artist_text = None
-    if isinstance(artists, list):
-        names = [a.get("name", "") for a in artists if isinstance(a, dict) and a.get("name")]
-        if names:
-            artist_text = ", ".join(names)
-    elif isinstance(res.get("artist"), str):
-        artist_text = res["artist"]
+    artist_text = _join_artists(res) or None
     return {
-        "title": res.get("title") or "Album",
+        "title": _clean_text(res.get("title")) or "Album",
         "artists": artist_text,
+        "thumbnail": album_cover,
         "items": items,
     }
 
@@ -318,15 +466,29 @@ def _warm_stream_url(url: str, headers: dict[str, str]) -> bool:
     probe_headers["Range"] = "bytes=0-1023"
     deadline = time.time() + 8.0
     delay = 0.4
+    current_url = url
+    redirects = 0
     while time.time() < deadline:
         try:
             resp = requests.get(
-                url, headers=probe_headers, stream=True, timeout=6, allow_redirects=False
+                current_url,
+                headers=probe_headers,
+                stream=True,
+                timeout=6,
+                allow_redirects=False,
             )
             status = resp.status_code
+            location = resp.headers.get("Location")
             resp.close()
             if status in (200, 206):
                 return True
+            if status in (301, 302, 303, 307, 308) and location and redirects < 3:
+                next_url = urljoin(current_url, location)
+                if _is_googlevideo_url(next_url):
+                    current_url = next_url
+                    redirects += 1
+                    continue
+                return False
             if status not in (403, 404, 429):
                 return False
         except requests.RequestException:
@@ -364,6 +526,7 @@ def _resolve_stream_url(video_id: str) -> dict[str, Any]:
             errors="replace",
             timeout=45,
             check=False,
+            **_subprocess_kwargs(),
         )
     except FileNotFoundError as exc:
         raise ValueError(
@@ -516,11 +679,7 @@ def _collect_song_metadata(yt: YTMusic, video_id: str) -> dict[str, Any]:
                     duration = float(raw_duration)
                 except (TypeError, ValueError):
                     pass
-            thumbs = (details.get("thumbnail") or {}).get("thumbnails")
-            if isinstance(thumbs, list) and thumbs:
-                last = thumbs[-1]
-                if isinstance(last, dict) and isinstance(last.get("url"), str):
-                    video_thumb = last["url"]
+            video_thumb = _pick_thumbnail(details)
     except Exception as exc:  # noqa: BLE001 - download continues with partial metadata
         _log(f"get_song gagal untuk {video_id}: {type(exc).__name__}: {exc}")
 
@@ -530,34 +689,40 @@ def _collect_song_metadata(yt: YTMusic, video_id: str) -> dict[str, Any]:
         "album": album,
         "year": year,
         "duration": duration,
-        "thumbnail": _upgrade_thumbnail_url(video_thumb or track_thumb),
+        "thumbnail": _upgrade_thumbnail_url(video_thumb or track_thumb)
+        or _ytimg_fallback(video_id),
     }
 
 
 def _download_cover(url: str | None, dest: Path, fallback_url: str | None = None) -> bool:
     headers = {"User-Agent": BROWSER_USER_AGENT}
     for candidate in (url, fallback_url):
-        if not candidate:
+        current = _normalize_thumbnail_url(candidate)
+        if not current or not _is_allowed_image_url(current):
             continue
-        parsed = urlsplit(candidate)
-        host = (parsed.hostname or "").lower()
-        if parsed.scheme != "https" or parsed.port not in (None, 443) or not (
-            host == "ytimg.com"
-            or host.endswith(".ytimg.com")
-            or host == "googleusercontent.com"
-            or host.endswith(".googleusercontent.com")
-        ):
-            continue
-        try:
-            resp = requests.get(
-                candidate, headers=headers, timeout=15, allow_redirects=False
-            )
-            content_type = resp.headers.get("Content-Type", "")
+        for _ in range(_MAX_IMAGE_REDIRECTS + 1):
+            try:
+                resp = requests.get(
+                    current, headers=headers, timeout=15, allow_redirects=False
+                )
+            except requests.RequestException as exc:
+                _log(f"gagal mengunduh cover {current}: {exc}")
+                break
+            if resp.status_code in (301, 302, 303, 307, 308):
+                location = resp.headers.get("Location")
+                resp.close()
+                if not location:
+                    break
+                next_url = _normalize_thumbnail_url(urljoin(current, location))
+                if not next_url or not _is_allowed_image_url(next_url):
+                    break
+                current = next_url
+                continue
+            content_type = resp.headers.get("Content-Type", "").lower()
             if resp.status_code == 200 and resp.content and content_type.startswith("image/"):
                 dest.write_bytes(resp.content)
                 return True
-        except requests.RequestException as exc:
-            _log(f"gagal mengunduh cover {candidate}: {exc}")
+            break
     return False
 
 
@@ -607,6 +772,7 @@ def _run_ffmpeg(
             errors="replace",
             timeout=120,
             check=False,
+            **_subprocess_kwargs(),
         )
         if proc.returncode == 0 and output.is_file() and output.stat().st_size > 0:
             return
@@ -679,6 +845,7 @@ def _handle_download_song(params: dict[str, Any]) -> dict[str, Any]:
                 errors="replace",
                 timeout=180,
                 check=False,
+                **_subprocess_kwargs(),
             )
         except FileNotFoundError as exc:
             raise ValueError(

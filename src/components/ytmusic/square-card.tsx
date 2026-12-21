@@ -2,6 +2,7 @@ import { Icon } from "@/components/m3e/icon";
 import { cn } from "@/lib/m3e/cn";
 import { ytCardSubtitle } from "@/lib/ytmusic-display";
 import { isYtPlayable, type YtMusicItem } from "@/lib/ytmusic";
+import { YtThumbnail } from "@/components/ytmusic/yt-thumbnail";
 
 export function SquareCard({
   item,
@@ -37,19 +38,12 @@ export function SquareCard({
       )}
     >
       <span className="relative block aspect-square w-full overflow-hidden rounded-2xl bg-surface-container-highest shadow-elevation-1">
-        {item.thumbnail ? (
-          <img
-            src={item.thumbnail}
-            alt=""
-            loading="lazy"
-            referrerPolicy="no-referrer"
-            className="size-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-          />
-        ) : (
-          <span className="grid size-full place-items-center text-on-surface-variant">
-            <Icon name="music_note" size={40} />
-          </span>
-        )}
+        <YtThumbnail
+          src={item.thumbnail}
+          videoId={item.videoId}
+          iconSize={40}
+          className="transition-transform duration-300 group-hover:scale-[1.03]"
+        />
         <span
           className={cn(
             "absolute inset-0 grid place-items-center bg-black/35 transition-opacity",

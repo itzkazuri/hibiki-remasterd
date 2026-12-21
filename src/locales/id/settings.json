@@ -208,7 +208,7 @@
     "checking": "Memeriksa FFmpeg…",
     "ready": "FFmpeg siap digunakan.",
     "missing": "FFmpeg belum terdeteksi.",
-    "missingHelp": "Di Windows 10 versi 1803 ke atas, FFmpeg dapat diunduh dari sini. Di Linux, pasang FFmpeg melalui package manager distro dan setujui ketentuan lisensinya di sana.",
+    "missingHelp": "Di Windows, paket FFmpeg dapat langsung diunduh dari tombol di bawah. Jika gagal (misalnya pada koneksi atau versi Windows lama), pesan error akan ditampilkan. Di Linux, pasang FFmpeg melalui package manager distro dan setujui ketentuan lisensinya di sana.",
     "licenseTitle": "GNU General Public License versi 3",
     "licenseIntro": "Build Windows dari Gyan.dev didistribusikan dengan GPLv3. Baca lisensi lengkap di bawah sebelum mengunduh.",
     "desktopOnly": "Deteksi FFmpeg tersedia saat Hibiki berjalan sebagai aplikasi desktop.",

@@ -197,6 +197,7 @@ export function useYtMusic() {
         kind: "playlist",
         title: res.title || item.title,
         subtitle: res.author ?? item.artists,
+        thumbnail: res.thumbnail ?? item.thumbnail ?? null,
         items: res.items,
       });
     } catch (err) {
@@ -217,6 +218,7 @@ export function useYtMusic() {
         kind: "album",
         title: res.title || item.title,
         subtitle: res.artists ?? item.artists,
+        thumbnail: res.thumbnail ?? item.thumbnail ?? null,
         items: res.items,
       });
     } catch (err) {

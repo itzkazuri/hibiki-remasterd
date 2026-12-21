@@ -60,6 +60,8 @@ export function FfmpegSection() {
     finally { unlisten?.(); setBusy(false); }
   };
 
+  const canDownload = supported || platformInfo?.platform === "windows";
+
   return (
     <SettingsCard
       title="FFmpeg"
@@ -88,14 +90,16 @@ export function FfmpegSection() {
             {platformInfo.installCommand && <code className="break-all rounded-lg bg-surface-container-low p-2 text-body-small text-on-surface-variant">{platformInfo.installCommand}</code>}
             {!platformInfo.installCommand && <p className="text-body-medium text-on-surface-variant">{t("ffmpeg.unknownDistro")}</p>}
           </div>}
-          {supported && <div className="mt-3 flex flex-col gap-3">
+          {canDownload && <div className="mt-3 flex flex-col gap-3">
             <p className="text-body-medium text-on-surface-variant">{t("ffmpeg.licenseIntro")}</p>
-            <pre aria-label={t("ffmpeg.licenseTitle")} className="max-h-72 overflow-auto whitespace-pre-wrap rounded-xl border border-outline-variant bg-surface-container-low p-3 text-body-small text-on-surface-variant">{gpl3License}</pre>
+            <pre aria-label={t("ffmpeg.licenseTitle")} className="max-h-56 overflow-auto whitespace-pre-wrap rounded-xl border border-outline-variant bg-surface-container-low p-3 text-body-small text-on-surface-variant">{gpl3License}</pre>
             <label className="flex items-start gap-2 text-body-medium text-on-surface-variant">
               <input type="checkbox" checked={accepted} onChange={(event) => setAccepted(event.target.checked)} />
               <span>{t("ffmpeg.acceptLicense")}</span>
             </label>
-            <Button disabled={!accepted || busy} onClick={() => void download()}>{busy ? t("ffmpeg.downloading") : t("ffmpeg.download")}</Button>
+            <div className="flex flex-wrap items-center gap-3">
+              <Button variant="filled" disabled={!accepted || busy} onClick={() => void download()}>{busy ? t("ffmpeg.downloading") : t("ffmpeg.download")}</Button>
+            </div>
             {busy && <div className="flex flex-col gap-1" role="status">
               <div role="progressbar" aria-label={t("ffmpeg.downloading")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={downloadProgress} className="h-2 overflow-hidden rounded-full bg-surface-container-high">
                 <div className="h-full rounded-full bg-primary transition-[width] duration-150" style={{ width: `${downloadProgress}%` }} />

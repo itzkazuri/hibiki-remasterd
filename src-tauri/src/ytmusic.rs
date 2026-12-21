@@ -4,7 +4,7 @@ use std::io::{BufRead, BufReader, Write};
 use std::path::Path;
 use std::path::PathBuf;
 use std::process::{Child, ChildStdin, Command, Stdio};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::sync::{Arc, Mutex, Weak};
 use std::thread;
@@ -186,6 +186,7 @@ impl SidecarProcess {
 pub struct YtMusicService {
     process: Arc<Mutex<Option<SidecarProcess>>>,
     next_id: AtomicU64,
+    reaper_started: AtomicBool,
     #[cfg(debug_assertions)]
     resource_dir: Option<PathBuf>,
 }
@@ -256,16 +257,29 @@ impl YtMusicService {
     pub fn new(resource_dir: Option<PathBuf>) -> Self {
         #[cfg(not(debug_assertions))]
         let _ = resource_dir;
-        let process = Arc::new(Mutex::new(None));
-        let weak_process = Arc::downgrade(&process);
-        let _ = std::thread::Builder::new()
-            .name("hibiki-sidecar-idle-cleanup".into())
-            .spawn(move || reap_idle_sidecar(weak_process));
         Self {
-            process,
+            process: Arc::new(Mutex::new(None)),
             next_id: AtomicU64::new(1),
+            reaper_started: AtomicBool::new(false),
             #[cfg(debug_assertions)]
             resource_dir,
+        }
+    }
+
+    fn ensure_reaper_running(&self) {
+        if self
+            .reaper_started
+            .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+            .is_err()
+        {
+            return;
+        }
+        let weak_process = Arc::downgrade(&self.process);
+        let spawned = std::thread::Builder::new()
+            .name("hibiki-sidecar-idle-cleanup".into())
+            .spawn(move || reap_idle_sidecar(weak_process));
+        if spawned.is_err() {
+            self.reaper_started.store(false, Ordering::SeqCst);
         }
     }
 
@@ -335,9 +349,11 @@ impl YtMusicService {
         let file_name = format!("hibiki-ytmusic-sidecar-{}{}", &hex.as_str()[..16], suffix);
         let path = cache_dir.join(&file_name);
 
-        let already_present = std::fs::read(&path)
-            .map(|bytes| blake3::hash(&bytes) == digest)
-            .unwrap_or(false);
+        let expected_len = EMBEDDED_SIDECAR.len() as u64;
+        let already_present = std::fs::metadata(&path)
+            .map(|meta| meta.is_file() && meta.len() == expected_len)
+            .unwrap_or(false)
+            && file_matches_blake3(&path, digest);
         if !already_present {
             let tmp_path = cache_dir.join(format!("{file_name}.tmp-{}", std::process::id()));
             std::fs::write(&tmp_path, EMBEDDED_SIDECAR)?;
@@ -534,6 +550,7 @@ impl YtMusicService {
                 ))));
             }
             *guard = Some(proc);
+            self.ensure_reaper_running();
         }
 
         let proc = guard.as_mut().expect("sidecar spawned above");
@@ -552,6 +569,25 @@ impl YtMusicService {
             }
         }
     }
+}
+
+fn file_matches_blake3(path: &std::path::Path, expected: blake3::Hash) -> bool {
+    use std::io::Read;
+    let Ok(mut file) = std::fs::File::open(path) else {
+        return false;
+    };
+    let mut hasher = blake3::Hasher::new();
+    let mut buf = [0u8; 64 * 1024];
+    loop {
+        match file.read(&mut buf) {
+            Ok(0) => break,
+            Ok(n) => {
+                hasher.update(&buf[..n]);
+            }
+            Err(_) => return false,
+        }
+    }
+    hasher.finalize() == expected
 }
 
 fn reap_idle_sidecar(process: Weak<Mutex<Option<SidecarProcess>>>) {

@@ -30,10 +30,16 @@ pub struct DesktopThemeReport {
 }
 
 pub fn start_desktop_theme_watcher(app: tauri::AppHandle) {
+    let interval = if cfg!(target_os = "windows") {
+        // Windows queries reg.exe; poll less aggressively to avoid churn.
+        Duration::from_secs(10)
+    } else {
+        Duration::from_secs(3)
+    };
     thread::spawn(move || {
         let mut last = detect_desktop_theme();
         loop {
-            thread::sleep(Duration::from_secs(2));
+            thread::sleep(interval);
             let current = detect_desktop_theme();
             if current.color_scheme != last.color_scheme
                 || current.candidates.first() != last.candidates.first()

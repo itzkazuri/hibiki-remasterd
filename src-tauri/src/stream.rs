@@ -3,7 +3,7 @@ use std::fs::File;
 use std::io::{BufRead, BufReader, Read, Seek, SeekFrom, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -46,6 +46,18 @@ pub struct AudioServer {
     token: String,
     tracks: Arc<Mutex<HashMap<String, AudioSource>>>,
     remote_order: Arc<Mutex<VecDeque<String>>>,
+}
+
+fn remote_agent() -> &'static ureq::Agent {
+    static AGENT: OnceLock<ureq::Agent> = OnceLock::new();
+    AGENT.get_or_init(|| {
+        ureq::AgentBuilder::new()
+            .timeout_connect(Duration::from_secs(10))
+            .timeout_read(Duration::from_secs(30))
+            .timeout_write(Duration::from_secs(15))
+            .redirects(5)
+            .build()
+    })
 }
 
 impl AudioServer {
@@ -299,12 +311,7 @@ fn handle_remote(
         return Ok(());
     }
 
-    let agent = ureq::AgentBuilder::new()
-        .timeout_connect(Duration::from_secs(10))
-        .timeout_read(Duration::from_secs(30))
-        .timeout_write(Duration::from_secs(15))
-        .redirects(5)
-        .build();
+    let agent = remote_agent();
     let mut request = agent.get(&remote.url);
     for (name, value) in &remote.headers {
         if name.eq_ignore_ascii_case("host") || name.eq_ignore_ascii_case("content-length") {

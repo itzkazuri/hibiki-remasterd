@@ -7,6 +7,7 @@ import {
   DownloadButton,
   type YtDownloadProps,
 } from "@/components/ytmusic/download-button";
+import { YtThumbnail } from "@/components/ytmusic/yt-thumbnail";
 
 export function DetailView({
   detail,
@@ -29,9 +30,11 @@ export function DetailView({
   const { t } = useTranslation(["youtube", "common"]);
   const playableCount = detail.items.filter(isYtPlayable).length;
   const cover =
+    detail.thumbnail ??
+    detail.items.find((item) => item.thumbnail)?.thumbnail ??
     detail.items.find((item) => item.videoId)?.thumbnail ??
-    detail.items[0]?.thumbnail ??
     null;
+  const coverVideoId = detail.items.find((item) => item.videoId)?.videoId ?? null;
   return (
     <section className="flex flex-col gap-6">
       <button
@@ -45,18 +48,13 @@ export function DetailView({
 
       <header className="flex flex-col gap-5 sm:flex-row sm:items-end">
         <div className="aspect-square w-40 shrink-0 overflow-hidden rounded-3xl bg-surface-container-highest shadow-elevation-2 sm:w-48 lg:w-56">
-          {cover ? (
-            <img
-              src={cover}
-              alt=""
-              referrerPolicy="no-referrer"
-              className="size-full object-cover"
-            />
-          ) : (
-            <div className="grid size-full place-items-center text-on-surface-variant">
-              <Icon name="queue_music" size={56} />
-            </div>
-          )}
+          <YtThumbnail
+            src={cover}
+            videoId={coverVideoId}
+            iconName="queue_music"
+            iconSize={56}
+            loading="eager"
+          />
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-2">
           <p className="text-label-large text-primary">
@@ -114,19 +112,11 @@ export function DetailView({
                     )}
                   </span>
                   <span className="relative block size-11 shrink-0 overflow-hidden rounded-lg bg-surface-container-highest">
-                    {item.thumbnail ? (
-                      <img
-                        src={item.thumbnail}
-                        alt=""
-                        loading="lazy"
-                        referrerPolicy="no-referrer"
-                        className="size-full object-cover"
-                      />
-                    ) : (
-                      <span className="grid size-full place-items-center text-on-surface-variant">
-                        <Icon name="music_note" size={20} />
-                      </span>
-                    )}
+                    <YtThumbnail
+                      src={item.thumbnail ?? cover}
+                      videoId={item.videoId}
+                      iconSize={20}
+                    />
                   </span>
                   <span className="min-w-0 flex-1">
                     <span
