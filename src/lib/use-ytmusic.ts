@@ -31,6 +31,9 @@ export type YtNotice = {
 
 export function useYtMusic() {
   const desktop = isTauri();
+  const [isOnline, setIsOnline] = useState(
+    () => typeof navigator === "undefined" || navigator.onLine,
+  );
   const playTrack = usePlayerStore((state) => state.playTrack);
   const current = usePlayerStore((state) => state.current);
   const isPlaying = usePlayerStore((state) => state.isPlaying);
@@ -71,6 +74,20 @@ export function useYtMusic() {
 
   useEffect(() => {
     void loadInitial();
+  }, [loadInitial]);
+
+  useEffect(() => {
+    const updateOnline = () => {
+      setIsOnline(true);
+      void loadInitial();
+    };
+    const updateOffline = () => setIsOnline(false);
+    window.addEventListener("online", updateOnline);
+    window.addEventListener("offline", updateOffline);
+    return () => {
+      window.removeEventListener("online", updateOnline);
+      window.removeEventListener("offline", updateOffline);
+    };
   }, [loadInitial]);
 
   const resetSearch = useCallback(() => {
@@ -274,6 +291,7 @@ export function useYtMusic() {
 
   return {
     desktop,
+    isOnline,
     loading,
     detailLoading,
     error,

@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc && vite build",
     "build:sidecar": "uv run --project services --extra build python services/build_sidecar.py",
-    "build:tauri": "bun run build:sidecar && bun run build",
+    "build:tauri": "uv run --project services --extra build python services/build_sidecar.py && tsc && vite build",
     "preview": "vite preview",
     "tauri": "tauri",
     "gen:icons": "node scripts/icons.mjs",

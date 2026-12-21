@@ -1,10 +1,12 @@
 use std::collections::{HashMap, VecDeque};
 use std::io::{BufRead, BufReader, Write};
-use std::path::{Path, PathBuf};
+#[cfg(debug_assertions)]
+use std::path::Path;
+use std::path::PathBuf;
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, Weak};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -24,6 +26,8 @@ const SIDECAR_START_TIMEOUT: Duration = Duration::from_secs(60);
 const SIDECAR_DEFAULT_TIMEOUT: Duration = Duration::from_secs(120);
 const SIDECAR_STREAM_TIMEOUT: Duration = Duration::from_secs(180);
 const SIDECAR_DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(900);
+const SIDECAR_IDLE_TIMEOUT: Duration = Duration::from_secs(180);
+const SIDECAR_IDLE_CHECK_INTERVAL: Duration = Duration::from_secs(30);
 
 fn method_timeout(method: &str) -> Duration {
     match method {
@@ -38,6 +42,7 @@ struct SidecarProcess {
     stdin: ChildStdin,
     lines: Receiver<String>,
     stderr_tail: Arc<Mutex<VecDeque<String>>>,
+    last_used: Instant,
 }
 
 impl Drop for SidecarProcess {
@@ -179,8 +184,9 @@ impl SidecarProcess {
 }
 
 pub struct YtMusicService {
-    process: Mutex<Option<SidecarProcess>>,
+    process: Arc<Mutex<Option<SidecarProcess>>>,
     next_id: AtomicU64,
+    #[cfg(debug_assertions)]
     resource_dir: Option<PathBuf>,
 }
 
@@ -218,6 +224,22 @@ pub struct YtStreamResult {
     pub duration: Option<f64>,
 }
 
+fn is_googlevideo_url(value: &str) -> bool {
+    let Some((scheme, remainder)) = value.split_once("://") else {
+        return false;
+    };
+    if !scheme.eq_ignore_ascii_case("https") {
+        return false;
+    }
+    let authority = remainder.split(['/', '?', '#']).next().unwrap_or("");
+    if authority.is_empty() || authority.contains('@') {
+        return false;
+    }
+    let host = authority.strip_suffix(":443").unwrap_or(authority);
+    let host = host.to_ascii_lowercase();
+    host == "googlevideo.com" || host.ends_with(".googlevideo.com")
+}
+
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct YtDownloadResult {
@@ -232,13 +254,22 @@ pub struct YtDownloadResult {
 
 impl YtMusicService {
     pub fn new(resource_dir: Option<PathBuf>) -> Self {
+        #[cfg(not(debug_assertions))]
+        let _ = resource_dir;
+        let process = Arc::new(Mutex::new(None));
+        let weak_process = Arc::downgrade(&process);
+        let _ = std::thread::Builder::new()
+            .name("hibiki-sidecar-idle-cleanup".into())
+            .spawn(move || reap_idle_sidecar(weak_process));
         Self {
-            process: Mutex::new(None),
+            process,
             next_id: AtomicU64::new(1),
+            #[cfg(debug_assertions)]
             resource_dir,
         }
     }
 
+    #[cfg(debug_assertions)]
     fn resolve_services_dir(&self) -> Option<PathBuf> {
         let mut candidates = Vec::new();
         if let Ok(cwd) = std::env::current_dir() {
@@ -264,6 +295,7 @@ impl YtMusicService {
             })
     }
 
+    #[cfg(debug_assertions)]
     fn resolve_sidecar(&self, services_dir: &Path) -> (PathBuf, Option<PathBuf>) {
         let executable = services_dir.join(sidecar_executable_name());
         if executable.is_file() {
@@ -303,9 +335,8 @@ impl YtMusicService {
         let file_name = format!("hibiki-ytmusic-sidecar-{}{}", &hex.as_str()[..16], suffix);
         let path = cache_dir.join(&file_name);
 
-        let already_present = path
-            .metadata()
-            .map(|meta| meta.is_file() && meta.len() == EMBEDDED_SIDECAR.len() as u64)
+        let already_present = std::fs::read(&path)
+            .map(|bytes| blake3::hash(&bytes) == digest)
             .unwrap_or(false);
         if !already_present {
             let tmp_path = cache_dir.join(format!("{file_name}.tmp-{}", std::process::id()));
@@ -339,15 +370,23 @@ impl YtMusicService {
     }
 
     fn spawn_sidecar(&self) -> AppResult<SidecarProcess> {
-        let (program, script) = if !EMBEDDED_SIDECAR.is_empty() {
+        let (program, script): (PathBuf, Option<PathBuf>) = if !EMBEDDED_SIDECAR.is_empty() {
             (self.extract_embedded_sidecar()?, None)
         } else {
+            #[cfg(not(debug_assertions))]
+            return Err(AppError::NotFound(
+                "Python sidecar tertanam tidak tersedia; build release ditolak menjalankan sidecar eksternal.".to_string(),
+            ));
+
+            #[cfg(debug_assertions)]
+            {
             let services_dir = self.resolve_services_dir().ok_or_else(|| {
                 AppError::NotFound(
                     "Folder services/ytmusic_sidecar.py tidak ditemukan.".to_string(),
                 )
             })?;
             self.resolve_sidecar(&services_dir)
+            }
         };
 
         let mut cmd = Command::new(&program);
@@ -446,6 +485,7 @@ impl YtMusicService {
             stdin,
             lines,
             stderr_tail,
+            last_used: Instant::now(),
         })
     }
 
@@ -499,7 +539,9 @@ impl YtMusicService {
         let proc = guard.as_mut().expect("sidecar spawned above");
         let id = self.next_id.fetch_add(1, Ordering::Relaxed);
         let timeout = method_timeout(method);
-        match proc.request(id, method, params, timeout) {
+        let result = proc.request(id, method, params, timeout);
+        proc.last_used = Instant::now();
+        match result {
             Ok(value) => Ok(value),
             Err(CallFailure::Rpc(err)) => Err(CallFailure::Rpc(err)),
             Err(CallFailure::Transport(err)) => {
@@ -512,6 +554,25 @@ impl YtMusicService {
     }
 }
 
+fn reap_idle_sidecar(process: Weak<Mutex<Option<SidecarProcess>>>) {
+    loop {
+        std::thread::sleep(SIDECAR_IDLE_CHECK_INTERVAL);
+        let Some(process) = process.upgrade() else {
+            break;
+        };
+        let Ok(mut guard) = process.lock() else {
+            continue;
+        };
+        if guard
+            .as_ref()
+            .is_some_and(|sidecar| sidecar.last_used.elapsed() >= SIDECAR_IDLE_TIMEOUT)
+        {
+            *guard = None;
+        }
+    }
+}
+
+#[cfg(debug_assertions)]
 fn sidecar_executable_name() -> &'static str {
     #[cfg(target_os = "windows")]
     {
@@ -590,11 +651,27 @@ pub async fn ytmusic_stream_url(
     let val = state.call("get_stream", json!({ "videoId": video_id }))?;
     let info: YtStreamInfo = serde_json::from_value(val)
         .map_err(|e| AppError::InvalidInput(format!("Format stream YouTube Music tidak valid: {e}")))?;
-    if !info.url.starts_with("https://") {
+    if !is_googlevideo_url(&info.url) {
         return Err(AppError::InvalidInput(
             "URL audio YouTube Music tidak valid.".to_string(),
         ));
     }
+    let headers = info
+        .headers
+        .into_iter()
+        .filter(|(name, value)| {
+            let normalized = name.to_ascii_lowercase();
+            !name.is_empty()
+                && name.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'-')
+                && !matches!(
+                    normalized.as_str(),
+                    "host" | "connection" | "content-length" | "transfer-encoding"
+                )
+                && name.len() <= 128
+                && value.len() <= 8 * 1024
+                && !value.contains(['\r', '\n'])
+        })
+        .collect();
     let content_type = if info.content_type.is_empty() {
         "audio/webm".to_string()
     } else {
@@ -604,7 +681,7 @@ pub async fn ytmusic_stream_url(
         track_id.clone(),
         RemoteSource {
             url: info.url,
-            headers: info.headers.into_iter().collect(),
+            headers,
             content_type,
         },
     );

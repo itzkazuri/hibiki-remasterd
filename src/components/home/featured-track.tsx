@@ -55,14 +55,14 @@ export function FeaturedTrack({
   }
 
   return (
-    <article className="relative overflow-hidden rounded-4xl bg-primary-container p-6 text-on-primary-container sm:p-8">
+    <article style={{ borderRadius: "var(--md-sys-shape-corner-extra-extra-large)" }} className="group relative overflow-hidden bg-primary-container p-6 text-on-primary-container shadow-elevation-2 sm:p-8 lg:p-10">
       <div
         aria-hidden
-        className="pointer-events-none absolute -top-24 -right-16 size-72 rounded-full bg-primary/20 blur-3xl"
+        className="pointer-events-none absolute -top-24 -right-16 size-80 rounded-full bg-primary/25 blur-3xl transition-transform duration-700 group-hover:scale-110"
       />
       <div
         aria-hidden
-        className="pointer-events-none absolute -bottom-28 right-28 size-60 rounded-full bg-tertiary/25 blur-3xl"
+        className="pointer-events-none absolute -bottom-28 right-28 size-64 rounded-full bg-tertiary/30 blur-3xl"
       />
 
       <div className="relative flex h-full flex-col gap-6">
@@ -84,12 +84,13 @@ export function FeaturedTrack({
             track={track}
             iconSize={64}
             lazy={false}
-            className="aspect-square w-36 shrink-0 rounded-3xl shadow-elevation-2 sm:w-44"
+            style={{ borderRadius: "var(--md-sys-shape-corner-extra-large-increased)" }}
+            className="aspect-square w-40 shrink-0 shadow-elevation-3 ring-1 ring-on-primary-container/10 sm:w-52"
           />
 
           <div className="min-w-0 flex-1">
             <p className="truncate text-label-large opacity-80">{track.album}</p>
-            <h2 className="mt-1 line-clamp-2 text-headline-large-emphasized sm:text-display-small">
+            <h2 className="mt-1 line-clamp-2 text-headline-large-emphasized sm:text-display-small-emphasized">
               {track.title}
             </h2>
             <p className="mt-1 truncate text-title-medium opacity-80">{track.artist}</p>

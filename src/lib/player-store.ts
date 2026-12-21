@@ -171,7 +171,9 @@ function updateMediaSession() {
       title: current.title,
       artist: current.artist,
       album: current.album,
-      artwork: cover ? [{ src: cover }] : [],
+      artwork: cover
+        ? [{ src: cover, sizes: "512x512", type: "image/jpeg" }]
+        : [],
     });
   } catch {
     // Media Session metadata is optional polish.

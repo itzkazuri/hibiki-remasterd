@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "@tanstack/react-router";
 import { FilterChip } from "@/components/m3e/chip";
+import { Icon } from "@/components/m3e/icon";
 import { LoadingIndicator } from "@/components/m3e/loading-indicator";
 import {
   YtNoticeBanner,
@@ -61,6 +62,23 @@ export function YouTubeMusicPage() {
 
       <YtRateLimitBanner />
 
+      {!yt.isOnline && (
+        <div
+          role="status"
+          className="flex items-start gap-3 rounded-2xl border border-outline-variant/60 bg-surface-container-low px-4 py-4 text-on-surface"
+        >
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-secondary-container text-on-secondary-container">
+            <Icon name="cloud_off" size={22} />
+          </span>
+          <div className="min-w-0">
+            <p className="text-title-medium">{t("offline.title")}</p>
+            <p className="mt-0.5 text-body-medium text-on-surface-variant">
+              {t("offline.description")}
+            </p>
+          </div>
+        </div>
+      )}
+
       {yt.notice && (
         <YtNoticeBanner
           notice={yt.notice}
@@ -70,7 +88,7 @@ export function YouTubeMusicPage() {
         />
       )}
 
-      {!yt.detail && yt.searchResults === null && yt.moods.length > 0 && (
+      {yt.isOnline && !yt.detail && yt.searchResults === null && yt.moods.length > 0 && (
         <div className="flex flex-wrap gap-2">
           {yt.moods.map((mood) => (
             <FilterChip
@@ -88,7 +106,7 @@ export function YouTubeMusicPage() {
         </div>
       )}
 
-      {yt.error && (
+      {yt.isOnline && yt.error && (
         <div
           role="alert"
           className="rounded-2xl bg-error-container px-4 py-3 text-body-medium text-on-error-container"
@@ -97,7 +115,7 @@ export function YouTubeMusicPage() {
         </div>
       )}
 
-      {yt.loading || yt.detailLoading ? (
+      {!yt.isOnline ? null : yt.loading || yt.detailLoading ? (
         <div className="flex flex-col items-center gap-3 rounded-3xl bg-surface-container-low px-6 py-14 text-center">
           <LoadingIndicator size={48} />
           <p className="text-body-medium text-on-surface-variant">{loadingText}</p>

@@ -6,7 +6,7 @@
   "build": {
     "beforeDevCommand": "bun run dev",
     "devUrl": "http://localhost:1420",
-    "beforeBuildCommand": "bun run build:tauri",
+    "beforeBuildCommand": "node scripts/build-tauri.mjs",
     "frontendDist": "../dist"
   },
   "app": {
@@ -23,7 +23,8 @@
       }
     ],
     "security": {
-      "csp": null
+      "csp": "default-src 'self'; base-uri 'self'; object-src 'none'; frame-src 'none'; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' asset: http://asset.localhost https://*.ytimg.com https://lh3.googleusercontent.com data: blob:; font-src 'self' data:; media-src 'self' asset: http://asset.localhost http://127.0.0.1:* blob:; connect-src 'self' ipc: http://ipc.localhost http://127.0.0.1:* https://lrclib.net https://music.youtube.com https://*.youtube.com https://*.googlevideo.com https://*.ytimg.com",
+      "devCsp": "default-src 'self' http://localhost:1420; base-uri 'self'; object-src 'none'; frame-src 'none'; form-action 'self'; script-src 'self' 'unsafe-inline' http://localhost:1420; style-src 'self' 'unsafe-inline' http://localhost:1420; img-src 'self' asset: http://asset.localhost https://*.ytimg.com https://lh3.googleusercontent.com data: blob:; font-src 'self' data:; media-src 'self' asset: http://asset.localhost http://127.0.0.1:* blob:; connect-src 'self' ipc: http://ipc.localhost http://localhost:1420 ws://localhost:1420 http://127.0.0.1:* https://lrclib.net https://music.youtube.com https://*.youtube.com https://*.googlevideo.com https://*.ytimg.com"
     }
   },
   "bundle": {

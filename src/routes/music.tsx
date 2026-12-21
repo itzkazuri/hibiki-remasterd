@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/m3e/button";
 import { FilterChip } from "@/components/m3e/chip";
@@ -54,6 +54,7 @@ export function MusicPage() {
   const [nameDialog, setNameDialog] = useState<NameDialogState>(null);
   const [deleteTarget, setDeleteTarget] = useState<Playlist | null>(null);
   const [query, setQuery] = useState("");
+  const deferredQuery = useDeferredValue(query);
   const [letter, setLetter] = useState<string | null>(null);
   const [order, setOrder] = useState<TrackSortOrder>("az");
 
@@ -91,8 +92,8 @@ export function MusicPage() {
     );
   }, [displayTracks, letter]);
   const filteredTracks = useMemo(
-    () => filterTracks(displayTracks, { query, letter, order }),
-    [displayTracks, query, letter, order],
+    () => filterTracks(displayTracks, { query: deferredQuery, letter, order }),
+    [displayTracks, deferredQuery, letter, order],
   );
   const filtersActive = query.trim().length > 0 || letter !== null;
   const clearFilters = () => {

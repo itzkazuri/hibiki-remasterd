@@ -18,8 +18,10 @@ import sys
 import tempfile
 import time
 import traceback
+from collections import OrderedDict
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 import requests
 from ytmusicapi import YTMusic
@@ -34,10 +36,12 @@ INVALID_FILENAME_CHARS = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 THUMBNAIL_SIZE_RE = re.compile(r"=w\d+-h\d+")
 
 _STREAM_CACHE_TTL_SECONDS = 20 * 60
-_stream_cache: dict[str, tuple[float, dict[str, Any]]] = {}
+_MAX_STREAM_CACHE_ENTRIES = 64
+_stream_cache: OrderedDict[str, tuple[float, dict[str, Any]]] = OrderedDict()
 
 
 _MAX_LOG_BYTES = 512 * 1024
+_MAX_REQUEST_BYTES = 2 * 1024 * 1024
 
 
 def _log_path() -> Path | None:
@@ -308,13 +312,17 @@ def _handle_get_album(params: dict[str, Any]) -> dict[str, Any]:
 def _warm_stream_url(url: str, headers: dict[str, str]) -> bool:
     """Fresh googlevideo URLs briefly answer 403 until the CDN has primed the
     token. Probe with a tiny Range request until it accepts (max ~8s)."""
+    if not _is_googlevideo_url(url):
+        return False
     probe_headers = dict(headers)
     probe_headers["Range"] = "bytes=0-1023"
     deadline = time.time() + 8.0
     delay = 0.4
     while time.time() < deadline:
         try:
-            resp = requests.get(url, headers=probe_headers, stream=True, timeout=6)
+            resp = requests.get(
+                url, headers=probe_headers, stream=True, timeout=6, allow_redirects=False
+            )
             status = resp.status_code
             resp.close()
             if status in (200, 206):
@@ -332,7 +340,10 @@ def _resolve_stream_url(video_id: str) -> dict[str, Any]:
     cached = _stream_cache.get(video_id)
     now = time.time()
     if cached and now - cached[0] < _STREAM_CACHE_TTL_SECONDS:
+        _stream_cache.move_to_end(video_id)
         return cached[1]
+    if cached:
+        _stream_cache.pop(video_id, None)
 
     cmd = _yt_dlp_command()
     cmd += [
@@ -372,15 +383,15 @@ def _resolve_stream_url(video_id: str) -> dict[str, Any]:
         raise ValueError("Respons yt-dlp tidak dapat dibaca.") from exc
 
     url = info.get("url") if isinstance(info, dict) else None
-    if not isinstance(url, str) or not url.startswith("https://"):
+    if not isinstance(url, str) or not _is_googlevideo_url(url):
         requested = info.get("requested_formats") if isinstance(info, dict) else None
         if isinstance(requested, list):
             for fmt in requested:
                 candidate = fmt.get("url") if isinstance(fmt, dict) else None
-                if isinstance(candidate, str) and candidate.startswith("https://"):
+                if isinstance(candidate, str) and _is_googlevideo_url(candidate):
                     url = candidate
                     break
-    if not isinstance(url, str) or not url.startswith("https://"):
+    if not isinstance(url, str) or not _is_googlevideo_url(url):
         raise ValueError("yt-dlp tidak mengembalikan URL audio yang valid.")
 
     raw_headers = info.get("http_headers") if isinstance(info, dict) else None
@@ -408,12 +419,25 @@ def _resolve_stream_url(video_id: str) -> dict[str, Any]:
     warmed = _warm_stream_url(url, headers)
     _log(f"stream {video_id}: {'siap' if warmed else 'warm-up tertunda'}")
     _stream_cache[video_id] = (time.time(), result)
+    _stream_cache.move_to_end(video_id)
+    while len(_stream_cache) > _MAX_STREAM_CACHE_ENTRIES:
+        _stream_cache.popitem(last=False)
     return result
 
 
 def _handle_get_stream(params: dict[str, Any]) -> dict[str, Any]:
     video_id = _require_video_id(params.get("videoId"))
     return _resolve_stream_url(video_id)
+
+
+def _is_googlevideo_url(value: str) -> bool:
+    parsed = urlsplit(value)
+    host = (parsed.hostname or "").lower()
+    return (
+        parsed.scheme == "https"
+        and parsed.port in (None, 443)
+        and (host == "googlevideo.com" or host.endswith(".googlevideo.com"))
+    )
 
 
 # --- Downloads (yt-dlp + ffmpeg, metadata via unofficial YouTube Music API) ---
@@ -515,8 +539,19 @@ def _download_cover(url: str | None, dest: Path, fallback_url: str | None = None
     for candidate in (url, fallback_url):
         if not candidate:
             continue
+        parsed = urlsplit(candidate)
+        host = (parsed.hostname or "").lower()
+        if parsed.scheme != "https" or parsed.port not in (None, 443) or not (
+            host == "ytimg.com"
+            or host.endswith(".ytimg.com")
+            or host == "googleusercontent.com"
+            or host.endswith(".googleusercontent.com")
+        ):
+            continue
         try:
-            resp = requests.get(candidate, headers=headers, timeout=15)
+            resp = requests.get(
+                candidate, headers=headers, timeout=15, allow_redirects=False
+            )
             content_type = resp.headers.get("Content-Type", "")
             if resp.status_code == 200 and resp.content and content_type.startswith("image/"):
                 dest.write_bytes(resp.content)
@@ -718,9 +753,11 @@ def _protocol_streams() -> tuple[Any, Any]:
 
 
 def _read_request_line(stream: Any) -> str | None:
-    raw = stream.readline()
+    raw = stream.readline(_MAX_REQUEST_BYTES + 1)
     if not raw:
         return None
+    if len(raw) > _MAX_REQUEST_BYTES:
+        raise ValueError("Permintaan sidecar terlalu besar.")
     if isinstance(raw, bytes):
         return raw.decode("utf-8", "replace")
     return str(raw)
@@ -740,6 +777,8 @@ def _handle_line(line: str) -> dict[str, Any]:
     req_id: Any = None
     try:
         req = json.loads(line)
+        if not isinstance(req, dict):
+            raise ValueError("Format permintaan sidecar tidak valid.")
         req_id = req.get("id")
         method = req.get("method")
         params = req.get("params") or {}

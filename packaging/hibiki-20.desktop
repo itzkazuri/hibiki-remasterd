@@ -1,0 +1,12 @@
+[Desktop Entry]
+Categories=AudioVideo;Audio;Music;
+Comment=Pemutar musik lokal dan YouTube Music
+Exec=hibiki-20 %F
+StartupWMClass=hibiki-20
+Icon=hibiki-20
+Name=Hibiki
+GenericName=Music Player
+Keywords=music;audio;player;hibiki;
+Terminal=false
+Type=Application
+MimeType=audio/mpeg;audio/flac;audio/wav;audio/ogg;audio/mp4;audio/aac;audio/x-ms-wma;audio/x-aiff;audio/x-ape;audio/x-wavpack;audio/x-musepack;audio/x-dsf;audio/midi;audio/webm;audio/x-matroska;audio/x-caf;audio/basic;audio/ac3;audio/vnd.dts;audio/amr;audio/3gpp;audio/x-tta;audio/x-tak;audio/x-ofr;audio/vnd.rn-realaudio;audio/x-voc;audio/x-mod;audio/x-wav;audio/vnd.wave;audio/x-vorbis+ogg;audio/x-opus+ogg;audio/x-speex+ogg;audio/x-flac+ogg;audio/x-m4a;audio/x-m4b;audio/x-hx-aac-adts;video/x-ms-asf;audio/aiff;audio/x-dff;video/webm;audio/matroska;audio/AMR;video/3gpp;video/3gpp2;audio/x-ofs;audio/x-pn-realaudio;application/vnd.rn-realmedia;audio/x-xm;audio/x-s3m;audio/x-it;

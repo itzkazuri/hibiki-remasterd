@@ -15,6 +15,7 @@ type MediaUpdate = {
   title: string;
   artist: string;
   album: string;
+  artwork: string;
   duration: number;
   position: number;
   playing: boolean;
@@ -34,6 +35,7 @@ function buildUpdate(store: PlayerStore): MediaUpdate {
     title: current?.title ?? "",
     artist: current?.artist ?? "",
     album: current?.album ?? "",
+    artwork: state.cover ?? "",
     duration: state.duration > 0 ? state.duration : (current?.duration ?? 0),
     position: state.currentTime,
     playing: state.isPlaying,
@@ -41,6 +43,33 @@ function buildUpdate(store: PlayerStore): MediaUpdate {
     repeat: state.repeat,
     volume: state.muted ? 0 : state.volume,
   };
+}
+
+function syncBrowserMediaSession(store: PlayerStore): void {
+  if (typeof navigator === "undefined" || !("mediaSession" in navigator)) return;
+  const state = store.getState();
+  const session = navigator.mediaSession;
+  try {
+    session.playbackState = !state.current
+      ? "none"
+      : state.isPlaying
+        ? "playing"
+        : "paused";
+  } catch {
+    // Native controls are optional in browser engines that reject this state.
+  }
+
+  const duration = state.duration > 0 ? state.duration : (state.current?.duration ?? 0);
+  if (!state.current || !Number.isFinite(duration) || duration <= 0) return;
+  try {
+    session.setPositionState?.({
+      duration,
+      playbackRate: 1,
+      position: Math.max(0, Math.min(state.currentTime, duration)),
+    });
+  } catch {
+    // Position reporting is optional on older WebView2/WebKit versions.
+  }
 }
 
 function signature(store: PlayerStore) {
@@ -51,6 +80,7 @@ function signature(store: PlayerStore) {
     current?.title ?? "",
     current?.artist ?? "",
     current?.album ?? "",
+    state.cover ?? "",
     current?.duration ?? 0,
     state.duration,
     state.isPlaying ? 1 : 0,
@@ -61,7 +91,7 @@ function signature(store: PlayerStore) {
   ].join("|");
 }
 
-/** Push the current playback snapshot to the native MPRIS service (Linux). */
+/** Push playback state to the browser session and native media service. */
 export function syncMediaControls() {
   pushNow?.();
 }
@@ -79,6 +109,7 @@ export function setupMediaControls(store: PlayerStore): void {
 
   const push = () => {
     lastSignature = signature(store);
+    syncBrowserMediaSession(store);
     void invoke("update_media_controls", { update: buildUpdate(store) }).catch(() => {
       // Native media controls are optional; playback keeps working without them.
     });

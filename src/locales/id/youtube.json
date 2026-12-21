@@ -4,6 +4,10 @@
     "title": "YouTube Music"
   },
   "desktopOnly": "Integrasi YouTube Music (jelajah, unduh lagu) hanya tersedia di aplikasi desktop Tauri.",
+  "offline": {
+    "title": "Kamu sedang offline",
+    "description": "YouTube Music memerlukan koneksi internet. Sambungkan kembali untuk memuat rekomendasi dan mencari lagu."
+  },
   "loading": {
     "detail": "Memuat daftar lagu...",
     "mood": "Memuat playlist {{mood}}...",

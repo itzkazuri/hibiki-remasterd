@@ -4,6 +4,10 @@
     "title": "YouTube Music"
   },
   "desktopOnly": "YouTube Music integration (browsing, downloading songs) is only available in the Tauri desktop app.",
+  "offline": {
+    "title": "You’re offline",
+    "description": "YouTube Music needs an internet connection. Reconnect to load recommendations and search for songs."
+  },
   "loading": {
     "detail": "Loading song list...",
     "mood": "Loading playlist {{mood}}...",

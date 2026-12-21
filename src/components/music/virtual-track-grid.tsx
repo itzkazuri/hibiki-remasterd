@@ -84,7 +84,7 @@ export function VirtualTrackGrid({
       observer.disconnect();
       window.removeEventListener("resize", update);
     };
-  }, [tracks, columns]);
+  }, [columns]);
 
   const rowCount = Math.ceil(tracks.length / columns);
   const cardWidth =

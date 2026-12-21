@@ -61,10 +61,15 @@ pub fn locate_ffmpeg() -> Option<PathBuf> {
         }
     }
 
-    let executable = executable_name();
-    std::env::split_paths(&std::env::var_os("PATH")?)
-        .map(|directory| directory.join(executable))
-        .find(|candidate| candidate.is_file())
+    #[cfg(not(target_os = "windows"))]
+    {
+        let executable = executable_name();
+        std::env::split_paths(&std::env::var_os("PATH")?)
+            .map(|directory| directory.join(executable))
+            .find(|candidate| candidate.is_file())
+    }
+    #[cfg(target_os = "windows")]
+    None
 }
 
 #[tauri::command]
@@ -198,6 +203,7 @@ pub fn detect_ffmpeg() -> Option<String> {
 }
 
 #[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct FfmpegSettingsInfo {
     pub show_page: bool,
     pub platform: &'static str,

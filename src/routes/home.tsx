@@ -88,17 +88,22 @@ export function HomePage() {
   ] as const;
 
   return (
-    <div className="flex w-full flex-col gap-8 px-6 py-6 lg:px-10 lg:py-8">
-      <header className="flex flex-col gap-5 xl:flex-row xl:items-end xl:justify-between">
+    <div className="relative isolate flex w-full flex-col gap-8 overflow-hidden px-6 py-6 lg:gap-10 lg:px-10 lg:py-8">
+      <div aria-hidden className="pointer-events-none absolute -top-40 right-0 -z-10 size-[34rem] rounded-full bg-primary/8 blur-3xl" />
+      <header className="flex flex-col gap-5 border-b border-outline-variant/35 pb-6 xl:flex-row xl:items-end xl:justify-between">
         <div>
-          <p className="text-label-large text-primary">{t(greetingKey)}</p>
-          <h1 className="mt-0.5 text-headline-large-emphasized sm:text-display-small">
+          <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-secondary-container/70 px-3 py-1.5 text-label-large text-on-secondary-container">
+            <Icon name="graphic_eq" size={18} fill />
+            <span>Hibiki</span>
+          </div>
+          <p className="text-title-medium text-primary">{t(greetingKey)}</p>
+          <h1 className="mt-1 text-display-small-emphasized sm:text-display-medium">
             {t("header.title")}
           </h1>
         </div>
 
         {tracks.length > 0 && (
-          <label className="flex h-14 w-full items-center gap-3 rounded-full bg-surface-container-high px-5 text-on-surface-variant transition-shadow focus-within:shadow-elevation-1 focus-within:ring-2 focus-within:ring-primary xl:w-[380px]">
+          <label className="flex h-14 w-full items-center gap-3 rounded-full border border-outline-variant/50 bg-surface-container-high px-5 text-on-surface-variant transition-shadow focus-within:border-primary focus-within:shadow-elevation-1 focus-within:ring-2 focus-within:ring-primary xl:w-[420px]">
             <Icon name="search" />
             <input
               type="search"
@@ -113,7 +118,7 @@ export function HomePage() {
       </header>
 
       {loading && tracks.length === 0 ? (
-        <div className="flex flex-col items-center gap-4 rounded-4xl bg-surface-container-low px-6 py-20 text-center">
+        <div style={{ borderRadius: "var(--md-sys-shape-corner-extra-extra-large)" }} className="flex flex-col items-center gap-4 bg-surface-container-low px-6 py-20 text-center">
           <LoadingIndicator size={56} />
           <p className="text-title-medium">{t("loading.scanning")}</p>
           {folders.length > 0 && (
@@ -126,7 +131,7 @@ export function HomePage() {
           )}
         </div>
       ) : tracks.length === 0 ? (
-        <section className="flex flex-col items-center gap-4 rounded-4xl bg-surface-container-low px-6 py-16 text-center">
+        <section style={{ borderRadius: "var(--md-sys-shape-corner-extra-extra-large)" }} className="flex flex-col items-center gap-4 bg-surface-container-low px-6 py-16 text-center">
           <div className="flex size-16 items-center justify-center rounded-3xl bg-primary-container text-on-primary-container">
             <Icon name="library_music" size={32} fill />
           </div>
@@ -155,7 +160,7 @@ export function HomePage() {
           )}
 
           {!isSearching && (
-            <section className="grid gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+            <section className="grid gap-5 xl:grid-cols-[minmax(0,1.8fr)_minmax(19rem,0.9fr)]">
               <FeaturedTrack
                 track={featuredTrack}
                 queue={featuredQueue}
@@ -165,16 +170,17 @@ export function HomePage() {
               />
 
               <div className="flex flex-col gap-4">
-                <Card variant="filled" className="flex-1 bg-surface-container-low">
+                <Card variant="elevated" style={{ borderRadius: "var(--md-sys-shape-corner-large)" }} className="flex-1 bg-surface-container-low p-1 shadow-elevation-1">
                   <CardHeader>
                     <CardTitle>{t("summary.title")}</CardTitle>
                     <CardDescription>{t("summary.description")}</CardDescription>
                   </CardHeader>
-                  <CardContent className="grid grid-cols-3 gap-2">
+                  <CardContent className="grid grid-cols-3 gap-2.5">
                     {stats.map((stat) => (
                       <div
                         key={stat.label}
-                        className="flex flex-col items-center gap-1 rounded-2xl bg-surface-container-highest px-2 py-4 text-center"
+                        style={{ borderRadius: "var(--md-sys-shape-corner-medium)" }}
+                        className="flex min-w-0 flex-col items-center gap-1.5 bg-surface-container-highest px-2 py-4 text-center transition-colors hover:bg-secondary-container/60"
                       >
                         <Icon name={stat.icon} className="text-primary" fill />
                         <span className="text-title-large">{stat.value}</span>
@@ -186,7 +192,7 @@ export function HomePage() {
                   </CardContent>
                 </Card>
 
-                <Card variant="filled" className="bg-surface-container-low">
+                <Card variant="outlined" style={{ borderRadius: "var(--md-sys-shape-corner-large)" }} className="border-outline-variant/60 bg-surface-container-low p-1">
                   <CardContent className="flex flex-col gap-3 px-1">
                     <div className="flex items-start gap-3">
                       <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-tertiary-container text-on-tertiary-container">
@@ -213,7 +219,8 @@ export function HomePage() {
                         {folders.map((item) => (
                           <li
                             key={item}
-                            className="flex items-center gap-2 rounded-xl bg-surface-container-highest px-3 py-2"
+                            style={{ borderRadius: "var(--md-sys-shape-corner-small)" }}
+                            className="flex items-center gap-2 bg-surface-container-highest px-3 py-2"
                             title={item}
                           >
                             <Icon name="folder_open" size={18} className="shrink-0 text-primary" />
@@ -252,7 +259,7 @@ export function HomePage() {
           )}
 
           {isSearching && visibleTracks.length === 0 ? (
-            <div className="flex flex-col items-center gap-2 rounded-4xl bg-surface-container-low px-6 py-16 text-center">
+            <div style={{ borderRadius: "var(--md-sys-shape-corner-extra-extra-large)" }} className="flex flex-col items-center gap-2 bg-surface-container-low px-6 py-16 text-center">
               <div className="flex size-14 items-center justify-center rounded-2xl bg-surface-container-highest text-on-surface-variant">
                 <Icon name="search_off" size={28} />
               </div>

@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::fs::File;
 use std::io::{BufRead, BufReader, Read, Seek, SeekFrom, Write};
 use std::net::{TcpListener, TcpStream};
@@ -11,6 +11,8 @@ use tauri::State;
 
 use crate::error::{AppError, AppResult};
 use crate::library::Track;
+
+const MAX_REMOTE_STREAMS: usize = 8;
 
 /// Localhost-only HTTP server that streams scanned audio files to the webview
 /// with HTTP Range support (needed for seeking).
@@ -43,6 +45,7 @@ pub struct AudioServer {
     port: u16,
     token: String,
     tracks: Arc<Mutex<HashMap<String, AudioSource>>>,
+    remote_order: Arc<Mutex<VecDeque<String>>>,
 }
 
 impl AudioServer {
@@ -85,13 +88,14 @@ impl AudioServer {
             port,
             token,
             tracks,
+            remote_order: Arc::new(Mutex::new(VecDeque::new())),
         })
     }
 
     /// Replaces the library-file registry with the latest scan result, so only
     /// files that belong to the user's music library (or were opened directly)
-    /// can be streamed. Remote (YouTube Music) entries stay registered because
-    /// they expire on their own.
+    /// can be streamed. Recent remote entries remain available up to the
+    /// bounded remote-stream limit.
     pub fn set_tracks(&self, tracks: &[Track]) {
         if let Ok(mut map) = self.tracks.lock() {
             map.retain(|_, source| match source {
@@ -127,8 +131,22 @@ impl AudioServer {
     /// Registers a resolved remote audio URL under `track_id` so it can be
     /// proxied through the localhost server (same origin, Range support).
     pub fn register_remote(&self, track_id: String, source: RemoteSource) {
-        if let Ok(mut map) = self.tracks.lock() {
-            map.insert(track_id, AudioSource::Remote(source));
+        let Ok(mut map) = self.tracks.lock() else {
+            return;
+        };
+        map.insert(track_id.clone(), AudioSource::Remote(source));
+        let mut order = self
+            .remote_order
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        order.retain(|existing| existing != &track_id);
+        order.push_back(track_id);
+        while order.len() > MAX_REMOTE_STREAMS {
+            if let Some(expired) = order.pop_front()
+                && matches!(map.get(&expired), Some(AudioSource::Remote(_)))
+            {
+                map.remove(&expired);
+            }
         }
     }
 

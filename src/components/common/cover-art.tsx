@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Icon } from "@/components/m3e/icon";
 import { getCachedCover, loadCoverArt } from "@/lib/cover-cache";
 import { cn } from "@/lib/m3e/cn";
@@ -7,6 +7,7 @@ import { trackArt, trackIcon, type Track } from "@/lib/media";
 type CoverArtProps = {
   track: Track;
   className?: string;
+  style?: CSSProperties;
   iconSize?: number;
   /** Wait until the artwork is near the viewport before reading tags. */
   lazy?: boolean;
@@ -16,6 +17,7 @@ type CoverArtProps = {
 export function CoverArt({
   track,
   className,
+  style,
   iconSize = 48,
   lazy = true,
 }: CoverArtProps) {
@@ -81,6 +83,7 @@ export function CoverArt({
   return (
     <div
       ref={containerRef}
+      style={style}
       className={cn(
         "relative flex items-center justify-center overflow-hidden bg-linear-to-br",
         trackArt(track.id),

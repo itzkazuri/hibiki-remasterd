@@ -20,6 +20,8 @@ use serde::Deserialize;
 use serde::Serialize;
 use tauri::AppHandle;
 #[cfg(target_os = "linux")]
+use base64::Engine;
+#[cfg(target_os = "linux")]
 use tauri::Emitter;
 #[cfg(target_os = "linux")]
 use zbus::blocking::{Connection, connection::Builder};
@@ -73,6 +75,8 @@ pub struct MediaUpdate {
     #[serde(default)]
     pub album: String,
     #[serde(default)]
+    pub artwork: String,
+    #[serde(default)]
     pub duration: f64,
     #[serde(default)]
     pub position: f64,
@@ -106,6 +110,7 @@ struct Snapshot {
     title: String,
     artist: String,
     album: String,
+    artwork: String,
     duration: f64,
     /// Playback position in seconds at `anchor` (or the paused position).
     position: f64,
@@ -131,6 +136,7 @@ impl Default for Snapshot {
             title: String::new(),
             artist: String::new(),
             album: String::new(),
+            artwork: String::new(),
             duration: 0.0,
             position: 0.0,
             anchor: None,
@@ -193,7 +199,59 @@ impl Snapshot {
         if !self.album.trim().is_empty() {
             map.insert("xesam:album".into(), owned(Value::from(self.album.clone())));
         }
+        if !self.artwork.is_empty() {
+            map.insert("mpris:artUrl".into(), owned(Value::from(self.artwork.clone())));
+        }
         map
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn cache_artwork(data_url: &str) -> Option<String> {
+    let (metadata, encoded) = data_url.strip_prefix("data:")?.split_once(',')?;
+    if !metadata.ends_with(";base64") {
+        return None;
+    }
+    let extension = match metadata.split(';').next()?.to_ascii_lowercase().as_str() {
+        "image/jpeg" | "image/jpg" => "jpg",
+        "image/png" => "png",
+        "image/webp" => "webp",
+        "image/gif" => "gif",
+        _ => return None,
+    };
+    let bytes = base64::engine::general_purpose::STANDARD.decode(encoded).ok()?;
+    if bytes.is_empty() || bytes.len() > 8 * 1024 * 1024 {
+        return None;
+    }
+    let directory = dirs::cache_dir()?.join("hibiki-20").join("media-artwork");
+    std::fs::create_dir_all(&directory).ok()?;
+    let digest = blake3::hash(&bytes).to_hex();
+    let digest = digest.to_string();
+    let path = directory.join(format!("{}.{}", &digest[..24], extension));
+    if !path.is_file() {
+        let temp = directory.join(format!("{}.tmp-{}", &digest[..24], std::process::id()));
+        std::fs::write(&temp, bytes).ok()?;
+        std::fs::rename(&temp, &path).ok()?;
+    }
+    let path = path.to_string_lossy();
+    let mut url = String::from("file://");
+    for byte in path.bytes() {
+        if byte.is_ascii_alphanumeric() || b"/-_.~:".contains(&byte) {
+            url.push(byte as char);
+        } else {
+            use std::fmt::Write as _;
+            let _ = write!(url, "%{byte:02X}");
+        }
+    }
+    Some(url)
+}
+
+#[cfg(target_os = "linux")]
+fn artwork_url(artwork: &str) -> String {
+    if artwork.starts_with("https://") {
+        artwork.to_string()
+    } else {
+        cache_artwork(artwork).unwrap_or_default()
     }
 }
 
@@ -202,6 +260,8 @@ impl Snapshot {
 enum Prop {
     PlaybackStatus,
     Metadata,
+    CanPlay,
+    CanPause,
     CanGoNext,
     CanGoPrevious,
     CanSeek,
@@ -484,6 +544,8 @@ impl Service {
                 match prop {
                     Prop::PlaybackStatus => iface.playback_status_changed(emitter).await?,
                     Prop::Metadata => iface.metadata_changed(emitter).await?,
+                    Prop::CanPlay => iface.can_play_changed(emitter).await?,
+                    Prop::CanPause => iface.can_pause_changed(emitter).await?,
                     Prop::CanGoNext => iface.can_go_next_changed(emitter).await?,
                     Prop::CanGoPrevious => iface.can_go_previous_changed(emitter).await?,
                     Prop::CanSeek => iface.can_seek_changed(emitter).await?,
@@ -499,6 +561,7 @@ impl Service {
     fn apply(&self, update: MediaUpdate) -> zbus::Result<()> {
         let mut changes: Vec<Prop> = Vec::new();
         let mut seeked_to: Option<f64> = None;
+        let artwork = artwork_url(&update.artwork);
 
         {
             let mut snap = self.lock_snapshot();
@@ -513,12 +576,17 @@ impl Service {
                     snap.title.clone_from(&update.title);
                     snap.artist.clone_from(&update.artist);
                     snap.album.clone_from(&update.album);
+                    snap.artwork.clone_from(&artwork);
                     snap.duration = update.duration.max(0.0);
                     snap.position = 0.0;
                     snap.anchor = None;
                     snap.playing = false;
                     changes.push(Prop::Metadata);
-                } else if update.duration > 0.0 && (snap.duration - update.duration).abs() > 0.05 {
+                } else if snap.artwork != artwork {
+                    snap.artwork.clone_from(&artwork);
+                    changes.push(Prop::Metadata);
+                }
+                if update.duration > 0.0 && (snap.duration - update.duration).abs() > 0.05 {
                     // Duration can become more precise once the media metadata loads.
                     snap.duration = update.duration;
                     changes.push(Prop::Metadata);
@@ -533,6 +601,7 @@ impl Service {
                     snap.title.clear();
                     snap.artist.clear();
                     snap.album.clear();
+                    snap.artwork.clear();
                     snap.duration = 0.0;
                     snap.position = 0.0;
                     snap.anchor = None;
@@ -593,6 +662,8 @@ impl Service {
             }
 
             if had_track != snap.has_track {
+                changes.push(Prop::CanPlay);
+                changes.push(Prop::CanPause);
                 changes.push(Prop::CanGoNext);
                 changes.push(Prop::CanGoPrevious);
             }
