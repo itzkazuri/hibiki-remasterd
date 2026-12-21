@@ -5,9 +5,12 @@ import {
   lazyRouteComponent,
 } from "@tanstack/react-router";
 import { AppShell } from "@/components/layout/app-shell";
+import { FatalErrorPage, NotFoundPage } from "@/components/router-error-pages";
 
 const rootRoute = createRootRoute({
   component: AppShell,
+  errorComponent: FatalErrorPage,
+  notFoundComponent: NotFoundPage,
 });
 
 const homeRoute = createRoute({
@@ -63,6 +66,8 @@ const routeTree = rootRoute.addChildren([
 
 export const router = createRouter({
   routeTree,
+  defaultErrorComponent: FatalErrorPage,
+  defaultNotFoundComponent: NotFoundPage,
 });
 
 declare module "@tanstack/react-router" {

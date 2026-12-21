@@ -156,7 +156,7 @@ export async function getYtMoodPlaylists(params: string): Promise<YtMusicItem[]>
 
 export async function getYtPlaylist(
   playlistId: string,
-  limit = 100,
+  limit = 0,
 ): Promise<YtPlaylistDetail> {
   requireTauri();
   const res = await invoke<YtPlaylistDetail>("ytmusic_get_playlist", {

@@ -1,4 +1,18 @@
 {
+  "global": {
+    "title": "Oops, terjadi kesalahan",
+    "description": "Terjadi kesalahan yang tidak terduga. Kamu bisa menyalin detail teknis untuk membantu mencari penyebabnya.",
+    "copy": "Salin detail",
+    "dismiss": "Tutup"
+  },
+  "pages": {
+    "notFoundTitle": "Halaman tidak ditemukan",
+    "notFoundDescription": "Halaman yang kamu buka tidak ada atau mungkin sudah dipindahkan.",
+    "fatalTitle": "Aplikasi mengalami kesalahan tak terduga",
+    "fatalDescription": "Terjadi masalah saat membuka halaman ini. Kembali ke beranda lalu coba lagi.",
+    "home": "Ke beranda",
+    "retry": "Pulihkan ke beranda"
+  },
   "player": {
     "mediaFormat": "Tidak dapat memutar lagu ini. Format atau codec mungkin tidak didukung sistem.",
     "audioUnavailable": "Audio tidak tersedia di lingkungan ini.",

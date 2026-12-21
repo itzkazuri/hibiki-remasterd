@@ -6,6 +6,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuGroup,
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
@@ -73,34 +74,36 @@ export function TrackCard({ track, queue, inPlaylistId }: TrackCardProps) {
             <Icon name="more_vert" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="min-w-56">
-            <DropdownMenuLabel>{t("trackCard.addToPlaylist")}</DropdownMenuLabel>
-            {playlists.length === 0 ? (
-              <DropdownMenuItem disabled>
-                <Icon name="playlist_add" />
-                {t("trackCard.noPlaylists")}
-              </DropdownMenuItem>
-            ) : (
-              playlists.map((playlist) => {
-                const alreadyAdded = playlist.tracks.includes(track.path);
-                return (
-                  <DropdownMenuItem
-                    key={playlist.id}
-                    disabled={alreadyAdded}
-                    onClick={() => {
-                      if (!alreadyAdded) void addTrack(playlist.id, track.path);
-                    }}
-                  >
-                    <Icon name={alreadyAdded ? "check" : "playlist_add"} />
-                    <span className="min-w-0 flex-1 truncate">{playlist.name}</span>
-                    {alreadyAdded && (
-                      <span className="text-label-medium text-on-surface-variant">
-                      {t("trackCard.added")}
-                    </span>
-                    )}
-                  </DropdownMenuItem>
-                );
-              })
-            )}
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>{t("trackCard.addToPlaylist")}</DropdownMenuLabel>
+              {playlists.length === 0 ? (
+                <DropdownMenuItem disabled>
+                  <Icon name="playlist_add" />
+                  {t("trackCard.noPlaylists")}
+                </DropdownMenuItem>
+              ) : (
+                playlists.map((playlist) => {
+                  const alreadyAdded = playlist.tracks.includes(track.path);
+                  return (
+                    <DropdownMenuItem
+                      key={playlist.id}
+                      disabled={alreadyAdded}
+                      onClick={() => {
+                        if (!alreadyAdded) void addTrack(playlist.id, track.path);
+                      }}
+                    >
+                      <Icon name={alreadyAdded ? "check" : "playlist_add"} />
+                      <span className="min-w-0 flex-1 truncate">{playlist.name}</span>
+                      {alreadyAdded && (
+                        <span className="text-label-medium text-on-surface-variant">
+                          {t("trackCard.added")}
+                        </span>
+                      )}
+                    </DropdownMenuItem>
+                  );
+                })
+              )}
+            </DropdownMenuGroup>
             {inPlaylistId && (
               <>
                 <DropdownMenuSeparator />

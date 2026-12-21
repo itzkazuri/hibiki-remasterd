@@ -252,7 +252,10 @@ def _handle_get_playlist(params: dict[str, Any]) -> dict[str, Any]:
     playlist_id = str(params.get("playlistId") or "").strip()
     if not playlist_id:
         raise ValueError("ID playlist YouTube Music tidak valid.")
-    limit = int(params.get("limit") or 100)
+    requested_limit = params.get("limit", 100)
+    limit = int(requested_limit) if requested_limit is not None else None
+    if limit is not None and limit <= 0:
+        limit = None
     yt = _build_client()
     res = yt.get_playlist(playlist_id, limit=limit)
     if not isinstance(res, dict):
@@ -529,8 +532,9 @@ def _run_ffmpeg(
     output: Path,
     meta: dict[str, Any],
     video_id: str,
+    ffmpeg_path: str | None = None,
 ) -> None:
-    binary = shutil.which("ffmpeg")
+    binary = ffmpeg_path if ffmpeg_path and Path(ffmpeg_path).is_file() else shutil.which("ffmpeg")
     if not binary:
         raise ValueError("ffmpeg tidak ditemukan. Pasang ffmpeg agar lagu bisa diproses.")
     metadata_args = [
@@ -584,6 +588,10 @@ def _run_ffmpeg(
 
 def _handle_download_song(params: dict[str, Any]) -> dict[str, Any]:
     video_id = _require_video_id(params.get("videoId"))
+    ffmpeg_path_value = str(params.get("ffmpegPath") or "").strip()
+    ffmpeg_path = ffmpeg_path_value if ffmpeg_path_value and Path(ffmpeg_path_value).is_file() else shutil.which("ffmpeg")
+    if not ffmpeg_path:
+        raise ValueError("ffmpeg tidak ditemukan. Pasang ffmpeg agar lagu bisa diproses.")
     raw_dir = str(params.get("outputDir") or "").strip()
     if not raw_dir:
         raise ValueError("Folder tujuan unduhan tidak tersedia.")
@@ -609,6 +617,7 @@ def _handle_download_song(params: dict[str, Any]) -> dict[str, Any]:
     with tempfile.TemporaryDirectory(prefix="hibiki-ytdl-") as tmp:
         tmp_dir = Path(tmp)
         cmd = _yt_dlp_command()
+        cmd += ["--ffmpeg-location", ffmpeg_path]
         cmd += [
             "-f",
             "bestaudio/best",
@@ -675,6 +684,7 @@ def _handle_download_song(params: dict[str, Any]) -> dict[str, Any]:
             final_path,
             {"title": title, "artist": artist, "album": album, "year": year},
             video_id,
+            ffmpeg_path,
         )
         _log(f"terunduh: {video_id} -> {final_path.name}")
 

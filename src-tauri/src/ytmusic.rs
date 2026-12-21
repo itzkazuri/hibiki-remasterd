@@ -642,13 +642,17 @@ pub async fn ytmusic_download_song(
     state: tauri::State<'_, YtMusicService>,
     video_id: String,
 ) -> AppResult<YtDownloadResult> {
-    ffmpeg::require_ffmpeg()?;
+    let ffmpeg_path = ffmpeg::require_ffmpeg()?;
     let directory = download_root();
     std::fs::create_dir_all(&directory)?;
     let directory_text = directory.to_string_lossy().into_owned();
     let val = state.call(
         "download_song",
-        json!({ "videoId": video_id, "outputDir": directory_text }),
+        json!({
+            "videoId": video_id,
+            "outputDir": directory_text,
+            "ffmpegPath": ffmpeg_path.to_string_lossy(),
+        }),
     )?;
     serde_json::from_value(val)
         .map_err(|e| AppError::InvalidInput(format!("Format hasil unduhan tidak valid: {e}")))

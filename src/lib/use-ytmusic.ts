@@ -173,7 +173,8 @@ export function useYtMusic() {
     setError(null);
     setNotice(null);
     try {
-      const res = await getYtPlaylist(item.playlistId, 100);
+      // Load the complete playlist so playback can continue through its final song.
+      const res = await getYtPlaylist(item.playlistId);
       setDetail({
         kind: "playlist",
         title: res.title || item.title,
