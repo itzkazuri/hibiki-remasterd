@@ -87,10 +87,19 @@ const ROLES: [string, DynamicColor][] = [
 export const COLOR_ROLES = ROLES.map(([name]) => name)
 export type ColorScheme = Record<string, string>
 
-const imagePalette = (hex: string | undefined, minChroma: number) => {
+/**
+ * HCT reports a tiny residual chroma (and an arbitrary hue) even for pure
+ * grays such as #FFFFFF or #E5E5E5. Treating those as chromatic turned
+ * black-and-white Matugen palettes blue, so keep near-neutral swatches neutral.
+ */
+const NEUTRAL_CHROMA_THRESHOLD = 4
+const effectiveChroma = (chroma: number) =>
+  chroma < NEUTRAL_CHROMA_THRESHOLD ? 0 : chroma
+
+const imagePalette = (hex: string | undefined) => {
   if (!hex) return undefined
   const hct = Hct.fromInt(argbFromHex(hex))
-  return TonalPalette.fromHueAndChroma(hct.hue, Math.max(hct.chroma, minChroma))
+  return TonalPalette.fromHueAndChroma(hct.hue, effectiveChroma(hct.chroma))
 }
 
 export function createDynamicScheme({
@@ -111,7 +120,9 @@ export function createDynamicScheme({
     const v = variant === "baseline" ? "tonalSpot" : variant
     return new DynamicScheme({ ...base, variant: VARIANT[v] })
   }
-  // Image: tonal-spot roles, fed with the image's own swatches.
+  // Image: tonal-spot roles, fed with the image's own swatches. Preserve the
+  // detected chroma instead of forcing a minimum so monochrome themes stay
+  // monochrome and colored themes keep Matugen's actual saturation.
   const neutral = source.neutral
     ? Hct.fromInt(argbFromHex(source.neutral))
     : null
@@ -120,15 +131,15 @@ export function createDynamicScheme({
     variant: Variant.TONAL_SPOT,
     primaryPalette: TonalPalette.fromHueAndChroma(
       sourceColorHct.hue,
-      Math.max(sourceColorHct.chroma, 36)
+      effectiveChroma(sourceColorHct.chroma)
     ),
-    secondaryPalette: imagePalette(source.secondary, 12),
-    tertiaryPalette: imagePalette(source.tertiary, 24),
+    secondaryPalette: imagePalette(source.secondary),
+    tertiaryPalette: imagePalette(source.tertiary),
     neutralPalette: neutral
-      ? TonalPalette.fromHueAndChroma(neutral.hue, 6)
+      ? TonalPalette.fromHueAndChroma(neutral.hue, effectiveChroma(neutral.chroma))
       : undefined,
     neutralVariantPalette: neutral
-      ? TonalPalette.fromHueAndChroma(neutral.hue, 10)
+      ? TonalPalette.fromHueAndChroma(neutral.hue, effectiveChroma(neutral.chroma))
       : undefined,
   })
 }
@@ -186,12 +197,56 @@ export function schemeToCss(scheme: ColorScheme, indent = "  "): string {
     .join("\n")
 }
 
+export type SchemeRoleOverrides = {
+  light?: Record<string, string>
+  dark?: Record<string, string>
+}
+
+const HEX6 = /^#[0-9a-f]{6}$/i
+const normalizeRoleName = (raw: string) =>
+  raw
+    .trim()
+    .replace(/^--/, "")
+    .replace(/^md-sys-color-/, "")
+    .replaceAll("_", "-")
+
+/** Applies exact detected roles (Matugen) on top of a generated scheme. */
+export function applyRoleOverrides(
+  scheme: ColorScheme,
+  overrides?: Record<string, string>
+): ColorScheme {
+  if (!overrides) return scheme
+  const out = { ...scheme }
+  for (const [rawRole, rawValue] of Object.entries(overrides)) {
+    if (typeof rawValue !== "string") continue
+    const value = rawValue.trim().startsWith("#")
+      ? rawValue.trim()
+      : `#${rawValue.trim()}`
+    if (!HEX6.test(value)) continue
+    const role = normalizeRoleName(rawRole)
+    if (!/^[a-z0-9-]+$/.test(role)) continue
+    out[role] = value.toUpperCase()
+  }
+  // Roles that older M3 specs/tools omit still need to exist for the UI.
+  for (const k of ["primary", "secondary", "tertiary", "error"]) {
+    out[`${k}-dim`] ??= out[k]
+  }
+  return out
+}
+
 /** `:root { ...light } .dark { ...dark }` for one theme */
 export function themeCss(
-  opts: Omit<SchemeOptions, "dark">,
+  opts: Omit<SchemeOptions, "dark"> & { roles?: SchemeRoleOverrides },
   selectors = { light: ":root", dark: ".dark" }
 ): string {
-  const light = generateScheme({ ...opts, dark: false })
-  const dark = generateScheme({ ...opts, dark: true })
+  const { roles, ...options } = opts
+  const light = applyRoleOverrides(
+    generateScheme({ ...options, dark: false }),
+    roles?.light
+  )
+  const dark = applyRoleOverrides(
+    generateScheme({ ...options, dark: true }),
+    roles?.dark
+  )
   return `${selectors.light} {\n${schemeToCss(light)}\n}\n\n${selectors.dark} {\n${schemeToCss(dark)}\n}\n`
 }

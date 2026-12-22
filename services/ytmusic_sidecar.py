@@ -510,7 +510,7 @@ def _resolve_stream_url(video_id: str) -> dict[str, Any]:
     cmd = _yt_dlp_command()
     cmd += [
         "-f",
-        "bestaudio[ext=m4a]/bestaudio[ext=mp4]/bestaudio[acodec^=mp4a]/bestaudio/best",
+        "bestaudio[acodec=mp4a.40.2]/bestaudio[acodec^=mp4a]/bestaudio[ext=m4a]/bestaudio[ext=mp4]/bestaudio[ext=mp3]",
         "--no-playlist",
         "--no-warnings",
         "--skip-download",

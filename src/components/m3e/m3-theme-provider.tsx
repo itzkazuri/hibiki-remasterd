@@ -7,6 +7,7 @@ import {
   SPEC_VERSIONS,
   themeCss,
   type ContrastLevel,
+  type SchemeRoleOverrides,
   type SchemeSource,
   type SchemeVariant,
   type SpecVersion,
@@ -23,6 +24,8 @@ export type M3Theme = {
   motion: MotionScheme
   /** multiplies every corner radius: 0.35 ≈ square, 1 = M3, 1.6 ≈ round */
   shapeScale: number
+  /** exact role colors detected from Matugen, layered over the generated scheme */
+  roles?: SchemeRoleOverrides
 }
 
 export const DEFAULT_M3_THEME: M3Theme = {
@@ -57,6 +60,26 @@ const M3ThemeContext = React.createContext<M3ThemeContextValue | undefined>(
 const STYLE_ID = "m3-theme"
 const HEX = /^#[0-9a-f]{6}$/i
 
+function sanitizeRoles(value: unknown): SchemeRoleOverrides | undefined {
+  if (typeof value !== "object" || value === null) return undefined
+  const source = value as Record<string, unknown>
+  const cleanMap = (map: unknown): Record<string, string> | undefined => {
+    if (typeof map !== "object" || map === null) return undefined
+    const out: Record<string, string> = {}
+    for (const [role, color] of Object.entries(map as Record<string, unknown>)) {
+      if (typeof color === "string" && HEX.test(color)) out[role] = color
+    }
+    return Object.keys(out).length > 0 ? out : undefined
+  }
+  const light = cleanMap(source.light)
+  const dark = cleanMap(source.dark)
+  if (!light && !dark) return undefined
+  return {
+    ...(light ? { light } : {}),
+    ...(dark ? { dark } : {}),
+  }
+}
+
 function load(key: string, fallback: M3Theme, persist: boolean): M3Theme {
   if (!persist) return fallback
   try {
@@ -70,6 +93,9 @@ function load(key: string, fallback: M3Theme, persist: boolean): M3Theme {
     if (!(t.contrast in CONTRAST_LEVELS)) t.contrast = fallback.contrast
     if (typeof t.source?.primary !== "string" || !HEX.test(t.source.primary))
       t.source = fallback.source
+    const roles = sanitizeRoles((parsed as { roles?: unknown }).roles)
+    if (roles) t.roles = roles
+    else delete t.roles
     return t
   } catch {
     return fallback
@@ -117,8 +143,9 @@ export function M3ThemeProvider({
         variant: theme.variant,
         contrast: theme.contrast,
         spec: theme.spec,
+        roles: theme.roles,
       }),
-    [theme.source, theme.variant, theme.contrast, theme.spec]
+    [theme.source, theme.variant, theme.contrast, theme.spec, theme.roles]
   )
 
   React.useLayoutEffect(() => {
@@ -153,6 +180,13 @@ export function M3ThemeProvider({
     (patch: Partial<M3Theme>) =>
       setThemeState((prev) => {
         const next = { ...prev, ...patch }
+        if (
+          ("variant" in patch || "contrast" in patch || "spec" in patch) &&
+          !("roles" in patch)
+        ) {
+          // Manual scheme choices must not be overridden by stale Matugen roles.
+          delete next.roles
+        }
         save(next)
         return next
       }),
@@ -167,7 +201,13 @@ export function M3ThemeProvider({
           prev.variant === "baseline" || prev.variant === "image"
             ? "tonalSpot"
             : prev.variant
-        const next = { ...prev, source: { primary: hex }, variant, ...patch }
+        const next = {
+          ...prev,
+          source: { primary: hex },
+          variant,
+          roles: undefined,
+          ...patch,
+        }
         save(next)
         return next
       })

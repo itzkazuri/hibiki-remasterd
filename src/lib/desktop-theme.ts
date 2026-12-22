@@ -9,6 +9,10 @@ export type DetectedPalette = {
   secondary?: string | null;
   tertiary?: string | null;
   neutral?: string | null;
+  roles?: {
+    light?: Record<string, string> | null;
+    dark?: Record<string, string> | null;
+  } | null;
 };
 
 export type DesktopThemeReport = {
@@ -50,7 +54,8 @@ export function applyDetectedPalette(
     setSeedColor: (hex: string, patch?: Partial<M3Theme>) => void;
   },
 ): void {
-  if (palette.secondary || palette.tertiary) {
+  const hasRoles = Boolean(palette.roles?.light || palette.roles?.dark);
+  if (hasRoles || palette.secondary || palette.tertiary) {
     actions.updateTheme({
       source: {
         primary: palette.primary,
@@ -59,6 +64,12 @@ export function applyDetectedPalette(
         neutral: palette.neutral ?? undefined,
       },
       variant: "image",
+      roles: hasRoles
+        ? {
+            light: palette.roles?.light ?? undefined,
+            dark: palette.roles?.dark ?? undefined,
+          }
+        : undefined,
     });
   } else {
     actions.setSeedColor(palette.primary);

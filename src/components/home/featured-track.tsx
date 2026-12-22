@@ -58,11 +58,19 @@ export function FeaturedTrack({
     <article style={{ borderRadius: "var(--md-sys-shape-corner-extra-extra-large)" }} className="group relative overflow-hidden bg-primary-container p-6 text-on-primary-container shadow-elevation-2 sm:p-8 lg:p-10">
       <div
         aria-hidden
-        className="pointer-events-none absolute -top-24 -right-16 size-80 rounded-full bg-primary/25 blur-3xl transition-transform duration-700 group-hover:scale-110"
+        className="pointer-events-none absolute -top-24 -right-16 size-80"
+        style={{
+          background:
+            "radial-gradient(closest-side, color-mix(in srgb, var(--md-sys-color-primary) 26%, transparent), transparent)",
+        }}
       />
       <div
         aria-hidden
-        className="pointer-events-none absolute -bottom-28 right-28 size-64 rounded-full bg-tertiary/30 blur-3xl"
+        className="pointer-events-none absolute -bottom-28 right-28 size-64"
+        style={{
+          background:
+            "radial-gradient(closest-side, color-mix(in srgb, var(--md-sys-color-tertiary) 30%, transparent), transparent)",
+        }}
       />
 
       <div className="relative flex h-full flex-col gap-6">
@@ -135,6 +143,7 @@ export function FeaturedTrack({
             max={Math.max(shownDuration, 1)}
             onSeek={seek}
             disabled={!isCurrent}
+            isPlaying={showPause}
             ariaLabel={t("home:featured.seekAria")}
           />
           <div className="flex justify-between text-label-medium tabular-nums opacity-80">

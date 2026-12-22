@@ -89,7 +89,14 @@ export function HomePage() {
 
   return (
     <div className="relative isolate flex w-full flex-col gap-8 overflow-hidden px-6 py-6 lg:gap-10 lg:px-10 lg:py-8">
-      <div aria-hidden className="pointer-events-none absolute -top-40 right-0 -z-10 size-[34rem] rounded-full bg-primary/8 blur-3xl" />
+      <div
+        aria-hidden
+        className="pointer-events-none absolute -top-40 right-0 -z-10 size-[34rem]"
+        style={{
+          background:
+            "radial-gradient(closest-side, color-mix(in srgb, var(--md-sys-color-primary) 10%, transparent), transparent)",
+        }}
+      />
       <header className="flex flex-col gap-5 border-b border-outline-variant/35 pb-6 xl:flex-row xl:items-end xl:justify-between">
         <div>
           <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-secondary-container/70 px-3 py-1.5 text-label-large text-on-secondary-container">

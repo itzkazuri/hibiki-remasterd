@@ -9,6 +9,15 @@ use std::time::Duration;
 use serde::Serialize;
 use tauri::Emitter;
 
+#[derive(Debug, Clone, Default, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct DetectedSchemes {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub light: Option<HashMap<String, String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub dark: Option<HashMap<String, String>>,
+}
+
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct DetectedPalette {
@@ -19,6 +28,12 @@ pub struct DetectedPalette {
     pub secondary: Option<String>,
     pub tertiary: Option<String>,
     pub neutral: Option<String>,
+    /// Full Material 3 role maps (snake/kebab-free names) when the source
+    /// already ships a generated scheme (Matugen). This preserves exact
+    /// colors, including monochrome/black-and-white palettes, instead of
+    /// re-synthesizing them from a few swatches.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub roles: Option<DetectedSchemes>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -339,6 +354,7 @@ fn detect_portal_accent() -> Option<DetectedPalette> {
         secondary: None,
         tertiary: None,
         neutral: None,
+        roles: None,
     })
 }
 
@@ -393,6 +409,7 @@ fn detect_gsettings_accent() -> Option<DetectedPalette> {
             secondary: None,
             tertiary: None,
             neutral: None,
+            roles: None,
         }),
     };
     Some(DetectedPalette {
@@ -403,6 +420,7 @@ fn detect_gsettings_accent() -> Option<DetectedPalette> {
         secondary: None,
         tertiary: None,
         neutral: None,
+        roles: None,
     })
 }
 
@@ -494,6 +512,157 @@ fn parse_gtk_css_file(
     }
 }
 
+
+const M3_ROLE_NAMES: &[&str] = &[
+    "primary",
+    "on-primary",
+    "primary-container",
+    "on-primary-container",
+    "primary-fixed",
+    "primary-fixed-dim",
+    "on-primary-fixed",
+    "on-primary-fixed-variant",
+    "inverse-primary",
+    "secondary",
+    "on-secondary",
+    "secondary-container",
+    "on-secondary-container",
+    "secondary-fixed",
+    "secondary-fixed-dim",
+    "on-secondary-fixed",
+    "on-secondary-fixed-variant",
+    "tertiary",
+    "on-tertiary",
+    "tertiary-container",
+    "on-tertiary-container",
+    "tertiary-fixed",
+    "tertiary-fixed-dim",
+    "on-tertiary-fixed",
+    "on-tertiary-fixed-variant",
+    "error",
+    "on-error",
+    "error-container",
+    "on-error-container",
+    "background",
+    "on-background",
+    "surface",
+    "on-surface",
+    "surface-variant",
+    "on-surface-variant",
+    "surface-dim",
+    "surface-bright",
+    "surface-container-lowest",
+    "surface-container-low",
+    "surface-container",
+    "surface-container-high",
+    "surface-container-highest",
+    "surface-tint",
+    "inverse-surface",
+    "inverse-on-surface",
+    "outline",
+    "outline-variant",
+    "shadow",
+    "scrim",
+];
+
+/// Normalizes Matugen/CSS role names (`on_primary`, `--md-sys-color-primary`,
+/// `surface_container_high`, ...) to the kebab-case roles used by the M3 CSS
+/// generator.
+fn normalize_role_name(raw: &str) -> Option<String> {
+    let name = raw
+        .trim()
+        .trim_start_matches("--")
+        .strip_prefix("md-sys-color-")
+        .unwrap_or_else(|| raw.trim().trim_start_matches("--"));
+    let normalized = name.replace('_', "-");
+    M3_ROLE_NAMES
+        .contains(&normalized.as_str())
+        .then_some(normalized)
+}
+
+fn roles_from_vars(vars: &HashMap<String, String>) -> HashMap<String, String> {
+    let mut roles = HashMap::new();
+    for (key, raw) in vars {
+        let Some(role) = normalize_role_name(key) else {
+            continue;
+        };
+        if let Some(hex) = resolve_gtk_color(raw, vars, 0) {
+            roles.insert(role, hex);
+        }
+    }
+    roles
+}
+
+fn roles_for_scheme(colors: &serde_json::Value, scheme: &str) -> HashMap<String, String> {
+    let mut roles = HashMap::new();
+    let Some(map) = colors.as_object() else {
+        return roles;
+    };
+
+    // Format A: colors.<role> = "#..." or colors.<role>.<scheme|default>
+    for (role, node) in map {
+        if matches!(role.as_str(), "dark" | "light" | "default") {
+            continue;
+        }
+        let Some(name) = normalize_role_name(role) else {
+            continue;
+        };
+        let value = if let Some(value) = node.as_str() {
+            Some(value)
+        } else if let Some(object) = node.as_object() {
+            object
+                .get(scheme)
+                .or_else(|| object.get("default"))
+                .or_else(|| object.get("dark"))
+                .or_else(|| object.get("light"))
+                .and_then(|value| value.as_str())
+        } else {
+            None
+        };
+        if let Some(hex) = value.and_then(normalize_hex6) {
+            roles.insert(name, hex);
+        }
+    }
+
+    // Format B: colors.<scheme>.<role> (or a top-level scheme object).
+    if let Some(scheme_map) = map.get(scheme).and_then(|value| value.as_object()) {
+        for (role, value) in scheme_map {
+            let Some(name) = normalize_role_name(role) else {
+                continue;
+            };
+            if let Some(hex) = value.as_str().and_then(normalize_hex6) {
+                roles.insert(name, hex);
+            }
+        }
+    }
+
+    roles
+}
+
+fn pick_scheme_roles(
+    vars: &HashMap<String, String>,
+) -> Option<DetectedSchemes> {
+    let roles = roles_from_vars(vars);
+    if roles.len() < 6 {
+        return None;
+    }
+    let scheme = roles
+        .get("surface")
+        .or_else(|| roles.get("background"))
+        .and_then(|hex| infer_scheme_from_hex(hex));
+    match scheme {
+        Some("light") => Some(DetectedSchemes {
+            light: Some(roles),
+            dark: None,
+        }),
+        Some("dark") => Some(DetectedSchemes {
+            light: None,
+            dark: Some(roles),
+        }),
+        _ => None,
+    }
+}
+
 fn palette_from_css_vars(
     vars: &HashMap<String, String>,
     source: &str,
@@ -522,6 +691,7 @@ fn palette_from_css_vars(
         "theme_bg_color",
         "view_bg_color",
     ]);
+    let roles = pick_scheme_roles(vars);
 
     Some(DetectedPalette {
         source: source.to_string(),
@@ -531,6 +701,7 @@ fn palette_from_css_vars(
         secondary,
         tertiary,
         neutral,
+        roles,
     })
 }
 
@@ -619,6 +790,41 @@ fn parse_matugen_json(
     let tertiary = extract("tertiary");
     let neutral = extract("surface").or_else(|| extract("background"));
 
+    let dark_roles = roles_for_scheme(colors, "dark");
+    let light_roles = roles_for_scheme(colors, "light");
+    let roles = if dark_roles == light_roles {
+        // A flat single-mode palette (common in Matugen config templates):
+        // assign it to the mode its surface actually belongs to so the other
+        // mode is still generated with matching colors.
+        if dark_roles.is_empty() {
+            None
+        } else {
+            match dark_roles
+                .get("surface")
+                .or_else(|| dark_roles.get("background"))
+                .and_then(|hex| infer_scheme_from_hex(hex))
+            {
+                Some("light") => Some(DetectedSchemes {
+                    light: Some(light_roles),
+                    dark: None,
+                }),
+                Some("dark") => Some(DetectedSchemes {
+                    light: None,
+                    dark: Some(dark_roles),
+                }),
+                _ => Some(DetectedSchemes {
+                    light: Some(light_roles),
+                    dark: Some(dark_roles),
+                }),
+            }
+        }
+    } else {
+        Some(DetectedSchemes {
+            light: (!light_roles.is_empty()).then_some(light_roles),
+            dark: (!dark_roles.is_empty()).then_some(dark_roles),
+        })
+    };
+
     Some(DetectedPalette {
         source: "Matugen".to_string(),
         kind: "matugen".to_string(),
@@ -627,6 +833,7 @@ fn parse_matugen_json(
         secondary,
         tertiary,
         neutral,
+        roles,
     })
 }
 
@@ -756,6 +963,7 @@ fn collect_qt_candidates(config_dir: &Path, out: &mut Vec<DetectedPalette>) {
                 secondary: None,
                 tertiary: None,
                 neutral,
+                roles: None,
             });
         }
     }
@@ -796,6 +1004,7 @@ fn collect_qt_candidates(config_dir: &Path, out: &mut Vec<DetectedPalette>) {
                 secondary: None,
                 tertiary: None,
                 neutral,
+                roles: None,
             });
         }
     }
@@ -829,6 +1038,7 @@ fn collect_qt_candidates(config_dir: &Path, out: &mut Vec<DetectedPalette>) {
                                 secondary: None,
                                 tertiary: None,
                                 neutral,
+                                roles: None,
                             });
                             break;
                         }
@@ -883,9 +1093,11 @@ mod tests {
         let sample = r##"{
             "colors": {
                 "primary": { "dark": "#d0bcff", "light": "#6750a4" },
+                "on_primary": { "dark": "#381e72", "light": "#ffffff" },
                 "secondary": { "dark": "#ccc2dc", "light": "#625b71" },
                 "tertiary": { "dark": "#efb8c8", "light": "#7d5260" },
-                "surface": { "dark": "#141218", "light": "#fef7ff" }
+                "surface": { "dark": "#141218", "light": "#fef7ff" },
+                "surface_container_high": { "dark": "#2b2930", "light": "#ece6f0" }
             }
         }"##;
         fs::write(&tmp, sample).unwrap();
@@ -894,9 +1106,51 @@ mod tests {
         assert_eq!(dark.secondary.as_deref(), Some("#CCC2DC"));
         assert_eq!(dark.tertiary.as_deref(), Some("#EFB8C8"));
         assert_eq!(dark.neutral.as_deref(), Some("#141218"));
+        let roles = dark.roles.as_ref().unwrap();
+        assert_eq!(
+            roles.dark.as_ref().unwrap().get("on-primary").map(String::as_str),
+            Some("#381E72")
+        );
+        assert_eq!(
+            roles
+                .dark
+                .as_ref()
+                .unwrap()
+                .get("surface-container-high")
+                .map(String::as_str),
+            Some("#2B2930")
+        );
+        assert_eq!(
+            roles.light.as_ref().unwrap().get("primary").map(String::as_str),
+            Some("#6750A4")
+        );
 
         let light = parse_matugen_json(&tmp, Some("light")).unwrap();
         assert_eq!(light.primary, "#6750A4");
+        let _ = fs::remove_file(&tmp);
+    }
+
+    #[test]
+    fn parses_flat_monochrome_matugen_roles() {
+        let tmp = env::temp_dir().join("hibiki_matugen_mono_test.json");
+        let sample = r##"{
+            "colors": {
+                "primary": "#e2e2e2",
+                "on_primary": "#303030",
+                "surface": "#131313",
+                "surface_container": "#1f1f1f",
+                "on_surface": "#e2e2e2",
+                "outline": "#919191"
+            }
+        }"##;
+        fs::write(&tmp, sample).unwrap();
+        let palette = parse_matugen_json(&tmp, Some("dark")).unwrap();
+        let roles = palette.roles.as_ref().unwrap();
+        // A flat palette belongs to the mode its surface brightness implies.
+        let dark = roles.dark.as_ref().expect("dark roles");
+        assert_eq!(dark.get("primary").map(String::as_str), Some("#E2E2E2"));
+        assert_eq!(dark.get("surface-container").map(String::as_str), Some("#1F1F1F"));
+        assert!(roles.light.is_none());
         let _ = fs::remove_file(&tmp);
     }
 
@@ -979,6 +1233,7 @@ fn detect_windows_theme() -> DesktopThemeReport {
             secondary: None,
             tertiary: None,
             neutral: None,
+            roles: None,
         });
     } else if let Some(accent_menu) = query_reg_dword(
         r"HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Accent",
@@ -992,6 +1247,7 @@ fn detect_windows_theme() -> DesktopThemeReport {
             secondary: None,
             tertiary: None,
             neutral: None,
+            roles: None,
         });
     } else if let Some(colorization) =
         query_reg_dword(r"HKCU\Software\Microsoft\Windows\DWM", "ColorizationColor")
@@ -1004,6 +1260,7 @@ fn detect_windows_theme() -> DesktopThemeReport {
             secondary: None,
             tertiary: None,
             neutral: None,
+            roles: None,
         });
     }
 

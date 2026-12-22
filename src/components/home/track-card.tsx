@@ -67,7 +67,7 @@ export function TrackCard({ track, queue, inPlaylistId }: TrackCardProps) {
                 variant="ghost"
                 aria-label={t("trackCard.menuAria", { title: track.title })}
                 title={t("trackCard.menuTitle")}
-                className="absolute top-1.5 right-1.5 bg-surface/75 text-on-surface backdrop-blur-sm hover:bg-surface-container-highest"
+                className="absolute top-1.5 right-1.5 bg-surface-container-highest/95 text-on-surface hover:bg-surface-container-highest"
               />
             }
           >

@@ -517,6 +517,48 @@ mod tests {
         let _ = fs::remove_file(&path);
     }
 
+    /// Full native decode check for a YouTube Music stream. Ignored by default
+    /// because it needs network and the bundled sidecar.
+    #[test]
+    #[ignore = "requires network and yt-dlp"]
+    fn decodes_youtube_music_stream() {
+        let service = crate::ytmusic::YtMusicService::new(None);
+        let val = service
+            .call("get_stream", serde_json::json!({ "videoId": "NG4N_cPaH0Y" }))
+            .expect("resolve stream");
+        let url = val["url"].as_str().expect("url");
+        let content_type = val["contentType"].as_str().unwrap_or("").to_string();
+        let headers = val["headers"]
+            .as_object()
+            .map(|map| {
+                map.iter()
+                    .filter_map(|(k, v)| v.as_str().map(|v| (k.clone(), v.to_string())))
+                    .collect()
+            })
+            .unwrap_or_default();
+        let remote = crate::stream::RemoteSource {
+            url: url.to_string(),
+            headers,
+            content_type: content_type.clone(),
+        };
+        let mut decoded = DecodedSession::open(ResolvedSource::Remote(remote)).expect("open");
+        assert_eq!(decoded.channels, 2);
+        assert!(decoded.sample_rate >= 44_100);
+        assert!(decoded.duration > 100.0, "duration {}", decoded.duration);
+        let mut decoded_samples = 0usize;
+        for _ in 0..8 {
+            let packet = decoded.format.next_packet().expect("packet");
+            if packet.track_id() != decoded.track_id {
+                continue;
+            }
+            let buf = decoded.decoder.decode(&packet).expect("decode packet");
+            if buf.frames() > 0 {
+                decoded_samples += buf.frames();
+            }
+        }
+        assert!(decoded_samples > 0, "decoded no samples");
+    }
+
     #[test]
     fn seeks_local_wav_and_decodes_from_target() {
         let path = write_tone_wav("seek");
