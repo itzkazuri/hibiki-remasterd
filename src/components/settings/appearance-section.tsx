@@ -64,6 +64,7 @@ const CONTRASTS = [
 const MOTIONS = [
   { value: "expressive", labelKey: "motion.expressive" },
   { value: "standard", labelKey: "motion.standard" },
+  { value: "off", labelKey: "motion.off" },
 ] as const;
 
 const HEX_COLOR = /^#[0-9a-f]{6}$/i;

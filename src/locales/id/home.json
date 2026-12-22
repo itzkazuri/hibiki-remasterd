@@ -51,6 +51,12 @@
     "searchResults": "Hasil pencarian",
     "newestTracks": "Musik terbaru",
     "foundCount_other": "{{count}} lagu ditemukan",
-    "fromFolders_other": "{{count}} lagu dari folder musik"
+    "fromFolders_other": "{{count}} lagu dari folder musik",
+    "albums": "Album",
+    "albumsDescription_one": "{{count}} album di pustaka",
+    "albumsDescription_other": "{{count}} album di pustaka",
+    "artists": "Artis",
+    "artistsDescription_one": "{{count}} artis di pustaka",
+    "artistsDescription_other": "{{count}} artis di pustaka"
   }
 }

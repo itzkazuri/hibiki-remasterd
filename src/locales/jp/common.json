@@ -46,5 +46,9 @@
   "duration": {
     "hoursMinutes": "{{hours}} 時間 {{minutes}} 分",
     "minutes": "{{minutes}} 分"
+  },
+  "collection": {
+    "album": "アルバム",
+    "artist": "アーティスト"
   }
 }

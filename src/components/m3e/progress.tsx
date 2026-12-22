@@ -1,6 +1,7 @@
 import * as React from "react"
 import { Progress as ProgressPrimitive } from "@base-ui/react/progress"
 import { cn } from "@/lib/m3e/cn"
+import { useMotionEnabled } from "@/components/m3e/m3-theme-provider"
 
 /*
  * M3 Expressive linear progress indicator (Compose LinearProgressIndicator
@@ -100,7 +101,8 @@ function ProgressTrack({
 }) {
   const ref = React.useRef<HTMLDivElement>(null)
   const width = useWidth(ref)
-  const wavy = variant === "wavy"
+  const motionEnabled = useMotionEnabled()
+  const wavy = variant === "wavy" && motionEnabled
   const t = trackThickness(thickness)
   const amplitude = AMPLITUDE * (t / THICKNESS)
   const height = wavy ? t + amplitude * 2 : t

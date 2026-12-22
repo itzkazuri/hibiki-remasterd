@@ -13,7 +13,9 @@ import {
   type SpecVersion,
 } from "@/lib/m3e/color"
 
-export type MotionScheme = "expressive" | "standard"
+export type MotionScheme = "expressive" | "standard" | "off"
+
+export const MOTION_SCHEMES: readonly MotionScheme[] = ["expressive", "standard", "off"]
 
 export type M3Theme = {
   source: SchemeSource
@@ -91,6 +93,7 @@ function load(key: string, fallback: M3Theme, persist: boolean): M3Theme {
     if (!SCHEME_VARIANTS.includes(t.variant)) t.variant = fallback.variant
     if (!SPEC_VERSIONS.includes(t.spec)) t.spec = fallback.spec
     if (!(t.contrast in CONTRAST_LEVELS)) t.contrast = fallback.contrast
+    if (!MOTION_SCHEMES.includes(t.motion)) t.motion = fallback.motion
     if (typeof t.source?.primary !== "string" || !HEX.test(t.source.primary))
       t.source = fallback.source
     const roles = sanitizeRoles((parsed as { roles?: unknown }).roles)
@@ -240,4 +243,10 @@ export function useM3Theme() {
   const ctx = React.useContext(M3ThemeContext)
   if (!ctx) throw new Error("useM3Theme must be used within an M3ThemeProvider")
   return ctx
+}
+
+/** False when the user turned animations off in Settings → Appearance → Motion. */
+export function useMotionEnabled() {
+  const { theme } = useM3Theme()
+  return theme.motion !== "off"
 }

@@ -51,6 +51,12 @@
     "searchResults": "検索結果",
     "newestTracks": "新しい曲",
     "foundCount_other": "{{count}} 曲が見つかりました",
-    "fromFolders_other": "音楽フォルダから {{count}} 曲"
+    "fromFolders_other": "音楽フォルダから {{count}} 曲",
+    "albums": "アルバム",
+    "albumsDescription_one": "ライブラリにアルバム {{count}} 件",
+    "albumsDescription_other": "ライブラリにアルバム {{count}} 件",
+    "artists": "アーティスト",
+    "artistsDescription_one": "ライブラリにアーティスト {{count}} 人",
+    "artistsDescription_other": "ライブラリにアーティスト {{count}} 人"
   }
 }

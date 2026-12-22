@@ -93,9 +93,10 @@
     },
     "motion": {
       "title": "Motion",
-      "description": "Animation style for transitions and movement",
+      "description": "Animation style for transitions and movement (choose Off to disable animations)",
       "expressive": "Expressive",
-      "standard": "Standard"
+      "standard": "Standard",
+      "off": "Off"
     },
     "shape": {
       "title": "Corner roundness",

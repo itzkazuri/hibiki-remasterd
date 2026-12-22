@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { wavePath } from "@/components/m3e/progress";
 import { cn } from "@/lib/m3e/cn";
+import { useMotionEnabled } from "@/components/m3e/m3-theme-provider";
 
 const TRACK_HEIGHT = 4;
 const WAVE_AMPLITUDE = 1.75;
@@ -30,13 +31,15 @@ export function SeekSlider({
 }: SeekSliderProps) {
   const { t } = useTranslation("player");
   const trackRef = useRef<HTMLDivElement>(null);
+  const motionEnabled = useMotionEnabled();
   const [width, setWidth] = useState(0);
   const [dragValue, setDragValue] = useState<number | null>(null);
   const safeMax = max > 0 ? max : 1;
   const shown = Math.min(Math.max(dragValue ?? value, 0), safeMax);
   const fraction = shown / safeMax;
   const dragging = dragValue !== null;
-  const wavy = isPlaying && !disabled && fraction > 0 && fraction < 1;
+  const wavy =
+    motionEnabled && isPlaying && !disabled && fraction > 0 && fraction < 1;
   const svgHeight = TRACK_HEIGHT + WAVE_AMPLITUDE * 2;
 
   useEffect(() => {

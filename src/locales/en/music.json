@@ -30,14 +30,21 @@
     "searchAria": "Search songs",
     "sortAzAria": "Sort Z–A",
     "sortZaAria": "Sort A–Z",
-    "sortAzTitle": "Title order A–Z (click for Z–A)",
-    "sortZaTitle": "Title order Z–A (click for A–Z)",
+    "sortAzTitle": "A–Z order (click for Z–A)",
+    "sortZaTitle": "Z–A order (click for A–Z)",
     "letterGroupAria": "Filter by title initial",
     "allLetters": "All",
     "other": "numbers or symbols",
     "letterWithCount_one": "{{count}} song starting with {{letter}}",
     "letterWithCount_other": "{{count}} songs starting with {{letter}}",
-    "letterEmpty": "No songs starting with {{letter}}"
+    "letterEmpty": "No songs starting with {{letter}}",
+    "sortFieldAria": "Sort by",
+    "sortByTitle": "Title",
+    "sortByArtist": "Artist",
+    "sortByAlbum": "Album",
+    "layoutAria": "Song layout",
+    "gridView": "Grid view",
+    "listView": "List view"
   },
   "trackList": {
     "allSongs": "All songs",
@@ -52,7 +59,12 @@
     "rename": "Rename",
     "delete": "Delete",
     "playPlaylist": "Play playlist",
-    "playAll": "Play all"
+    "playAll": "Play all",
+    "albumsCount_one": "{{count}} album",
+    "albumsCount_other": "{{count}} albums",
+    "artistsCount_one": "{{count}} artist",
+    "artistsCount_other": "{{count}} artists",
+    "back": "Back"
   },
   "playlistEmpty": {
     "title": "This playlist is still empty",
@@ -86,5 +98,21 @@
     "title": "Delete playlist “{{name}}”?",
     "description": "The playlist will be permanently deleted. Music files on your device will not be removed.",
     "confirm": "Delete playlist"
+  },
+  "browse": {
+    "aria": "Music collection",
+    "songs": "Songs",
+    "albums": "Albums",
+    "artists": "Artists"
+  },
+  "collection": {
+    "albumMeta_one": "{{count}} song • {{duration}}",
+    "albumMeta_other": "{{count}} songs • {{duration}}",
+    "artistMeta_one": "{{count}} album • {{tracks}} songs",
+    "artistMeta_other": "{{count}} albums • {{tracks}} songs",
+    "openAlbum": "Open album {{name}}",
+    "openArtist": "Open artist {{name}}",
+    "playAlbum": "Play album {{name}}",
+    "playArtist": "Play artist {{name}}"
   }
 }

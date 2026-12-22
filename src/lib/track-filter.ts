@@ -2,6 +2,7 @@ import type { Track } from "@/lib/media";
 import { intlLocale } from "@/lib/i18n";
 
 export type TrackSortOrder = "az" | "za";
+export type TrackSortField = "title" | "artist" | "album";
 
 export const OTHER_LETTER = "#";
 
@@ -10,6 +11,7 @@ type TrackSearchIndex = {
   text: string;
   title: string;
   artist: string;
+  album: string;
   letter: string;
 };
 
@@ -27,9 +29,26 @@ export function normalizeText(value: string) {
     .trim();
 }
 
-/** A–Z bucket for a track title: first letter, or "#" for digits/other scripts. */
+/** A–Z bucket for a name: first letter, or "#" for digits/other scripts. */
+export function nameLetter(value: string) {
+  const clean = value.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const first = Array.from(clean).find((char) => /[\p{L}\p{N}]/u.test(char));
+  const upper = first?.toLocaleUpperCase(intlLocale());
+  return upper && /^[A-Z]$/.test(upper) ? upper : OTHER_LETTER;
+}
+
+/** A–Z bucket for a track title. */
 export function trackLetter(track: Track) {
   return getTrackSearchIndex(track).letter;
+}
+
+function getCollator(locale: string) {
+  let collator = collators.get(locale);
+  if (!collator) {
+    collator = new Intl.Collator(locale, { numeric: true, sensitivity: "base" });
+    collators.set(locale, collator);
+  }
+  return collator;
 }
 
 function getTrackSearchIndex(track: Track): TrackSearchIndex {
@@ -37,18 +56,27 @@ function getTrackSearchIndex(track: Track): TrackSearchIndex {
   const cached = searchIndex.get(track);
   if (cached?.locale === locale) return cached;
 
-  const title = track.title.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-  const first = Array.from(title).find((char) => /[\p{L}\p{N}]/u.test(char));
-  const upper = first?.toLocaleUpperCase(intlLocale());
-  const index = {
+  const title = normalizeText(track.title);
+  const artist = normalizeText(track.artist);
+  const album = normalizeText(track.album);
+  const index: TrackSearchIndex = {
     locale,
-    title: normalizeText(track.title),
-    artist: normalizeText(track.artist),
-    text: `${normalizeText(track.title)} ${normalizeText(track.artist)} ${normalizeText(track.album)}`,
-    letter: upper && /^[A-Z]$/.test(upper) ? upper : OTHER_LETTER,
+    title,
+    artist,
+    album,
+    text: `${title} ${artist} ${album}`,
+    letter: nameLetter(track.title),
   };
   searchIndex.set(track, index);
   return index;
+}
+
+/** Every whitespace-separated token must appear in the given text. */
+export function matchesText(text: string, query: string) {
+  const tokens = normalizeText(query).split(/\s+/).filter(Boolean);
+  if (tokens.length === 0) return true;
+  const haystack = normalizeText(text);
+  return tokens.every((token) => haystack.includes(token));
 }
 
 /** Every whitespace-separated token must appear in title, artist, or album. */
@@ -59,18 +87,27 @@ export function matchesQuery(track: Track, query: string) {
   return tokens.every((token) => haystack.includes(token));
 }
 
-function compareTracks(a: Track, b: Track) {
+function fieldValue(index: TrackSearchIndex, field: TrackSortField) {
+  if (field === "artist") return index.artist;
+  if (field === "album") return index.album;
+  return index.title;
+}
+
+function compareTracks(a: Track, b: Track, field: TrackSortField = "title") {
   const aIndex = getTrackSearchIndex(a);
   const bIndex = getTrackSearchIndex(b);
-  let collator = collators.get(aIndex.locale);
-  if (!collator) {
-    collator = new Intl.Collator(aIndex.locale, { numeric: true });
-    collators.set(aIndex.locale, collator);
+  const collator = getCollator(aIndex.locale);
+  const fields: TrackSortField[] = [field];
+  for (const fallback of ["title", "artist", "album"] as const) {
+    if (!fields.includes(fallback)) fields.push(fallback);
   }
-  const byTitle = collator.compare(aIndex.title, bIndex.title);
-  if (byTitle !== 0) return byTitle;
-  const byArtist = collator.compare(aIndex.artist, bIndex.artist);
-  if (byArtist !== 0) return byArtist;
+  for (const key of fields) {
+    const byField = collator.compare(
+      fieldValue(aIndex, key),
+      fieldValue(bIndex, key),
+    );
+    if (byField !== 0) return byField;
+  }
   return a.path.localeCompare(b.path);
 }
 
@@ -84,13 +121,21 @@ export function availableLetters(tracks: Track[]) {
 
 export function filterTracks(
   tracks: Track[],
-  options: { query?: string; letter?: string | null; order?: TrackSortOrder },
+  options: {
+    query?: string;
+    letter?: string | null;
+    order?: TrackSortOrder;
+    sortBy?: TrackSortField;
+  },
 ) {
-  const { query = "", letter = null, order = "az" } = options;
+  const { query = "", letter = null, order = "az", sortBy = "title" } = options;
   const filtered = tracks.filter(
     (track) =>
       (!letter || trackLetter(track) === letter) && matchesQuery(track, query),
   );
-  filtered.sort((a, b) => (order === "az" ? compareTracks(a, b) : compareTracks(b, a)));
+  filtered.sort((a, b) => {
+    const result = compareTracks(a, b, sortBy);
+    return order === "az" ? result : -result;
+  });
   return filtered;
 }

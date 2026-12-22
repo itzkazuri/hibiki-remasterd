@@ -93,9 +93,10 @@
     },
     "motion": {
       "title": "モーション",
-      "description": "移動と遷移のアニメーションスタイル",
+      "description": "移動と遷移のアニメーションスタイル（オフでアニメーションを無効にします）",
       "expressive": "Expressive",
-      "standard": "標準"
+      "standard": "標準",
+      "off": "オフ"
     },
     "shape": {
       "title": "角の丸み",

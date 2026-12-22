@@ -55,6 +55,12 @@
     "foundCount_one": "{{count}} song found",
     "foundCount_other": "{{count}} songs found",
     "fromFolders_one": "{{count}} song from music folders",
-    "fromFolders_other": "{{count}} songs from music folders"
+    "fromFolders_other": "{{count}} songs from music folders",
+    "albums": "Albums",
+    "albumsDescription_one": "{{count}} album in your library",
+    "albumsDescription_other": "{{count}} albums in your library",
+    "artists": "Artists",
+    "artistsDescription_one": "{{count}} artist in your library",
+    "artistsDescription_other": "{{count}} artists in your library"
   }
 }

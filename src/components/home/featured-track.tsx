@@ -55,24 +55,7 @@ export function FeaturedTrack({
   }
 
   return (
-    <article style={{ borderRadius: "var(--md-sys-shape-corner-extra-extra-large)" }} className="group relative overflow-hidden bg-primary-container p-6 text-on-primary-container shadow-elevation-2 sm:p-8 lg:p-10">
-      <div
-        aria-hidden
-        className="pointer-events-none absolute -top-24 -right-16 size-80"
-        style={{
-          background:
-            "radial-gradient(closest-side, color-mix(in srgb, var(--md-sys-color-primary) 26%, transparent), transparent)",
-        }}
-      />
-      <div
-        aria-hidden
-        className="pointer-events-none absolute -bottom-28 right-28 size-64"
-        style={{
-          background:
-            "radial-gradient(closest-side, color-mix(in srgb, var(--md-sys-color-tertiary) 30%, transparent), transparent)",
-        }}
-      />
-
+    <article style={{ borderRadius: "var(--md-sys-shape-corner-extra-extra-large)" }} className="relative overflow-hidden bg-primary-container p-6 text-on-primary-container shadow-elevation-2 sm:p-8 lg:p-10">
       <div className="relative flex h-full flex-col gap-6">
         <div className="flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-primary/12 px-3 py-1 text-label-large">

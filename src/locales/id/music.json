@@ -29,13 +29,20 @@
     "searchAria": "Cari lagu",
     "sortAzAria": "Urutkan Z–A",
     "sortZaAria": "Urutkan A–Z",
-    "sortAzTitle": "Urutan judul A–Z (klik untuk Z–A)",
-    "sortZaTitle": "Urutan judul Z–A (klik untuk A–Z)",
+    "sortAzTitle": "Urutan A–Z (klik untuk Z–A)",
+    "sortZaTitle": "Urutan Z–A (klik untuk A–Z)",
     "letterGroupAria": "Filter huruf awal judul",
     "allLetters": "Semua",
     "other": "angka atau simbol",
     "letterWithCount_other": "{{count}} lagu berawalan {{letter}}",
-    "letterEmpty": "Tidak ada lagu berawalan {{letter}}"
+    "letterEmpty": "Tidak ada lagu berawalan {{letter}}",
+    "sortFieldAria": "Urutkan berdasarkan",
+    "sortByTitle": "Judul",
+    "sortByArtist": "Artis",
+    "sortByAlbum": "Album",
+    "layoutAria": "Tampilan daftar lagu",
+    "gridView": "Tampilan kotak",
+    "listView": "Tampilan daftar"
   },
   "trackList": {
     "allSongs": "Semua lagu",
@@ -46,7 +53,12 @@
     "rename": "Ganti nama",
     "delete": "Hapus",
     "playPlaylist": "Putar playlist",
-    "playAll": "Putar semua"
+    "playAll": "Putar semua",
+    "albumsCount_one": "{{count}} album",
+    "albumsCount_other": "{{count}} album",
+    "artistsCount_one": "{{count}} artis",
+    "artistsCount_other": "{{count}} artis",
+    "back": "Kembali"
   },
   "playlistEmpty": {
     "title": "Playlist ini masih kosong",
@@ -80,5 +92,21 @@
     "title": "Hapus playlist “{{name}}”?",
     "description": "Playlist akan dihapus permanen. File musik di perangkatmu tidak ikut terhapus.",
     "confirm": "Hapus playlist"
+  },
+  "browse": {
+    "aria": "Koleksi musik",
+    "songs": "Lagu",
+    "albums": "Album",
+    "artists": "Artis"
+  },
+  "collection": {
+    "albumMeta_one": "{{count}} lagu • {{duration}}",
+    "albumMeta_other": "{{count}} lagu • {{duration}}",
+    "artistMeta_one": "{{count}} album • {{tracks}} lagu",
+    "artistMeta_other": "{{count}} album • {{tracks}} lagu",
+    "openAlbum": "Buka album {{name}}",
+    "openArtist": "Buka artis {{name}}",
+    "playAlbum": "Putar album {{name}}",
+    "playArtist": "Putar artis {{name}}"
   }
 }

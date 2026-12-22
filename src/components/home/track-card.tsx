@@ -2,18 +2,9 @@ import { useTranslation } from "react-i18next";
 import { Button } from "@/components/m3e/button";
 import { Card } from "@/components/m3e/card";
 import { CoverArt } from "@/components/common/cover-art";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuGroup,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/m3e/dropdown-menu";
 import { Icon } from "@/components/m3e/icon";
+import { TrackMenu } from "@/components/music/track-menu";
 import { usePlayerStore } from "@/lib/player-store";
-import { usePlaylistStore } from "@/lib/playlist-store";
 import { cn } from "@/lib/m3e/cn";
 import { formatDuration, type Track } from "@/lib/media";
 
@@ -32,10 +23,6 @@ export function TrackCard({ track, queue, inPlaylistId }: TrackCardProps) {
   const loading = usePlayerStore((state) => state.loading);
   const playTrack = usePlayerStore((state) => state.playTrack);
   const togglePlay = usePlayerStore((state) => state.togglePlay);
-
-  const playlists = usePlaylistStore((state) => state.playlists);
-  const addTrack = usePlaylistStore((state) => state.addTrack);
-  const removeTrack = usePlaylistStore((state) => state.removeTrack);
 
   const isCurrent = currentId === track.id;
   const showPause = isCurrent && isPlaying;
@@ -59,65 +46,11 @@ export function TrackCard({ track, queue, inPlaylistId }: TrackCardProps) {
       <div className="relative aspect-square overflow-hidden rounded-xl">
         <CoverArt track={track} iconSize={56} className="size-full rounded-xl" />
 
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            render={
-              <Button
-                size="icon-sm"
-                variant="ghost"
-                aria-label={t("trackCard.menuAria", { title: track.title })}
-                title={t("trackCard.menuTitle")}
-                className="absolute top-1.5 right-1.5 bg-surface-container-highest/95 text-on-surface hover:bg-surface-container-highest"
-              />
-            }
-          >
-            <Icon name="more_vert" />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="min-w-56">
-            <DropdownMenuGroup>
-              <DropdownMenuLabel>{t("trackCard.addToPlaylist")}</DropdownMenuLabel>
-              {playlists.length === 0 ? (
-                <DropdownMenuItem disabled>
-                  <Icon name="playlist_add" />
-                  {t("trackCard.noPlaylists")}
-                </DropdownMenuItem>
-              ) : (
-                playlists.map((playlist) => {
-                  const alreadyAdded = playlist.tracks.includes(track.path);
-                  return (
-                    <DropdownMenuItem
-                      key={playlist.id}
-                      disabled={alreadyAdded}
-                      onClick={() => {
-                        if (!alreadyAdded) void addTrack(playlist.id, track.path);
-                      }}
-                    >
-                      <Icon name={alreadyAdded ? "check" : "playlist_add"} />
-                      <span className="min-w-0 flex-1 truncate">{playlist.name}</span>
-                      {alreadyAdded && (
-                        <span className="text-label-medium text-on-surface-variant">
-                          {t("trackCard.added")}
-                        </span>
-                      )}
-                    </DropdownMenuItem>
-                  );
-                })
-              )}
-            </DropdownMenuGroup>
-            {inPlaylistId && (
-              <>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  variant="destructive"
-                  onClick={() => void removeTrack(inPlaylistId, track.path)}
-                >
-                  <Icon name="playlist_remove" />
-                  {t("trackCard.removeFromPlaylist")}
-                </DropdownMenuItem>
-              </>
-            )}
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <TrackMenu
+          track={track}
+          inPlaylistId={inPlaylistId}
+          triggerClassName="absolute top-1.5 right-1.5 bg-surface-container-highest/95 text-on-surface hover:bg-surface-container-highest"
+        />
 
         <Button
           size="icon-md"

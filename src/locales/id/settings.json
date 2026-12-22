@@ -93,9 +93,10 @@
     },
     "motion": {
       "title": "Gerakan (motion)",
-      "description": "Gaya animasi perpindahan dan transisi",
+      "description": "Gaya animasi perpindahan dan transisi (pilih Nonaktif untuk mematikan animasi)",
       "expressive": "Expressive",
-      "standard": "Standar"
+      "standard": "Standar",
+      "off": "Nonaktif"
     },
     "shape": {
       "title": "Kelengkungan sudut",

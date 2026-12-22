@@ -3,6 +3,7 @@ import { cva, type VariantProps } from "class-variance-authority"
 
 import { LoadingAnimator, morphedShape } from "@/lib/m3e/shapes"
 import { cn } from "@/lib/m3e/cn"
+import { useMotionEnabled } from "@/components/m3e/m3-theme-provider"
 
 /*
  * M3 Expressive loading indicator: seven Material shapes morphing into each
@@ -51,6 +52,7 @@ function LoadingIndicator({
   const pathRef = React.useRef<SVGPathElement>(null)
   const groupRef = React.useRef<SVGGElement>(null)
   const speedRef = React.useRef(speed)
+  const motionEnabled = useMotionEnabled()
 
   React.useEffect(() => {
     speedRef.current = speed
@@ -60,7 +62,9 @@ function LoadingIndicator({
     const path = pathRef.current
     const group = groupRef.current
     if (!path || !group) return undefined
-    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches
+    const reduced =
+      !motionEnabled ||
+      matchMedia("(prefers-reduced-motion: reduce)").matches
     const animator = new LoadingAnimator()
     const draw = () => {
       path.setAttribute("d", toPath(morphedShape(animator.morph), 1))
@@ -76,7 +80,7 @@ function LoadingIndicator({
       frame = requestAnimationFrame(tick)
     })
     return () => cancelAnimationFrame(frame)
-  }, [])
+  }, [motionEnabled])
 
   // 38dp of 48dp; the shapes are normalised to a radius of 1
   const r = (38 / 48) * 0.5

@@ -7,10 +7,14 @@ import { Icon } from "@/components/m3e/icon";
 import { LoadingIndicator } from "@/components/m3e/loading-indicator";
 import { FeaturedTrack } from "@/components/home/featured-track";
 import { TrackCard } from "@/components/home/track-card";
-import { formatTotalDuration } from "@/lib/media";
+import { CollectionCard } from "@/components/music/collection-card";
+import { formatTotalDuration, type Track } from "@/lib/media";
 import { listeningStatToTrack } from "@/lib/listening-stats";
 import { useLibraryStore } from "@/lib/library-store";
+import { usePlayerStore } from "@/lib/player-store";
 import { useStatsStore } from "@/lib/stats-store";
+import { groupAlbums, groupArtists, sortGroups } from "@/lib/music-groups";
+import { matchesText } from "@/lib/track-filter";
 
 function SectionHeader({
   title,
@@ -24,9 +28,9 @@ function SectionHeader({
   const { t } = useTranslation("common");
   return (
     <div className="flex items-end justify-between gap-4">
-      <div>
+      <div className="min-w-0">
         <h2 className="text-title-large">{title}</h2>
-        <p className="text-body-medium text-on-surface-variant">{description}</p>
+        <p className="truncate text-body-medium text-on-surface-variant">{description}</p>
       </div>
       <Link
         to={to}
@@ -40,7 +44,7 @@ function SectionHeader({
 }
 
 export function HomePage() {
-  const { t } = useTranslation("home");
+  const { t } = useTranslation(["home", "music"]);
   const [query, setQuery] = useState("");
   const folders = useLibraryStore((state) => state.folders);
   const tracks = useLibraryStore((state) => state.tracks);
@@ -49,6 +53,7 @@ export function HomePage() {
   const scan = useLibraryStore((state) => state.scan);
   const pickFolder = useLibraryStore((state) => state.pickFolder);
   const lastPlayed = useStatsStore((state) => state.lastPlayed);
+  const playTrack = usePlayerStore((state) => state.playTrack);
 
   const hour = new Date().getHours();
   const greetingKey =
@@ -65,14 +70,32 @@ export function HomePage() {
     [lastPlayed, tracks],
   );
 
-  const q = query.trim().toLowerCase();
+  const q = query.trim();
   const isSearching = q.length > 0;
 
-  const visibleTracks = isSearching
-    ? tracks.filter((track) =>
-        `${track.title} ${track.artist} ${track.album}`.toLowerCase().includes(q),
-      )
-    : tracks;
+  const visibleTracks = useMemo(() => {
+    if (!isSearching) return tracks;
+    return tracks.filter((track) =>
+      matchesText(`${track.title} ${track.artist} ${track.album}`, q),
+    );
+  }, [isSearching, q, tracks]);
+
+  const albumGroups = useMemo(() => sortGroups(groupAlbums(tracks), "az"), [tracks]);
+  const artistGroups = useMemo(() => sortGroups(groupArtists(tracks), "az"), [tracks]);
+
+  const albumItems = useMemo(() => {
+    if (!isSearching) return albumGroups.slice(0, 6);
+    return albumGroups
+      .filter((group) => matchesText(`${group.name} ${group.artist}`, q))
+      .slice(0, 6);
+  }, [albumGroups, isSearching, q]);
+
+  const artistItems = useMemo(() => {
+    if (!isSearching) return artistGroups.slice(0, 6);
+    return artistGroups
+      .filter((group) => matchesText(group.name, q))
+      .slice(0, 6);
+  }, [artistGroups, isSearching, q]);
 
   const featuredTrack = lastPlayedTrack ?? visibleTracks[0];
   const featuredQueue =
@@ -83,28 +106,31 @@ export function HomePage() {
   const totalDuration = tracks.reduce((total, track) => total + track.duration, 0);
   const stats = [
     { label: t("summary.songs"), value: tracks.length, icon: "library_music" },
-    { label: t("summary.albums"), value: new Set(tracks.map((track) => track.album)).size, icon: "album" },
-    { label: t("summary.artists"), value: new Set(tracks.map((track) => track.artist)).size, icon: "person" },
+    { label: t("summary.albums"), value: albumGroups.length, icon: "album" },
+    { label: t("summary.artists"), value: artistGroups.length, icon: "person" },
   ] as const;
 
+  const playCollection = (group: { tracks: Track[] }) => {
+    const first = group.tracks[0];
+    if (first) playTrack(first, group.tracks);
+  };
+
+  const noSearchMatch =
+    isSearching &&
+    visibleTracks.length === 0 &&
+    albumItems.length === 0 &&
+    artistItems.length === 0;
+
   return (
-    <div className="relative isolate flex w-full flex-col gap-8 overflow-hidden px-6 py-6 lg:gap-10 lg:px-10 lg:py-8">
-      <div
-        aria-hidden
-        className="pointer-events-none absolute -top-40 right-0 -z-10 size-[34rem]"
-        style={{
-          background:
-            "radial-gradient(closest-side, color-mix(in srgb, var(--md-sys-color-primary) 10%, transparent), transparent)",
-        }}
-      />
-      <header className="flex flex-col gap-5 border-b border-outline-variant/35 pb-6 xl:flex-row xl:items-end xl:justify-between">
-        <div>
-          <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-secondary-container/70 px-3 py-1.5 text-label-large text-on-secondary-container">
+    <div className="flex w-full flex-col gap-6 px-6 py-6 lg:gap-8 lg:px-10 lg:py-8">
+      <header className="flex flex-col gap-5 rounded-[var(--md-sys-shape-corner-extra-large)] bg-surface-container-low p-5 sm:p-6 xl:flex-row xl:items-center xl:justify-between">
+        <div className="min-w-0">
+          <div className="mb-2 inline-flex items-center gap-2 rounded-full bg-secondary-container/70 px-3 py-1.5 text-label-large text-on-secondary-container">
             <Icon name="graphic_eq" size={18} fill />
             <span>Hibiki</span>
           </div>
           <p className="text-title-medium text-primary">{t(greetingKey)}</p>
-          <h1 className="mt-1 text-display-small-emphasized sm:text-display-medium">
+          <h1 className="mt-1 text-headline-large-emphasized sm:text-display-small">
             {t("header.title")}
           </h1>
         </div>
@@ -265,7 +291,7 @@ export function HomePage() {
             </section>
           )}
 
-          {isSearching && visibleTracks.length === 0 ? (
+          {noSearchMatch ? (
             <div style={{ borderRadius: "var(--md-sys-shape-corner-extra-extra-large)" }} className="flex flex-col items-center gap-2 bg-surface-container-low px-6 py-16 text-center">
               <div className="flex size-14 items-center justify-center rounded-2xl bg-surface-container-highest text-on-surface-variant">
                 <Icon name="search_off" size={28} />
@@ -276,22 +302,86 @@ export function HomePage() {
               </p>
             </div>
           ) : (
-            <section className="flex flex-col gap-3">
-              <SectionHeader
-                title={isSearching ? t("sections.searchResults") : t("sections.newestTracks")}
-                description={
-                  isSearching
-                    ? t("sections.foundCount", { count: visibleTracks.length })
-                    : t("sections.fromFolders", { count: tracks.length })
-                }
-                to="/music"
-              />
-              <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6">
-                {visibleTracks.slice(0, 12).map((track) => (
-                  <TrackCard key={track.id} track={track} queue={visibleTracks} />
-                ))}
-              </div>
-            </section>
+            <>
+              {albumItems.length > 0 && (
+                <section className="flex flex-col gap-3">
+                  <SectionHeader
+                    title={t("sections.albums")}
+                    description={t("sections.albumsDescription", {
+                      count: isSearching ? albumItems.length : albumGroups.length,
+                    })}
+                    to="/music"
+                  />
+                  <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6">
+                    {albumItems.map((group) => (
+                      <CollectionCard
+                        key={group.key}
+                        title={group.name}
+                        subtitle={`${group.artist} • ${t("music:collection.albumMeta", {
+                          count: group.tracks.length,
+                          duration: formatTotalDuration(group.duration),
+                        })}`}
+                        coverTrack={group.coverTrack}
+                        kicker="album"
+                        openLabel={t("music:collection.openAlbum", { name: group.name })}
+                        playLabel={t("music:collection.playAlbum", { name: group.name })}
+                        onOpen={() => playCollection(group)}
+                        onPlay={() => playCollection(group)}
+                      />
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              {artistItems.length > 0 && (
+                <section className="flex flex-col gap-3">
+                  <SectionHeader
+                    title={t("sections.artists")}
+                    description={t("sections.artistsDescription", {
+                      count: isSearching ? artistItems.length : artistGroups.length,
+                    })}
+                    to="/music"
+                  />
+                  <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6">
+                    {artistItems.map((group) => (
+                      <CollectionCard
+                        key={group.key}
+                        title={group.name}
+                        subtitle={t("music:collection.artistMeta", {
+                          count: group.albumCount,
+                          tracks: group.tracks.length,
+                        })}
+                        coverTrack={group.coverTrack}
+                        kicker="artist"
+                        openLabel={t("music:collection.openArtist", { name: group.name })}
+                        playLabel={t("music:collection.playArtist", { name: group.name })}
+                        onOpen={() => playCollection(group)}
+                        onPlay={() => playCollection(group)}
+                      />
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              {visibleTracks.length > 0 && (
+                <section className="flex flex-col gap-3">
+                  <SectionHeader
+                    title={isSearching ? t("sections.searchResults") : t("sections.newestTracks")}
+                    description={
+                      isSearching
+                        ? t("sections.foundCount", { count: visibleTracks.length })
+                        : t("sections.fromFolders", { count: tracks.length })
+                    }
+                    to="/music"
+                  />
+                  <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6">
+                    {visibleTracks.slice(0, 12).map((track) => (
+                      <TrackCard key={track.id} track={track} queue={visibleTracks} />
+                    ))}
+                  </div>
+                </section>
+              )}
+            </>
           )}
         </>
       )}

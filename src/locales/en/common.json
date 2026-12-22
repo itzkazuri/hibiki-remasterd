@@ -47,5 +47,9 @@
   "duration": {
     "hoursMinutes": "{{hours}} hr {{minutes}} min",
     "minutes": "{{minutes}} min"
+  },
+  "collection": {
+    "album": "Album",
+    "artist": "Artist"
   }
 }

@@ -29,13 +29,20 @@
     "searchAria": "曲を検索",
     "sortAzAria": "Z–A 順に並び替え",
     "sortZaAria": "A–Z 順に並び替え",
-    "sortAzTitle": "タイトル順 A–Z（クリックで Z–A）",
-    "sortZaTitle": "タイトル順 Z–A（クリックで A–Z）",
+    "sortAzTitle": "A–Z 順（クリックで Z–A）",
+    "sortZaTitle": "Z–A 順（クリックで A–Z）",
     "letterGroupAria": "タイトルの頭文字で絞り込み",
     "allLetters": "すべて",
     "other": "数字または記号",
     "letterWithCount_other": "{{letter}} で始まる曲 {{count}} 件",
-    "letterEmpty": "{{letter}} で始まる曲はありません"
+    "letterEmpty": "{{letter}} で始まる曲はありません",
+    "sortFieldAria": "並び替え基準",
+    "sortByTitle": "タイトル",
+    "sortByArtist": "アーティスト",
+    "sortByAlbum": "アルバム",
+    "layoutAria": "曲の表示形式",
+    "gridView": "グリッド表示",
+    "listView": "リスト表示"
   },
   "trackList": {
     "allSongs": "すべての曲",
@@ -46,7 +53,12 @@
     "rename": "名前を変更",
     "delete": "削除",
     "playPlaylist": "プレイリストを再生",
-    "playAll": "すべて再生"
+    "playAll": "すべて再生",
+    "albumsCount_one": "アルバム {{count}} 件",
+    "albumsCount_other": "アルバム {{count}} 件",
+    "artistsCount_one": "アーティスト {{count}} 人",
+    "artistsCount_other": "アーティスト {{count}} 人",
+    "back": "戻る"
   },
   "playlistEmpty": {
     "title": "このプレイリストはまだ空です",
@@ -80,5 +92,21 @@
     "title": "プレイリスト「{{name}}」を削除しますか？",
     "description": "プレイリストは完全に削除されます。デバイス上の音楽ファイルは削除されません。",
     "confirm": "プレイリストを削除"
+  },
+  "browse": {
+    "aria": "音楽コレクション",
+    "songs": "曲",
+    "albums": "アルバム",
+    "artists": "アーティスト"
+  },
+  "collection": {
+    "albumMeta_one": "{{count}} 曲 • {{duration}}",
+    "albumMeta_other": "{{count}} 曲 • {{duration}}",
+    "artistMeta_one": "アルバム {{count}} 件 • {{tracks}} 曲",
+    "artistMeta_other": "アルバム {{count}} 件 • {{tracks}} 曲",
+    "openAlbum": "アルバム {{name}} を開く",
+    "openArtist": "アーティスト {{name}} を開く",
+    "playAlbum": "アルバム {{name}} を再生",
+    "playArtist": "アーティスト {{name}} を再生"
   }
 }

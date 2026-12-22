@@ -2,6 +2,12 @@ import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/m3e/button";
 import { FilterChip } from "@/components/m3e/chip";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/m3e/dropdown-menu";
 import { Icon } from "@/components/m3e/icon";
 import { LoadingIndicator } from "@/components/m3e/loading-indicator";
 import {
@@ -13,17 +19,22 @@ import {
   EmptyTitle,
 } from "@/components/m3e/empty";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
+import { CollectionCard } from "@/components/music/collection-card";
 import { VirtualTrackGrid } from "@/components/music/virtual-track-grid";
+import { VirtualTrackList } from "@/components/music/virtual-track-list";
 import { PlaylistNameDialog } from "@/components/playlist/playlist-name-dialog";
 import { useLibraryStore } from "@/lib/library-store";
 import { usePlayerStore } from "@/lib/player-store";
 import { usePlaylistStore, type Playlist } from "@/lib/playlist-store";
 import { formatTotalDuration, type Track } from "@/lib/media";
+import { groupAlbums, groupArtists, sortGroups } from "@/lib/music-groups";
 import {
   OTHER_LETTER,
-  availableLetters,
   filterTracks,
+  matchesText,
+  nameLetter,
   trackLetter,
+  type TrackSortField,
   type TrackSortOrder,
 } from "@/lib/track-filter";
 
@@ -31,6 +42,22 @@ type NameDialogState =
   | { mode: "create" }
   | { mode: "rename"; playlistId: string }
   | null;
+
+type BrowseMode = "songs" | "albums" | "artists";
+type TrackLayout = "grid" | "list";
+type CollectionSelection = { kind: "album" | "artist"; key: string } | null;
+
+const SORT_FIELDS = [
+  { value: "title", labelKey: "filters.sortByTitle" },
+  { value: "artist", labelKey: "filters.sortByArtist" },
+  { value: "album", labelKey: "filters.sortByAlbum" },
+] as const satisfies readonly { value: TrackSortField; labelKey: string }[];
+
+const BROWSE_MODES = [
+  { value: "songs", icon: "library_music", labelKey: "browse.songs" },
+  { value: "albums", icon: "album", labelKey: "browse.albums" },
+  { value: "artists", icon: "person", labelKey: "browse.artists" },
+] as const satisfies readonly { value: BrowseMode; icon: string; labelKey: string }[];
 
 export function MusicPage() {
   const { t } = useTranslation(["music", "errors", "common"]);
@@ -57,12 +84,19 @@ export function MusicPage() {
   const deferredQuery = useDeferredValue(query);
   const [letter, setLetter] = useState<string | null>(null);
   const [order, setOrder] = useState<TrackSortOrder>("az");
+  const [sortField, setSortField] = useState<TrackSortField>("title");
+  const [browse, setBrowse] = useState<BrowseMode>("songs");
+  const [layout, setLayout] = useState<TrackLayout>("grid");
+  const [selection, setSelection] = useState<CollectionSelection>(null);
 
   useEffect(() => {
     void initPlaylists();
   }, [initPlaylists]);
 
-  const trackByPath = useMemo(() => new Map(tracks.map((track) => [track.path, track])), [tracks]);
+  const trackByPath = useMemo(
+    () => new Map(tracks.map((track) => [track.path, track])),
+    [tracks],
+  );
 
   const selectedPlaylist = selectedId
     ? (playlists.find((playlist) => playlist.id === selectedId) ?? null)
@@ -76,25 +110,76 @@ export function MusicPage() {
   }, [selectedPlaylist, trackByPath]);
 
   const displayTracks = selectedPlaylist ? playlistTracks : tracks;
+
+  const albumGroups = useMemo(() => groupAlbums(displayTracks), [displayTracks]);
+  const artistGroups = useMemo(() => groupArtists(displayTracks), [displayTracks]);
+
+  const letterSource = useMemo(() => {
+    if (browse === "albums") return albumGroups.map((group) => nameLetter(group.name));
+    if (browse === "artists") return artistGroups.map((group) => nameLetter(group.name));
+    return displayTracks.map(trackLetter);
+  }, [browse, albumGroups, artistGroups, displayTracks]);
+
   const letterCounts = useMemo(() => {
     const counts = new Map<string, number>();
-    for (const track of displayTracks) {
-      const key = trackLetter(track);
-      counts.set(key, (counts.get(key) ?? 0) + 1);
-    }
+    for (const key of letterSource) counts.set(key, (counts.get(key) ?? 0) + 1);
     return counts;
-  }, [displayTracks]);
+  }, [letterSource]);
+
   const chipLetters = useMemo(() => {
-    const letters = new Set(availableLetters(displayTracks));
+    const letters = new Set(letterCounts.keys());
     if (letter) letters.add(letter);
     return [...letters].sort((a, b) =>
       a === OTHER_LETTER ? 1 : b === OTHER_LETTER ? -1 : a.localeCompare(b),
     );
-  }, [displayTracks, letter]);
+  }, [letterCounts, letter]);
+
   const filteredTracks = useMemo(
-    () => filterTracks(displayTracks, { query: deferredQuery, letter, order }),
-    [displayTracks, deferredQuery, letter, order],
+    () =>
+      filterTracks(displayTracks, {
+        query: deferredQuery,
+        letter,
+        order,
+        sortBy: sortField,
+      }),
+    [displayTracks, deferredQuery, letter, order, sortField],
   );
+
+  const albumItems = useMemo(() => {
+    let items = albumGroups;
+    if (deferredQuery.trim()) {
+      items = items.filter((group) =>
+        matchesText(`${group.name} ${group.artist}`, deferredQuery),
+      );
+    }
+    if (letter) items = items.filter((group) => nameLetter(group.name) === letter);
+    return sortGroups(items, order);
+  }, [albumGroups, deferredQuery, letter, order]);
+
+  const artistItems = useMemo(() => {
+    let items = artistGroups;
+    if (deferredQuery.trim()) {
+      items = items.filter((group) => matchesText(group.name, deferredQuery));
+    }
+    if (letter) items = items.filter((group) => nameLetter(group.name) === letter);
+    return sortGroups(items, order);
+  }, [artistGroups, deferredQuery, letter, order]);
+
+  const selectedGroup = useMemo(() => {
+    if (!selection) return null;
+    return selection.kind === "album"
+      ? (albumGroups.find((group) => group.key === selection.key) ?? null)
+      : (artistGroups.find((group) => group.key === selection.key) ?? null);
+  }, [selection, albumGroups, artistGroups]);
+
+  const detailTracks = useMemo(
+    () =>
+      selectedGroup
+        ? filterTracks(selectedGroup.tracks, { order, sortBy: sortField })
+        : [],
+    [selectedGroup, order, sortField],
+  );
+
   const filtersActive = query.trim().length > 0 || letter !== null;
   const clearFilters = () => {
     setQuery("");
@@ -102,7 +187,14 @@ export function MusicPage() {
   };
   const selectPlaylist = (id: string | null) => {
     setSelectedId(id);
+    setSelection(null);
+    setBrowse("songs");
     clearFilters();
+  };
+  const changeBrowse = (next: BrowseMode) => {
+    setBrowse(next);
+    setSelection(null);
+    setLetter(null);
   };
   const missingCount = selectedPlaylist
     ? selectedPlaylist.tracks.length - playlistTracks.length
@@ -115,6 +207,23 @@ export function MusicPage() {
       : undefined;
 
   const alertMessage = error ?? playlistError;
+  const isAlbumSelection = selection?.kind === "album";
+  const sortLabel =
+    SORT_FIELDS.find((field) => field.value === sortField)?.labelKey ??
+    "filters.sortByTitle";
+
+  const playCollection = (collection: { tracks: Track[]; name: string }) => {
+    const first = collection.tracks[0];
+    if (first) playTrack(first, collection.tracks);
+  };
+
+  function renderTracks(tracksToShow: Track[], playlistId?: string) {
+    return layout === "grid" ? (
+      <VirtualTrackGrid tracks={tracksToShow} playlistId={playlistId} />
+    ) : (
+      <VirtualTrackList tracks={tracksToShow} playlistId={playlistId} />
+    );
+  }
 
   return (
     <div className="flex w-full flex-col gap-6 px-6 py-6 lg:px-10 lg:py-8">
@@ -256,7 +365,26 @@ export function MusicPage() {
             aria-label={t("filters.sectionAria")}
             className="flex flex-col gap-3 rounded-3xl bg-surface-container-low p-4"
           >
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div
+                role="group"
+                aria-label={t("browse.aria")}
+                className="flex flex-wrap items-center gap-1.5"
+              >
+                {BROWSE_MODES.map((item) => (
+                  <FilterChip
+                    key={item.value}
+                    icon={item.icon}
+                    pressed={browse === item.value}
+                    onPressedChange={(pressed) => {
+                      if (pressed) changeBrowse(item.value);
+                    }}
+                  >
+                    {t(item.labelKey)}
+                  </FilterChip>
+                ))}
+              </div>
+
               <label className="flex h-12 min-w-56 flex-1 items-center gap-3 rounded-full bg-surface-container-high px-4 text-on-surface-variant transition-shadow focus-within:shadow-elevation-1 focus-within:ring-2 focus-within:ring-primary">
                 <Icon name="search" />
                 <input
@@ -278,20 +406,85 @@ export function MusicPage() {
                   </button>
                 )}
               </label>
-              <Button
-                variant="outlined"
-                size="sm"
-                aria-label={order === "az" ? t("filters.sortAzAria") : t("filters.sortZaAria")}
-                title={
-                  order === "az"
-                    ? t("filters.sortAzTitle")
-                    : t("filters.sortZaTitle")
-                }
-                onClick={() => setOrder((current) => (current === "az" ? "za" : "az"))}
-              >
-                <Icon name="sort_by_alpha" />
-                {order === "az" ? "A–Z" : "Z–A"}
-              </Button>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                {(browse === "songs" || Boolean(selectedGroup)) && (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger
+                      render={
+                        <Button
+                          variant="outlined"
+                          size="sm"
+                          aria-label={t("filters.sortFieldAria")}
+                          title={t("filters.sortFieldAria")}
+                        />
+                      }
+                    >
+                      <Icon name="sort_by_alpha" />
+                      {t(sortLabel)}
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="min-w-40">
+                      {SORT_FIELDS.map((field) => (
+                        <DropdownMenuItem
+                          key={field.value}
+                          onClick={() => setSortField(field.value)}
+                        >
+                          <Icon
+                            name={sortField === field.value ? "check" : "sort_by_alpha"}
+                          />
+                          {t(field.labelKey)}
+                        </DropdownMenuItem>
+                      ))}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                )}
+
+                <Button
+                  variant="outlined"
+                  size="sm"
+                  aria-label={
+                    order === "az" ? t("filters.sortAzAria") : t("filters.sortZaAria")
+                  }
+                  title={
+                    order === "az"
+                      ? t("filters.sortAzTitle")
+                      : t("filters.sortZaTitle")
+                  }
+                  onClick={() => setOrder((current) => (current === "az" ? "za" : "az"))}
+                >
+                  <Icon name="sort_by_alpha" />
+                  {order === "az" ? "A–Z" : "Z–A"}
+                </Button>
+
+                {(browse === "songs" || Boolean(selectedGroup)) && (
+                  <div
+                    role="group"
+                    aria-label={t("filters.layoutAria")}
+                    className="flex items-center gap-1"
+                  >
+                    <Button
+                      variant={layout === "grid" ? "tonal" : "outlined"}
+                      size="icon-sm"
+                      aria-label={t("filters.gridView")}
+                      aria-pressed={layout === "grid"}
+                      title={t("filters.gridView")}
+                      onClick={() => setLayout("grid")}
+                    >
+                      <Icon name="grid_view" />
+                    </Button>
+                    <Button
+                      variant={layout === "list" ? "tonal" : "outlined"}
+                      size="icon-sm"
+                      aria-label={t("filters.listView")}
+                      aria-pressed={layout === "list"}
+                      title={t("filters.listView")}
+                      onClick={() => setLayout("list")}
+                    >
+                      <Icon name="view_list" />
+                    </Button>
+                  </div>
+                )}
+              </div>
             </div>
 
             <div
@@ -333,25 +526,66 @@ export function MusicPage() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
               <h2 className="truncate text-title-large">
-                {selectedPlaylist ? selectedPlaylist.name : t("trackList.allSongs")}
+                {selectedGroup
+                  ? selectedGroup.name
+                  : selectedPlaylist
+                    ? selectedPlaylist.name
+                    : browse === "albums"
+                      ? t("browse.albums")
+                      : browse === "artists"
+                        ? t("browse.artists")
+                        : t("trackList.allSongs")}
               </h2>
               <p className="text-body-medium text-on-surface-variant">
-                {filtersActive
-                  ? t("trackList.filteredCount", {
-                      count: filteredTracks.length,
-                      shown: filteredTracks.length,
-                      total: displayTracks.length,
+                {selectedGroup ? (
+                  isAlbumSelection && "artist" in selectedGroup ? (
+                    <>
+                      {selectedGroup.artist} •{" "}
+                      {t("collection.albumMeta", {
+                        count: selectedGroup.tracks.length,
+                        duration: formatTotalDuration(selectedGroup.duration),
+                      })}
+                    </>
+                  ) : "albumCount" in selectedGroup ? (
+                    t("collection.artistMeta", {
+                      count: selectedGroup.albumCount,
+                      tracks: selectedGroup.tracks.length,
                     })
-                  : selectedPlaylist
-                    ? t("trackList.inPlaylist", { count: playlistTracks.length })
-                    : t("trackList.ready", { count: tracks.length })}
-                {missingCount > 0 &&
+                  ) : null
+                ) : browse === "albums" ? (
+                  t("trackList.albumsCount", { count: albumItems.length })
+                ) : browse === "artists" ? (
+                  t("trackList.artistsCount", { count: artistItems.length })
+                ) : filtersActive ? (
+                  t("trackList.filteredCount", {
+                    count: filteredTracks.length,
+                    shown: filteredTracks.length,
+                    total: displayTracks.length,
+                  })
+                ) : selectedPlaylist ? (
+                  t("trackList.inPlaylist", { count: playlistTracks.length })
+                ) : (
+                  t("trackList.ready", { count: tracks.length })
+                )}
+                {!selectedGroup &&
+                  browse === "songs" &&
+                  missingCount > 0 &&
                   ` • ${t("trackList.missing", { count: missingCount })}`}
               </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              {selectedPlaylist && (
+              {selectedGroup && (
+                <Button
+                  variant="outlined"
+                  size="sm"
+                  onClick={() => setSelection(null)}
+                >
+                  <Icon name="arrow_back" />
+                  {t("trackList.back")}
+                </Button>
+              )}
+              {!selectedGroup && selectedPlaylist && (
                 <>
                   <Button
                     variant="outlined"
@@ -373,20 +607,126 @@ export function MusicPage() {
                   </Button>
                 </>
               )}
-              <Button
-                size="sm"
-                disabled={filteredTracks.length === 0}
-                onClick={() => {
-                  if (filteredTracks[0]) playTrack(filteredTracks[0], filteredTracks);
-                }}
-              >
-                <Icon name="play_arrow" fill />
-                {selectedPlaylist ? t("trackList.playPlaylist") : t("trackList.playAll")}
-              </Button>
+              {(selectedGroup ||
+                browse === "songs") && (
+                <Button
+                  size="sm"
+                  disabled={
+                    selectedGroup
+                      ? detailTracks.length === 0
+                      : filteredTracks.length === 0
+                  }
+                  onClick={() => {
+                    if (selectedGroup) {
+                      playCollection({
+                        tracks: detailTracks,
+                        name: selectedGroup.name,
+                      });
+                    } else if (filteredTracks[0]) {
+                      playTrack(filteredTracks[0], filteredTracks);
+                    }
+                  }}
+                >
+                  <Icon name="play_arrow" fill />
+                  {selectedGroup
+                    ? t("trackList.playAll")
+                    : selectedPlaylist
+                      ? t("trackList.playPlaylist")
+                      : t("trackList.playAll")}
+                </Button>
+              )}
             </div>
           </div>
 
-          {selectedPlaylist && playlistTracks.length === 0 ? (
+          {selectedGroup ? (
+            detailTracks.length > 0 ? (
+              renderTracks(detailTracks, selectedPlaylist?.id)
+            ) : (
+              <Empty className="rounded-4xl bg-surface-container-low py-14">
+                <EmptyHeader>
+                  <EmptyMedia variant="icon" className="size-14 rounded-2xl">
+                    <Icon name="search_off" size={28} />
+                  </EmptyMedia>
+                  <EmptyTitle>{t("noMatches.title")}</EmptyTitle>
+                  <EmptyDescription>{t("noMatches.description")}</EmptyDescription>
+                </EmptyHeader>
+              </Empty>
+            )
+          ) : browse === "albums" ? (
+            albumItems.length === 0 ? (
+              <Empty className="rounded-4xl bg-surface-container-low py-14">
+                <EmptyHeader>
+                  <EmptyMedia variant="icon" className="size-14 rounded-2xl">
+                    <Icon name="search_off" size={28} />
+                  </EmptyMedia>
+                  <EmptyTitle>{t("noMatches.title")}</EmptyTitle>
+                  <EmptyDescription>{t("noMatches.description")}</EmptyDescription>
+                </EmptyHeader>
+                <EmptyContent>
+                  <Button variant="tonal" onClick={clearFilters}>
+                    <Icon name="filter_alt_off" />
+                    {t("noMatches.clearFilters")}
+                  </Button>
+                </EmptyContent>
+              </Empty>
+            ) : (
+              <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6">
+                {albumItems.map((group) => (
+                  <CollectionCard
+                    key={group.key}
+                    title={group.name}
+                    subtitle={`${group.artist} • ${t("collection.albumMeta", {
+                      count: group.tracks.length,
+                      duration: formatTotalDuration(group.duration),
+                    })}`}
+                    coverTrack={group.coverTrack}
+                    kicker="album"
+                    openLabel={t("collection.openAlbum", { name: group.name })}
+                    playLabel={t("collection.playAlbum", { name: group.name })}
+                    onOpen={() => setSelection({ kind: "album", key: group.key })}
+                    onPlay={() => playCollection(group)}
+                  />
+                ))}
+              </div>
+            )
+          ) : browse === "artists" ? (
+            artistItems.length === 0 ? (
+              <Empty className="rounded-4xl bg-surface-container-low py-14">
+                <EmptyHeader>
+                  <EmptyMedia variant="icon" className="size-14 rounded-2xl">
+                    <Icon name="search_off" size={28} />
+                  </EmptyMedia>
+                  <EmptyTitle>{t("noMatches.title")}</EmptyTitle>
+                  <EmptyDescription>{t("noMatches.description")}</EmptyDescription>
+                </EmptyHeader>
+                <EmptyContent>
+                  <Button variant="tonal" onClick={clearFilters}>
+                    <Icon name="filter_alt_off" />
+                    {t("noMatches.clearFilters")}
+                  </Button>
+                </EmptyContent>
+              </Empty>
+            ) : (
+              <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6">
+                {artistItems.map((group) => (
+                  <CollectionCard
+                    key={group.key}
+                    title={group.name}
+                    subtitle={t("collection.artistMeta", {
+                      count: group.albumCount,
+                      tracks: group.tracks.length,
+                    })}
+                    coverTrack={group.coverTrack}
+                    kicker="artist"
+                    openLabel={t("collection.openArtist", { name: group.name })}
+                    playLabel={t("collection.playArtist", { name: group.name })}
+                    onOpen={() => setSelection({ kind: "artist", key: group.key })}
+                    onPlay={() => playCollection(group)}
+                  />
+                ))}
+              </div>
+            )
+          ) : selectedPlaylist && playlistTracks.length === 0 ? (
             <Empty className="rounded-4xl bg-surface-container-low py-14">
               <EmptyHeader>
                 <EmptyMedia variant="icon" className="size-14 rounded-2xl">
@@ -419,7 +759,7 @@ export function MusicPage() {
               </EmptyContent>
             </Empty>
           ) : (
-            <VirtualTrackGrid tracks={filteredTracks} playlistId={selectedPlaylist?.id} />
+            renderTracks(filteredTracks, selectedPlaylist?.id)
           )}
         </>
       )}

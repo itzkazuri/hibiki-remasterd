@@ -888,6 +888,40 @@
   display: none;
 }
 
+/* ---------- motion: off ---------- */
+
+[data-motion="off"] {
+  --md-sys-motion-spring-fast-spatial: linear;
+  --md-sys-motion-spring-default-spatial: linear;
+  --md-sys-motion-spring-slow-spatial: linear;
+  --md-sys-motion-spring-fast-effects: linear;
+  --md-sys-motion-spring-default-effects: linear;
+  --md-sys-motion-spring-slow-effects: linear;
+  --md-sys-motion-spring-fast-spatial-duration: 0ms;
+  --md-sys-motion-spring-default-spatial-duration: 0ms;
+  --md-sys-motion-spring-slow-spatial-duration: 0ms;
+  --md-sys-motion-spring-fast-effects-duration: 0ms;
+  --md-sys-motion-spring-default-effects-duration: 0ms;
+  --md-sys-motion-spring-slow-effects-duration: 0ms;
+}
+
+[data-motion="off"] *,
+[data-motion="off"] *::before,
+[data-motion="off"] *::after {
+  transition: none !important;
+  animation: none !important;
+  scroll-behavior: auto !important;
+}
+
+/* Static standard progress bars when motion is disabled. */
+[data-motion="off"] .m3-progress-bar-1 {
+  left: 18% !important;
+  width: 42% !important;
+}
+[data-motion="off"] .m3-progress-bar-2 {
+  display: none !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
