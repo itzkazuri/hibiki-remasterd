@@ -90,6 +90,9 @@ struct Engine {
     /// Monotonic id for the latest play request so a slow open from an older
     /// request can be discarded instead of overriding the newer track.
     request_seq: u64,
+    /// Set during application shutdown so queued play requests cannot start
+    /// audio again after the output device has been released.
+    closed: bool,
 }
 
 impl Engine {
@@ -121,7 +124,13 @@ impl Engine {
     fn resume(&mut self, position: Option<f64>) {
         use std::sync::atomic::Ordering;
         if let Some(position) = position {
-            self.seek_inner(position);
+            // Resuming a paused session usually passes back the exact pause
+            // position; only seek when there is a meaningful difference so
+            // normal resume does not reopen the decoder.
+            let current = self.status().position;
+            if !current.is_finite() || (position - current).abs() > 1.0 {
+                self.seek_inner(position);
+            }
         }
         if let Some(session) = &self.session {
             session.shared.paused.store(false, Ordering::Release);
@@ -246,6 +255,15 @@ impl Engine {
         self.stop_current();
     }
 
+    fn shutdown(&mut self) {
+        self.closed = true;
+        self.request_seq = self.request_seq.wrapping_add(1);
+        self.stop_current();
+        // Dropping the sink closes the OS output device immediately, so audio
+        // cannot outlive the window/process even if a decode thread is blocked.
+        self.sink = None;
+    }
+
     fn status(&self) -> PlaybackStatus {
         let Some(session) = &self.session else {
             return PlaybackStatus {
@@ -273,7 +291,7 @@ impl Engine {
 
 impl Drop for Engine {
     fn drop(&mut self) {
-        self.stop_current();
+        self.shutdown();
     }
 }
 
@@ -303,6 +321,7 @@ impl PlaybackState {
                 volume: 0.8,
                 muted: false,
                 request_seq: 0,
+                closed: false,
             })),
         }
     }
@@ -321,6 +340,9 @@ impl PlaybackState {
     ) -> AppResult<PlaybackStatus> {
         let (seq, source) = {
             let mut engine = self.lock();
+            if engine.closed {
+                return Ok(engine.status());
+            }
             if engine.same_active(track_id) {
                 engine.resume(position);
                 return Ok(engine.status());
@@ -336,11 +358,16 @@ impl PlaybackState {
         // stay responsive while a remote stream negotiates its first request.
         let prepared = DecodedSession::open(source);
         let mut engine = self.lock();
-        if engine.request_seq != seq {
+        if engine.request_seq != seq || engine.closed {
             return Ok(engine.status());
         }
         let decoded = prepared?;
         engine.install(track_id, position, decoded)
+    }
+
+    /// Stops playback and releases the audio device on window/app shutdown.
+    pub fn shutdown(&self) {
+        self.lock().shutdown();
     }
 }
 

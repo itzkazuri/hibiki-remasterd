@@ -40,7 +40,8 @@
     "downloaded": "ダウンロード済み：{{path}}",
     "downloadAria": "「{{title}}」を {{folder}} にダウンロード（最高品質）",
     "folder": "ミュージック/Hibiki",
-    "success": "「{{title}}」（{{artist}} / {{album}}）を {{path}} に保存しました"
+    "success": "「{{title}}」（{{artist}} / {{album}}）を {{path}} に保存しました",
+    "duplicate": "「{{title}}」はすでに {{path}} にダウンロードされています。重複ファイルは作成されませんでした。"
   },
   "mood": {
     "eyebrow": "ムード",

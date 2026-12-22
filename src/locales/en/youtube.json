@@ -42,7 +42,8 @@
     "downloaded": "Already downloaded to {{path}}",
     "downloadAria": "Download “{{title}}” to {{folder}} (best quality)",
     "folder": "Music/Hibiki",
-    "success": "“{{title}}” by {{artist}} ({{album}}) saved to {{path}}"
+    "success": "“{{title}}” by {{artist}} ({{album}}) saved to {{path}}",
+    "duplicate": "“{{title}}” is already downloaded at {{path}}. No duplicate file was created."
   },
   "mood": {
     "eyebrow": "Moods",

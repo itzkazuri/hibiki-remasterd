@@ -40,7 +40,8 @@
     "downloaded": "Sudah diunduh ke {{path}}",
     "downloadAria": "Unduh “{{title}}” ke {{folder}} (kualitas terbaik)",
     "folder": "Musik/Hibiki",
-    "success": "“{{title}}” oleh {{artist}} ({{album}}) tersimpan di {{path}}"
+    "success": "“{{title}}” oleh {{artist}} ({{album}}) tersimpan di {{path}}",
+    "duplicate": "“{{title}}” sudah diunduh di {{path}}. Tidak ada file duplikat yang dibuat."
   },
   "mood": {
     "eyebrow": "Suasana",

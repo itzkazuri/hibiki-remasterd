@@ -251,6 +251,28 @@ pub struct YtDownloadResult {
     pub album: String,
     pub year: Option<String>,
     pub duration: Option<f64>,
+    #[serde(default)]
+    pub duplicate: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct YtDownloadedSong {
+    pub video_id: String,
+    pub path: String,
+    pub file_name: String,
+    #[serde(default)]
+    pub title: String,
+    #[serde(default)]
+    pub artist: String,
+    #[serde(default)]
+    pub album: String,
+    #[serde(default)]
+    pub year: Option<String>,
+    #[serde(default)]
+    pub duration: Option<f64>,
+    #[serde(default)]
+    pub downloaded_at: i64,
 }
 
 impl YtMusicService {
@@ -769,6 +791,23 @@ pub async fn ytmusic_download_song(
     )?;
     serde_json::from_value(val)
         .map_err(|e| AppError::InvalidInput(format!("Format hasil unduhan tidak valid: {e}")))
+}
+
+/// Lists songs already downloaded from YouTube Music so the UI can restore
+/// their downloaded state after an app restart.
+#[tauri::command]
+pub async fn ytmusic_list_downloads(
+    state: tauri::State<'_, YtMusicService>,
+) -> AppResult<Vec<YtDownloadedSong>> {
+    let directory = download_root();
+    let directory_text = directory.to_string_lossy().into_owned();
+    let val = state.call(
+        "list_downloads",
+        json!({ "outputDir": directory_text }),
+    )?;
+    let songs = val.get("songs").cloned().unwrap_or_else(|| json!([]));
+    serde_json::from_value(songs)
+        .map_err(|e| AppError::InvalidInput(format!("Format daftar unduhan tidak valid: {e}")))
 }
 
 #[cfg(test)]

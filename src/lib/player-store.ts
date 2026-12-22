@@ -69,6 +69,15 @@ let coverRequestId = 0;
 let sourceRequestId = 0;
 let loadedTrackId: string | null = null;
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
+let pendingAudioSeek: number | null = null;
+let shutdownHooksInstalled = false;
+let resumeFlushTimer: ReturnType<typeof setInterval> | undefined;
+
+const RESUME_POSITIONS_SETTING = "player_resume_positions";
+const MAX_RESUME_POSITIONS = 400;
+let resumePositions: Record<string, number> = {};
+let resumePersistChain: Promise<void> = Promise.resolve();
+let resumePersistTimer: ReturnType<typeof setTimeout> | undefined;
 
 type NativePlaybackStatus = {
   trackId: string | null;
@@ -273,6 +282,136 @@ function persistPreferences() {
   }, 300);
 }
 
+function parseResumePositions(raw: string | null): Record<string, number> {
+  if (!raw) return {};
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+    const positions: Record<string, number> = {};
+    for (const [trackId, value] of Object.entries(parsed as Record<string, unknown>)) {
+      if (
+        !trackId ||
+        typeof value !== "number" ||
+        !Number.isFinite(value) ||
+        value < 0.5
+      ) {
+        continue;
+      }
+      positions[trackId] = Math.round(value * 10) / 10;
+    }
+    return positions;
+  } catch {
+    return {};
+  }
+}
+
+function persistResumePositions() {
+  const snapshot = JSON.stringify(resumePositions);
+  resumePersistChain = resumePersistChain
+    .catch(() => undefined)
+    .then(() => setSetting(RESUME_POSITIONS_SETTING, snapshot))
+    .catch(() => undefined);
+}
+
+function scheduleResumePositionsPersist() {
+  if (resumePersistTimer) clearTimeout(resumePersistTimer);
+  resumePersistTimer = setTimeout(() => {
+    resumePersistTimer = undefined;
+    persistResumePositions();
+  }, 250);
+}
+
+function flushResumePositions() {
+  if (resumePersistTimer) {
+    clearTimeout(resumePersistTimer);
+    resumePersistTimer = undefined;
+  }
+  persistResumePositions();
+}
+
+function clearResumePosition(trackId: string) {
+  if (!trackId || !(trackId in resumePositions)) return;
+  delete resumePositions[trackId];
+  scheduleResumePositionsPersist();
+}
+
+function setResumePosition(trackId: string, seconds: number) {
+  if (!trackId) return;
+  if (!Number.isFinite(seconds) || seconds < 0.5) {
+    clearResumePosition(trackId);
+    return;
+  }
+  const rounded = Math.round(seconds * 10) / 10;
+  if (resumePositions[trackId] === rounded) return;
+  // Re-insert so the object's key order doubles as recency for pruning.
+  delete resumePositions[trackId];
+  resumePositions[trackId] = rounded;
+  const keys = Object.keys(resumePositions);
+  if (keys.length > MAX_RESUME_POSITIONS) {
+    for (const key of keys.slice(0, keys.length - MAX_RESUME_POSITIONS)) {
+      delete resumePositions[key];
+    }
+  }
+  scheduleResumePositionsPersist();
+}
+
+function getResumePosition(trackId: string, duration = 0): number {
+  const raw = resumePositions[trackId];
+  if (typeof raw !== "number" || !Number.isFinite(raw) || raw < 0.5) return 0;
+  if (duration > 0) return clamp(raw, 0, Math.max(0, duration - 0.25));
+  return raw;
+}
+
+/** Saves the current playhead for pause/exit and periodic crash recovery. */
+function rememberCurrentPosition() {
+  const state = usePlayerStore.getState();
+  if (!state.current) return;
+  const duration = state.duration > 0 ? state.duration : state.current.duration;
+  if (!Number.isFinite(state.currentTime) || state.currentTime < 0.5) return;
+  // A finished track has already been cleared and must restart from zero.
+  if (duration > 0 && state.currentTime >= duration - 0.25) return;
+  setResumePosition(state.current.id, state.currentTime);
+}
+
+function ensureResumeFlushTimer() {
+  if (resumeFlushTimer) return;
+  resumeFlushTimer = setInterval(() => {
+    const state = usePlayerStore.getState();
+    if (!state.isPlaying || !state.current) return;
+    if (!Number.isFinite(state.currentTime) || state.currentTime < 0.5) return;
+    setResumePosition(state.current.id, state.currentTime);
+  }, 5000);
+}
+
+function cleanupPlaybackForExit() {
+  rememberCurrentPosition();
+  flushResumePositions();
+  if (midiPlayer) {
+    midiPlayer.pause();
+    midiPlayer.dispose();
+    midiPlayer = null;
+  }
+  if (audio) {
+    audio.pause();
+    audio.removeAttribute("src");
+    loadedTrackId = null;
+  }
+  nativePlaying = false;
+  nativeEndedTrackId = null;
+  if (USE_NATIVE_AUDIO) {
+    void invoke("playback_stop").catch(() => {
+      // The Rust exit hook also shuts down the native engine.
+    });
+  }
+}
+
+function installShutdownHooks() {
+  if (shutdownHooksInstalled || typeof window === "undefined") return;
+  shutdownHooksInstalled = true;
+  window.addEventListener("pagehide", cleanupPlaybackForExit);
+  window.addEventListener("beforeunload", cleanupPlaybackForExit);
+}
+
 function updateMediaSession() {
   if (!WEB_MEDIA_SESSION_ENABLED || !("mediaSession" in navigator)) return;
   const { current, cover } = usePlayerStore.getState();
@@ -351,7 +490,30 @@ function ensureAudio() {
     const duration = Number.isFinite(element.duration)
       ? element.duration
       : (state().current?.duration ?? 0);
-    usePlayerStore.setState({ duration, loading: false });
+    const pendingSeek = pendingAudioSeek;
+    pendingAudioSeek = null;
+    let restoredPosition = 0;
+    if (
+      pendingSeek !== null &&
+      pendingSeek > 0 &&
+      state().current?.id === loadedTrackId
+    ) {
+      const target =
+        Number.isFinite(element.duration) && element.duration > 0
+          ? clamp(pendingSeek, 0, element.duration)
+          : pendingSeek;
+      try {
+        element.currentTime = target;
+        restoredPosition = target;
+      } catch {
+        // Seeking before metadata is ready may fail; playback starts normally.
+      }
+    }
+    usePlayerStore.setState(
+      restoredPosition > 0
+        ? { duration, loading: false, currentTime: restoredPosition }
+        : { duration, loading: false },
+    );
     updatePositionState();
   });
 
@@ -382,7 +544,12 @@ function ensureAudio() {
   element.addEventListener("pause", () => {
     usePlayerStore.setState({ isPlaying: false, loading: false });
     const active = usePlayerStore.getState().current;
-    if (active && loadedTrackId === active.id) stopStatsClock(true);
+    if (active && loadedTrackId === active.id) {
+      stopStatsClock(true);
+      if (!element.ended && Number.isFinite(element.currentTime)) {
+        setResumePosition(active.id, element.currentTime);
+      }
+    }
     if (WEB_MEDIA_SESSION_ENABLED && "mediaSession" in navigator) {
       try {
         navigator.mediaSession.playbackState = "paused";
@@ -501,6 +668,7 @@ async function loadAudioSource(track: Track): Promise<boolean> {
   const requestId = ++sourceRequestId;
 
   if (isMidi) {
+    pendingAudioSeek = null;
     if (audio) {
       audio.pause();
       audio.removeAttribute("src");
@@ -559,6 +727,7 @@ async function loadAudioSource(track: Track): Promise<boolean> {
   const element = ensureAudio();
   if (loadedTrackId === track.id && element.getAttribute("src")) return true;
 
+  pendingAudioSeek = null;
   element.pause();
 
   const resolved = await resolveTrackUrl(track);
@@ -582,7 +751,9 @@ async function loadAudioSource(track: Track): Promise<boolean> {
   return true;
 }
 
-async function startPlayback(track: Track) {
+async function startPlayback(track: Track, startAt = 0) {
+  const startPosition =
+    Number.isFinite(startAt) && startAt > 0 ? startAt : 0;
   usePlayerStore.setState({ isPlaying: true, loading: true, error: null });
 
   let ready: boolean;
@@ -613,7 +784,15 @@ async function startPlayback(track: Track) {
 
   if (activeEngine === "midi") {
     try {
-      await ensureMidiPlayer().play();
+      const player = ensureMidiPlayer();
+      if (startPosition > 0 && loadedTrackId === track.id) {
+        if (Math.abs(player.getCurrentTime() - startPosition) > 0.05) {
+          player.seek(startPosition);
+        }
+        usePlayerStore.setState({ currentTime: startPosition });
+        syncMediaControls();
+      }
+      await player.play();
       if (usePlayerStore.getState().current?.id !== track.id) return;
       usePlayerStore.setState({ isPlaying: true, loading: false, error: null, errorDetail: null });
       handleStatsPlaying();
@@ -633,7 +812,7 @@ async function startPlayback(track: Track) {
     try {
       const status = await invoke<NativePlaybackStatus>("playback_play", {
         trackId: track.id,
-        position: null,
+        position: startPosition > 0 ? startPosition : null,
       });
       if (usePlayerStore.getState().current?.id !== track.id) return;
       if (Number.isFinite(status.duration) && status.duration > 0) {
@@ -642,6 +821,9 @@ async function startPlayback(track: Track) {
       nativePlaying = !status.ended && !status.error;
       nativeEndedTrackId = null;
       usePlayerStore.setState({
+        currentTime: Number.isFinite(status.position)
+          ? Math.max(0, status.position)
+          : startPosition,
         isPlaying: true,
         loading: false,
         error: null,
@@ -680,6 +862,23 @@ async function startPlayback(track: Track) {
       error: String(error),
     });
     return;
+  }
+
+  if (startPosition > 0) {
+    pendingAudioSeek = startPosition;
+    if (element.readyState >= 1) {
+      const target =
+        Number.isFinite(element.duration) && element.duration > 0
+          ? clamp(startPosition, 0, element.duration)
+          : startPosition;
+      try {
+        element.currentTime = target;
+        pendingAudioSeek = null;
+        usePlayerStore.setState({ currentTime: target });
+      } catch {
+        // Keep pendingAudioSeek so loadedmetadata retries the restore.
+      }
+    }
   }
 
   try {
@@ -734,11 +933,12 @@ function loadTrack(track: Track, index: number, queue: Track[]) {
     track.source === "youtube"
       ? (track.thumbnail ?? null)
       : resolveLocalCover(track, requestId);
+  const resumePosition = getResumePosition(track.id, track.duration);
   usePlayerStore.setState({
     current: track,
     queue,
     index,
-    currentTime: 0,
+    currentTime: resumePosition,
     duration: track.duration,
     cover,
     error: null,
@@ -746,7 +946,7 @@ function loadTrack(track: Track, index: number, queue: Track[]) {
   });
   updateMediaSession();
 
-  startPlayback(track);
+  startPlayback(track, resumePosition);
 }
 
 function pickRandomIndex(length: number, currentIndex: number) {
@@ -762,6 +962,9 @@ function handleTrackEnded() {
   const state = usePlayerStore.getState();
   if (!state.current) return;
 
+  // A finished song should start from the beginning next time it is played.
+  clearResumePosition(state.current.id);
+
   if (state.repeat === "one") {
     if (activeEngine === "midi" && midiPlayer) {
       midiPlayer.seek(0);
@@ -770,7 +973,8 @@ function handleTrackEnded() {
     } else if (audio) {
       audio.currentTime = 0;
     }
-    startPlayback(state.current);
+    usePlayerStore.setState({ currentTime: 0 });
+    startPlayback(state.current, 0);
     return;
   }
 
@@ -818,12 +1022,15 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     if (get().initialized) return;
     set({ initialized: true });
     try {
-      const [savedVolume, savedShuffle, savedRepeat, lastPlayed] = await Promise.all([
-        getSetting("player_volume"),
-        getSetting("player_shuffle"),
-        getSetting("player_repeat"),
-        fetchLastPlayedTrack(),
-      ]);
+      const [savedVolume, savedShuffle, savedRepeat, lastPlayed, savedResumePositions] =
+        await Promise.all([
+          getSetting("player_volume"),
+          getSetting("player_shuffle"),
+          getSetting("player_repeat"),
+          fetchLastPlayedTrack(),
+          getSetting(RESUME_POSITIONS_SETTING),
+        ]);
+      resumePositions = parseResumePositions(savedResumePositions);
       const parsedVolume = savedVolume === null ? Number.NaN : Number(savedVolume);
       const volume = Number.isFinite(parsedVolume) ? clamp(parsedVolume, 0, 1) : get().volume;
       const shuffle = savedShuffle === null ? get().shuffle : savedShuffle === "true";
@@ -854,7 +1061,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
             current: track,
             queue: [track],
             index: 0,
-            currentTime: 0,
+            currentTime: getResumePosition(track.id, track.duration),
             duration: track.duration,
             isPlaying: false,
             cover,
@@ -867,6 +1074,8 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     } catch {
       // Keep defaults when preferences cannot be read.
     }
+    ensureResumeFlushTimer();
+    installShutdownHooks();
     setupMediaSession();
     suppressWebKitMpris();
     setupMediaControls(usePlayerStore);
@@ -888,6 +1097,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       return;
     }
 
+    if (existing.current) rememberCurrentPosition();
     loadTrack(track, nextIndex, nextQueue);
   },
 
@@ -895,28 +1105,47 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     const state = get();
     if (!state.current) return;
 
+    const duration = state.duration > 0 ? state.duration : state.current.duration;
+    const startAt = getResumePosition(state.current.id, duration);
+
     if (activeEngine === "midi" && loadedTrackId === state.current.id && midiPlayer) {
       if (state.isPlaying) {
+        const position = midiPlayer.getCurrentTime();
         midiPlayer.pause();
         stopStatsClock(true);
-        set({ isPlaying: false, loading: false });
+        set({ isPlaying: false, loading: false, currentTime: position });
+        setResumePosition(state.current.id, position);
+        syncMediaControls();
         return;
       }
-      startPlayback(state.current);
+      startPlayback(state.current, startAt);
       return;
     }
 
     if (USE_NATIVE_AUDIO && activeEngine === "audio") {
       if (state.isPlaying) {
+        const trackId = state.current.id;
         nativePlaying = false;
         stopStatsClock(true);
         set({ isPlaying: false, loading: false });
-        void invoke("playback_pause").catch(() => {
-          // Pausing is best-effort if the engine already stopped.
-        });
+        setResumePosition(trackId, state.currentTime);
+        void invoke<NativePlaybackStatus>("playback_pause")
+          .then((status) => {
+            const latest = usePlayerStore.getState();
+            if (latest.current?.id !== trackId || latest.isPlaying) return;
+            if (!Number.isFinite(status.position)) return;
+            usePlayerStore.setState({
+              currentTime: Math.max(0, status.position),
+            });
+            setResumePosition(trackId, status.position);
+            syncMediaControls();
+          })
+          .catch(() => {
+            // Pausing is best-effort if the engine already stopped.
+          });
         return;
       }
-      startPlayback(state.current);
+      startPlayback(state.current, startAt);
       return;
     }
 
@@ -929,22 +1158,29 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     }
 
     if (state.isPlaying) {
+      const position = Number.isFinite(element.currentTime)
+        ? element.currentTime
+        : state.currentTime;
       element.pause();
-      set({ isPlaying: false, loading: false });
+      set({ isPlaying: false, loading: false, currentTime: position });
+      setResumePosition(state.current.id, position);
+      syncMediaControls();
       return;
     }
 
     if (element.ended) {
       element.currentTime = 0;
       set({ currentTime: 0 });
+      clearResumePosition(state.current.id);
     }
-    startPlayback(state.current);
+    startPlayback(state.current, getResumePosition(state.current.id, duration));
   },
 
   next: () => {
     const state = get();
     if (!state.current || state.queue.length === 0) return;
 
+    rememberCurrentPosition();
     let nextIndex: number;
     if (state.shuffle) {
       nextIndex = pickRandomIndex(state.queue.length, state.index);
@@ -969,6 +1205,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     if (activeEngine === "midi" && midiPlayer && midiPlayer.getCurrentTime() > 3) {
       midiPlayer.seek(0);
       set({ currentTime: 0 });
+      clearResumePosition(state.current.id);
       syncMediaControls();
       return;
     }
@@ -986,10 +1223,12 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     if (activeEngine === "audio" && element && element.currentTime > 3) {
       element.currentTime = 0;
       set({ currentTime: 0 });
+      clearResumePosition(state.current.id);
       syncMediaControls();
       return;
     }
 
+    rememberCurrentPosition();
     let prevIndex: number;
     if (state.shuffle) {
       prevIndex = pickRandomIndex(state.queue.length, state.index);
@@ -1023,6 +1262,8 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       }
     }
     set({ currentTime: target });
+    if (target < 0.5) clearResumePosition(state.current.id);
+    else setResumePosition(state.current.id, target);
     syncMediaControls();
   },
 

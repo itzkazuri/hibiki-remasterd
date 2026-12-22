@@ -13,6 +13,7 @@ import {
   getYtMusicHome,
   getYtPlaylist,
   isYtPlayable,
+  listYtDownloads,
   searchYtMusic,
   ytItemToTrack,
   ytQueueFor,
@@ -24,7 +25,7 @@ import {
 } from "@/lib/ytmusic";
 
 export type YtNotice = {
-  kind: "success" | "error";
+  kind: "success" | "info" | "error";
   text: string;
   action?: "ffmpeg-settings";
 };
@@ -75,6 +76,26 @@ export function useYtMusic() {
   useEffect(() => {
     void loadInitial();
   }, [loadInitial]);
+
+  useEffect(() => {
+    if (!desktop) return;
+    let active = true;
+    void listYtDownloads()
+      .then((songs) => {
+        if (!active) return;
+        const restored: Record<string, string> = {};
+        for (const song of songs) {
+          if (song.videoId && song.path) restored[song.videoId] = song.path;
+        }
+        setDownloaded((previous) => ({ ...restored, ...previous }));
+      })
+      .catch(() => {
+        // The downloaded badges are best-effort; downloading still works.
+      });
+    return () => {
+      active = false;
+    };
+  }, [desktop]);
 
   useEffect(() => {
     const updateOnline = () => {
@@ -263,6 +284,16 @@ export function useYtMusic() {
     try {
       const res = await downloadYtSong(videoId);
       setDownloaded((prev) => ({ ...prev, [videoId]: res.path }));
+      if (res.duplicate) {
+        setNotice({
+          kind: "info",
+          text: translate("youtube:download.duplicate", {
+            title: res.title,
+            path: res.path,
+          }),
+        });
+        return;
+      }
       setNotice({
         kind: "success",
         text: translate("youtube:download.success", {

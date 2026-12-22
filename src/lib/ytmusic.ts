@@ -69,6 +69,19 @@ export type YtDownloadResult = {
   album: string;
   year?: string | null;
   duration?: number | null;
+  duplicate: boolean;
+};
+
+export type YtDownloadedSong = {
+  videoId: string;
+  path: string;
+  fileName: string;
+  title: string;
+  artist: string;
+  album: string;
+  year?: string | null;
+  duration?: number | null;
+  downloadedAt: number;
 };
 
 export function isYtPlayable(item: YtMusicItem): boolean {
@@ -188,4 +201,10 @@ export async function prepareYtStream(
 export async function downloadYtSong(videoId: string): Promise<YtDownloadResult> {
   requireTauri();
   return invoke<YtDownloadResult>("ytmusic_download_song", { videoId });
+}
+
+/** Lists songs already saved under `Musik/Hibiki` from previous sessions. */
+export async function listYtDownloads(): Promise<YtDownloadedSong[]> {
+  requireTauri();
+  return invoke<YtDownloadedSong[]>("ytmusic_list_downloads");
 }

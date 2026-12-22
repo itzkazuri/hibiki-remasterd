@@ -18,6 +18,7 @@ import sys
 import tempfile
 import time
 import traceback
+import unicodedata
 from collections import OrderedDict
 from pathlib import Path
 from typing import Any
@@ -34,6 +35,12 @@ BROWSER_USER_AGENT = (
 VIDEO_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,32}$")
 INVALID_FILENAME_CHARS = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 THUMBNAIL_SIZE_RE = re.compile(r"=w\d+-h\d+")
+_DOWNLOAD_INDEX_FILE = ".hibiki-downloads.json"
+_DOWNLOAD_INDEX_VERSION = 1
+_DOWNLOAD_AUDIO_SUFFIXES = {
+    ".m4a", ".mp3", ".aac", ".flac", ".wav", ".ogg", ".oga", ".opus", ".webm",
+}
+_DUPLICATE_DURATION_TOLERANCE = 5.0
 
 _STREAM_CACHE_TTL_SECONDS = 20 * 60
 _MAX_STREAM_CACHE_ENTRIES = 64
@@ -623,6 +630,191 @@ def _unique_output_path(directory: Path, stem: str, suffix: str = ".m4a") -> Pat
     return candidate
 
 
+def _normalize_match_text(value: Any) -> str:
+    if value is None:
+        return ""
+    text = unicodedata.normalize("NFKC", str(value)).casefold()
+    return " ".join("".join(ch if ch.isalnum() else " " for ch in text).split())
+
+
+def _as_duration(value: Any) -> float | None:
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return number if number >= 0 else None
+
+
+def _durations_close(left: Any, right: Any) -> bool:
+    a = _as_duration(left)
+    b = _as_duration(right)
+    if a is None or b is None:
+        return True
+    return abs(a - b) <= _DUPLICATE_DURATION_TOLERANCE
+
+
+def _load_download_index(directory: Path) -> dict[str, dict[str, Any]]:
+    index_path = directory / _DOWNLOAD_INDEX_FILE
+    try:
+        raw = json.loads(index_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    downloads = raw.get("downloads") if isinstance(raw, dict) else None
+    if not isinstance(downloads, dict):
+        return {}
+    entries: dict[str, dict[str, Any]] = {}
+    for video_id, entry in downloads.items():
+        if not isinstance(entry, dict):
+            continue
+        file_name = entry.get("fileName")
+        raw_path = entry.get("path")
+        candidate: Path | None = None
+        if isinstance(raw_path, str) and raw_path:
+            candidate = Path(raw_path).expanduser()
+            if not candidate.is_absolute():
+                candidate = directory / candidate
+        if (candidate is None or not candidate.is_file()) and isinstance(file_name, str) and file_name:
+            local = directory / file_name
+            candidate = local if local.is_file() else None
+        if candidate is None or not candidate.is_file():
+            continue
+        cleaned = dict(entry)
+        cleaned["videoId"] = str(entry.get("videoId") or video_id)
+        cleaned["path"] = str(candidate)
+        cleaned["fileName"] = candidate.name
+        entries[str(video_id)] = cleaned
+    return entries
+
+
+def _save_download_index(directory: Path, entries: dict[str, dict[str, Any]]) -> None:
+    target = directory / _DOWNLOAD_INDEX_FILE
+    temp = directory / f"{_DOWNLOAD_INDEX_FILE}.tmp"
+    try:
+        temp.write_text(
+            json.dumps(
+                {"version": _DOWNLOAD_INDEX_VERSION, "downloads": entries},
+                ensure_ascii=False,
+                indent=2,
+            ),
+            encoding="utf-8",
+        )
+        temp.replace(target)
+    except OSError as exc:
+        _log(f"gagal menyimpan indeks unduhan: {exc}")
+
+
+def _download_entry_matches(
+    entry: dict[str, Any],
+    video_id: str,
+    title_key: str,
+    artist_key: str,
+    duration: Any,
+) -> bool:
+    if str(entry.get("videoId") or "") == video_id:
+        return True
+    if not title_key or not artist_key:
+        return False
+    if _normalize_match_text(entry.get("title")) != title_key:
+        return False
+    if _normalize_match_text(entry.get("artist")) != artist_key:
+        return False
+    return _durations_close(entry.get("duration"), duration)
+
+
+def _find_existing_download(
+    directory: Path,
+    entries: dict[str, dict[str, Any]],
+    video_id: str,
+    title: str,
+    artist: str,
+    album: str,
+    year: Any,
+    duration: Any,
+) -> dict[str, Any] | None:
+    title_key = _normalize_match_text(title)
+    artist_key = _normalize_match_text(artist)
+    for entry in entries.values():
+        if _download_entry_matches(entry, video_id, title_key, artist_key, duration):
+            return entry
+
+    # Older downloads predate the index file. Their filenames follow the same
+    # "Artist - Title.m4a" / "Title.m4a" convention, so match those too.
+    expected_stems = set()
+    if artist_key and artist_key != _normalize_match_text("YouTube Music"):
+        expected_stems.add(
+            _normalize_match_text(_sanitize_filename(f"{artist} - {title}"))
+        )
+    expected_stems.add(_normalize_match_text(_sanitize_filename(title)))
+    expected_stems.discard("")
+    if not expected_stems:
+        return None
+
+    known_paths: set[Path] = set()
+    for entry in entries.values():
+        raw = entry.get("path")
+        if isinstance(raw, str) and raw:
+            try:
+                known_paths.add(Path(raw).resolve())
+            except OSError:
+                pass
+    try:
+        files = sorted(directory.iterdir())
+    except OSError:
+        return None
+    for path in files:
+        if (
+            not path.is_file()
+            or path.name.startswith(".")
+            or path.suffix.lower() not in _DOWNLOAD_AUDIO_SUFFIXES
+        ):
+            continue
+        try:
+            if path.resolve() in known_paths:
+                continue
+        except OSError:
+            continue
+        stem = re.sub(r"\s*\(\d+\)$", "", path.stem)
+        if _normalize_match_text(stem) not in expected_stems:
+            continue
+        try:
+            downloaded_at = int(path.stat().st_mtime * 1000)
+        except OSError:
+            downloaded_at = 0
+        entry = {
+            "videoId": video_id,
+            "path": str(path),
+            "fileName": path.name,
+            "title": title,
+            "artist": artist,
+            "album": album,
+            "year": year,
+            "duration": duration,
+            "downloadedAt": downloaded_at,
+        }
+        entries[video_id] = entry
+        return entry
+    return None
+
+
+def _handle_list_downloads(params: dict[str, Any]) -> dict[str, Any]:
+    raw_dir = str(params.get("outputDir") or "").strip()
+    if not raw_dir:
+        return {"songs": []}
+    out_dir = Path(raw_dir).expanduser()
+    if not out_dir.is_absolute() or not out_dir.is_dir():
+        return {"songs": []}
+    entries = _load_download_index(out_dir)
+
+    def downloaded_at(item: dict[str, Any]) -> int:
+        try:
+            return int(item.get("downloadedAt") or 0)
+        except (TypeError, ValueError):
+            return 0
+
+    songs = sorted(entries.values(), key=downloaded_at, reverse=True)
+    return {"songs": songs}
+
+
 def _upgrade_thumbnail_url(url: str | None) -> str | None:
     if not url:
         return None
@@ -789,10 +981,6 @@ def _run_ffmpeg(
 
 def _handle_download_song(params: dict[str, Any]) -> dict[str, Any]:
     video_id = _require_video_id(params.get("videoId"))
-    ffmpeg_path_value = str(params.get("ffmpegPath") or "").strip()
-    ffmpeg_path = ffmpeg_path_value if ffmpeg_path_value and Path(ffmpeg_path_value).is_file() else shutil.which("ffmpeg")
-    if not ffmpeg_path:
-        raise ValueError("ffmpeg tidak ditemukan. Pasang ffmpeg agar lagu bisa diproses.")
     raw_dir = str(params.get("outputDir") or "").strip()
     if not raw_dir:
         raise ValueError("Folder tujuan unduhan tidak tersedia.")
@@ -806,6 +994,29 @@ def _handle_download_song(params: dict[str, Any]) -> dict[str, Any]:
     if not out_dir.is_dir():
         raise ValueError("Folder tujuan unduhan tidak valid.")
 
+    # The index lets an already-downloaded video be detected instantly, even
+    # before metadata/network or ffmpeg availability is checked.
+    entries = _load_download_index(out_dir)
+    exact = entries.get(video_id)
+    if exact is not None and str(exact.get("videoId") or video_id) == video_id:
+        existing_path = Path(exact["path"])
+        _log(f"duplikat: {video_id} -> {existing_path.name}")
+        return {
+            "path": str(existing_path),
+            "fileName": existing_path.name,
+            "title": str(exact.get("title") or video_id),
+            "artist": str(exact.get("artist") or "YouTube Music"),
+            "album": str(exact.get("album") or "YouTube Music"),
+            "year": exact.get("year"),
+            "duration": exact.get("duration"),
+            "duplicate": True,
+        }
+
+    ffmpeg_path_value = str(params.get("ffmpegPath") or "").strip()
+    ffmpeg_path = ffmpeg_path_value if ffmpeg_path_value and Path(ffmpeg_path_value).is_file() else shutil.which("ffmpeg")
+    if not ffmpeg_path:
+        raise ValueError("ffmpeg tidak ditemukan. Pasang ffmpeg agar lagu bisa diproses.")
+
     yt = _build_client()
     raw_meta = _collect_song_metadata(yt, video_id)
     title = str(raw_meta.get("title") or "").strip() or video_id
@@ -814,6 +1025,40 @@ def _handle_download_song(params: dict[str, Any]) -> dict[str, Any]:
     year = raw_meta.get("year")
     duration = raw_meta.get("duration")
     thumbnail = raw_meta.get("thumbnail")
+
+    existing = _find_existing_download(
+        out_dir, entries, video_id, title, artist, album, year, duration
+    )
+    if existing is not None:
+        existing_video_id = str(existing.get("videoId") or "")
+        if entries.get(video_id) is not existing or existing_video_id != video_id:
+            alias = dict(existing)
+            alias.update(
+                {
+                    "videoId": video_id,
+                    "title": title,
+                    "artist": artist,
+                    "album": album,
+                    "year": year,
+                    "duration": duration,
+                }
+            )
+            entries[video_id] = alias
+        # Persist even when the match came from a legacy file on disk so the
+        # next lookup is an instant index hit.
+        _save_download_index(out_dir, entries)
+        existing_path = Path(existing["path"])
+        _log(f"duplikat: {video_id} -> {existing_path.name}")
+        return {
+            "path": str(existing_path),
+            "fileName": existing_path.name,
+            "title": title,
+            "artist": artist,
+            "album": album,
+            "year": year,
+            "duration": duration,
+            "duplicate": True,
+        }
 
     with tempfile.TemporaryDirectory(prefix="hibiki-ytdl-") as tmp:
         tmp_dir = Path(tmp)
@@ -890,6 +1135,20 @@ def _handle_download_song(params: dict[str, Any]) -> dict[str, Any]:
         )
         _log(f"terunduh: {video_id} -> {final_path.name}")
 
+    entries = _load_download_index(out_dir)
+    entries[video_id] = {
+        "videoId": video_id,
+        "path": str(final_path),
+        "fileName": final_path.name,
+        "title": title,
+        "artist": artist,
+        "album": album,
+        "year": year,
+        "duration": duration,
+        "downloadedAt": int(time.time() * 1000),
+    }
+    _save_download_index(out_dir, entries)
+
     return {
         "path": str(final_path),
         "fileName": final_path.name,
@@ -898,6 +1157,7 @@ def _handle_download_song(params: dict[str, Any]) -> dict[str, Any]:
         "album": album,
         "year": year,
         "duration": duration,
+        "duplicate": False,
     }
 
 
@@ -911,6 +1171,7 @@ METHODS = {
     "get_album": _handle_get_album,
     "get_stream": _handle_get_stream,
     "download_song": _handle_download_song,
+    "list_downloads": _handle_list_downloads,
 }
 
 

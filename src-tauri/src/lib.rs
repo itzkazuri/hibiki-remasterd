@@ -37,7 +37,7 @@ fn open_devtools(webview: tauri::WebviewWindow) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let initial_opened_files = opened_files::startup_paths();
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
         .manage(opened_files::OpenedFilesState::new(initial_opened_files))
         .plugin(
             // The Tauri identifier ends with `.20`, which is not a valid D-Bus
@@ -60,6 +60,16 @@ pub fn run() {
         )
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
+        .on_window_event(|window, event| {
+            if matches!(
+                event,
+                tauri::WindowEvent::CloseRequested { .. } | tauri::WindowEvent::Destroyed
+            ) {
+                if let Some(playback) = window.try_state::<playback::PlaybackState>() {
+                    playback.shutdown();
+                }
+            }
+        })
         .setup(|app| {
             #[cfg(target_os = "windows")]
             if let Some(window) = app.get_webview_window("main") {
@@ -132,7 +142,18 @@ pub fn run() {
             ytmusic::ytmusic_get_album,
             ytmusic::ytmusic_stream_url,
             ytmusic::ytmusic_download_song,
+            ytmusic::ytmusic_list_downloads,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application");
+    app.run(|app_handle, event| {
+        if matches!(
+            event,
+            tauri::RunEvent::ExitRequested { .. } | tauri::RunEvent::Exit
+        ) {
+            if let Some(playback) = app_handle.try_state::<playback::PlaybackState>() {
+                playback.shutdown();
+            }
+        }
+    });
 }

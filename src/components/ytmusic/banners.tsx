@@ -42,11 +42,19 @@ export function YtNoticeBanner({
         "flex flex-wrap items-center gap-3 rounded-2xl px-4 py-3 text-body-medium",
         notice.kind === "error"
           ? "bg-error-container text-on-error-container"
-          : "bg-secondary-container text-on-secondary-container",
+          : notice.kind === "info"
+            ? "bg-surface-container-high text-on-surface"
+            : "bg-secondary-container text-on-secondary-container",
       )}
     >
       <Icon
-        name={notice.kind === "error" ? "error" : "check_circle"}
+        name={
+          notice.kind === "error"
+            ? "error"
+            : notice.kind === "info"
+              ? "info"
+              : "check_circle"
+        }
         className="shrink-0"
       />
       <p className="min-w-0 flex-1 break-words">{notice.text}</p>
