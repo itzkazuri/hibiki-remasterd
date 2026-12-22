@@ -37,5 +37,5 @@ jobs:
           path: |
             src-tauri/target/release/bundle/nsis/*.exe
             src-tauri/target/release/hibiki-20.exe
-            services/dist/hibiki-ytmusic-sidecar.exe
+            services/dist/ytpmusic.exe
           if-no-files-found: error

@@ -116,7 +116,7 @@ bun run tauri build --bundles nsis
 
 Tauri runs `build:tauri` before packaging. That command compiles
 `services/ytmusic_sidecar.py` and its Python dependencies into the standalone
-`hibiki-ytmusic-sidecar.exe`, embeds it into the Rust app executable during the
+`ytpmusic.exe`, embeds it into the Rust app executable during the
 Rust build, then builds the frontend. The installer is written
 under `src-tauri/target/release/bundle/nsis/` as an `.exe`. The app executable is
 under `src-tauri/target/release/hibiki-20.exe`.
@@ -181,7 +181,7 @@ gh workflow run windows-build.yml --ref "$(git branch --show-current)"
 RUN_ID="$(gh run list --workflow windows-build.yml --limit 1 --json databaseId --jq '.[0].databaseId')"
 gh run watch "$RUN_ID" --exit-status
 gh run download "$RUN_ID" --name hibiki-windows --dir dist/windows
-cp dist/windows/hibiki-ytmusic-sidecar.exe services/dist/
+cp dist/windows/ytpmusic.exe services/dist/
 ```
 
 Then cross-compile the Windows app and NSIS installer locally:

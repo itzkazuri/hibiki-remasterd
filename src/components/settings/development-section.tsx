@@ -38,7 +38,7 @@ export function DevelopmentSection() {
   const [toggleError, setToggleError] = useState<string | null>(null);
   const [devToolsError, setDevToolsError] = useState<string | null>(null);
   const [opening, setOpening] = useState(false);
-  const [version, setVersion] = useState("0.1.0");
+  const [version, setVersion] = useState("1.0.0");
   const [storagePath, setStoragePath] = useState<string | null>(null);
 
   useEffect(() => {

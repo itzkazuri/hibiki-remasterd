@@ -47,7 +47,7 @@ const LRCLIB_BASE_URL = "https://lrclib.net";
 // LRCLIB asks browser clients to identify themselves; User-Agent is forbidden
 // in browser fetch, so use the `Lrclib-Client` alternative header.
 const CLIENT_HEADER = "Lrclib-Client";
-const CLIENT_ID = "Hibiki v0.1.0";
+const CLIENT_ID = "Hibiki v1.0.0";
 const REQUEST_TIMEOUT_MS = 15_000;
 
 type LrclibRecord = {

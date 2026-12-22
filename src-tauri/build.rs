@@ -11,9 +11,9 @@ fn main() {
         .unwrap_or_else(|| manifest_dir.join("services"));
 
     let sidecar_name = if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
-        "hibiki-ytmusic-sidecar.exe"
+        "ytpmusic.exe"
     } else {
-        "hibiki-ytmusic-sidecar"
+        "ytpmusic"
     };
     let sidecar_path = services_dir.join("dist").join(sidecar_name);
     let embed_path = out_dir.join("embedded-sidecar.bin");

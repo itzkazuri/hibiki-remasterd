@@ -239,6 +239,20 @@
     "featureScan": "Scans local music folders and reads titles, artists, albums, covers, and durations.",
     "featurePlayer": "Music player at the bottom of the window with progress, seek, volume, shuffle, and repeat.",
     "featurePlaylists": "Playlists saved in local SQLite and fillable from any song card.",
-    "featureTheme": "Material 3 Expressive theme with a custom title bar on every desktop environment."
+    "featureTheme": "Material 3 Expressive theme with a custom title bar on every desktop environment.",
+    "sourceTitle": "Developer & source code",
+    "sourceDescription": "Hibiki is made by itzkazuri. Application source code and releases are published on GitHub.",
+    "authorLabel": "Developer",
+    "openGithubProfile": "GitHub profile",
+    "repositoryLabel": "Application source code",
+    "repositoryValue": "https://github.com/itzkazuri/hibiki-remasterd",
+    "openRepository": "Open repository",
+    "ffmpegTitle": "FFmpeg",
+    "ffmpegDescription": "FFmpeg processes and saves YouTube Music downloads. Hibiki's Windows FFmpeg build uses GPLv3; Linux packages follow their distribution license.",
+    "ffmpegLicenseNote": "Open the complete GNU General Public License version 3 used by the FFmpeg build.",
+    "openFfmpegLicense": "View FFmpeg license",
+    "ffmpegLicenseTitle": "FFmpeg license",
+    "ffmpegLicenseDescription": "GNU General Public License version 3, used by the FFmpeg build downloaded by Hibiki on Windows.",
+    "close": "Close"
   }
 }

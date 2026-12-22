@@ -137,6 +137,168 @@ export function AppShell() {
   }, [devModeEnabled]);
 
   useEffect(() => {
+    const reloadApp = () => {
+      window.location.reload();
+    };
+
+    const stopEvent = (event: Event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      event.stopImmediatePropagation();
+    };
+
+    const blockBrowserShortcuts = (event: KeyboardEvent) => {
+      const key = event.key;
+      const code = event.code;
+      const lower = key.toLowerCase();
+      const ctrlOrMeta = event.ctrlKey || event.metaKey;
+
+      // Refresh is explicitly allowed. WebView2 has browser accelerator keys
+      // turned off, so trigger the reload from the app itself.
+      if (code === "F5" || (ctrlOrMeta && !event.altKey && lower === "r")) {
+        event.preventDefault();
+        reloadApp();
+        return;
+      }
+
+      // Development builds may still open the Tauri Web Inspector through the
+      // app's own development-mode setting.
+      if (
+        import.meta.env.DEV &&
+        useDevModeStore.getState().enabled &&
+        (code === "F12" || (event.ctrlKey && event.shiftKey && lower === "i"))
+      ) {
+        return;
+      }
+
+      let blocked = false;
+
+      // Shift+Esc opens Chromium/WebView2's Browser Task Manager and can kill
+      // the renderer, leaving the Edge error page. Block it and the similar
+      // task-manager shortcut combinations.
+      if (event.shiftKey && (key === "Escape" || key === "Esc" || code === "Escape")) {
+        blocked = true;
+      }
+
+      // Browser chrome keys: DevTools, find, address bar, full screen, print,
+      // save, history, downloads, view source, etc.
+      if (
+        code === "F3" ||
+        code === "F6" ||
+        code === "F7" ||
+        code === "F10" ||
+        code === "F11" ||
+        code === "F12"
+      ) {
+        blocked = true;
+      }
+
+      if (ctrlOrMeta && !event.altKey) {
+        if (
+          event.shiftKey &&
+          ["i", "j", "c", "k", "m", "delete", "backspace"].includes(lower)
+        ) {
+          blocked = true;
+        }
+        if (
+          ["l", "n", "t", "w", "o", "s", "p", "f", "h", "j", "d", "u", "g", "tab"].includes(
+            lower,
+          )
+        ) {
+          blocked = true;
+        }
+        // Ctrl+number switches browser tabs; Ctrl+0/+/- zoom the page.
+        if (
+          /^[1-9]$/.test(key) ||
+          code.startsWith("Digit") ||
+          code === "NumpadAdd" ||
+          code === "NumpadSubtract" ||
+          code === "Numpad0" ||
+          lower === "+" ||
+          lower === "-" ||
+          lower === "=" ||
+          lower === "_" ||
+          lower === "0"
+        ) {
+          blocked = true;
+        }
+      }
+
+      // Alt-based browser navigation: history back/forward, home, address bar.
+      if (event.altKey && !event.ctrlKey && !event.metaKey) {
+        if (
+          key === "ArrowLeft" ||
+          key === "ArrowRight" ||
+          key === "Home" ||
+          ["d", "e", "f", "v", "p"].includes(lower)
+        ) {
+          blocked = true;
+        }
+      }
+
+      if (blocked) {
+        stopEvent(event);
+      }
+    };
+
+    const blockZoomWheel = (event: WheelEvent) => {
+      if (event.ctrlKey || event.metaKey) {
+        stopEvent(event);
+      }
+    };
+
+    const blockAuxNavigationButton = (event: MouseEvent) => {
+      // Mouse buttons 3/4 are browser Back/Forward; middle-click can open
+      // links as a new tab/window.
+      if (event.button === 1 || event.button === 3 || event.button === 4) {
+        stopEvent(event);
+      }
+    };
+
+    const blockDragNavigation = (event: DragEvent) => {
+      event.preventDefault();
+    };
+
+    const blockExternalLinkNavigation = (event: MouseEvent) => {
+      if (event.defaultPrevented) return;
+      const target = event.target instanceof Element ? event.target : null;
+      const anchor = target?.closest("a[href]");
+      if (!anchor) return;
+      const href = anchor.getAttribute("href");
+      if (!href || href.startsWith("#")) return;
+      try {
+        const url = new URL(href, window.location.href);
+        if (url.origin !== window.location.origin) {
+          stopEvent(event);
+        }
+      } catch {
+        stopEvent(event);
+      }
+    };
+
+    window.addEventListener("keydown", blockBrowserShortcuts, { capture: true });
+    window.addEventListener("wheel", blockZoomWheel, { capture: true, passive: false });
+    for (const type of ["mousedown", "mouseup", "pointerdown", "pointerup"] as const) {
+      window.addEventListener(type, blockAuxNavigationButton, { capture: true });
+    }
+    window.addEventListener("auxclick", blockAuxNavigationButton, { capture: true });
+    window.addEventListener("dragover", blockDragNavigation, { capture: true });
+    window.addEventListener("drop", blockDragNavigation, { capture: true });
+    window.addEventListener("click", blockExternalLinkNavigation, { capture: true });
+    return () => {
+      window.removeEventListener("keydown", blockBrowserShortcuts, { capture: true });
+      window.removeEventListener("wheel", blockZoomWheel, { capture: true });
+      for (const type of ["mousedown", "mouseup", "pointerdown", "pointerup"] as const) {
+        window.removeEventListener(type, blockAuxNavigationButton, { capture: true });
+      }
+      window.removeEventListener("auxclick", blockAuxNavigationButton, { capture: true });
+      window.removeEventListener("dragover", blockDragNavigation, { capture: true });
+      window.removeEventListener("drop", blockDragNavigation, { capture: true });
+      window.removeEventListener("click", blockExternalLinkNavigation, { capture: true });
+    };
+  }, []);
+
+  useEffect(() => {
     if (import.meta.env.DEV) return;
     const onContextMenu = (event: MouseEvent) => {
       event.preventDefault();

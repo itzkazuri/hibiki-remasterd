@@ -29,10 +29,10 @@ Invoke-Checked "bun" @("run", "tauri", "build", "--bundles", "nsis")
 
 $installerDirectory = "src-tauri/target/release/bundle/nsis"
 $installer = Get-ChildItem -Path $installerDirectory -Filter "*.exe" -File |
-  Where-Object { $_.Name -notlike "hibiki-ytmusic-sidecar*" } |
+  Where-Object { $_.Name -notlike "ytpmusic*" } |
   Select-Object -First 1
 $appExecutable = "src-tauri/target/release/hibiki-20.exe"
-$sidecarExecutable = "services/dist/hibiki-ytmusic-sidecar.exe"
+$sidecarExecutable = "services/dist/ytpmusic.exe"
 
 foreach ($path in @($installer.FullName, $appExecutable, $sidecarExecutable)) {
   if (-not $path -or -not (Test-Path -LiteralPath $path -PathType Leaf)) {

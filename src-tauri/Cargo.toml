@@ -1,6 +1,6 @@
 [package]
 name = "hibiki-20"
-version = "0.1.0"
+version = "1.0.0"
 description = "A Tauri App"
 authors = ["you"]
 edition = "2024"
@@ -33,6 +33,7 @@ rayon = "1.12.0"
 thiserror = "2.0.21"
 dirs = "7.0.0"
 blake3 = "1.8.9"
+getrandom = "0.3"
 rusqlite = { version = "0.44.0", features = ["bundled"] }
 base64 = "0.22.1"
 # Decode + downscale embedded cover art so the webview never holds full-size pictures.

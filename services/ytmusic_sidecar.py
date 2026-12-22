@@ -9,10 +9,10 @@ go to stderr so stdout stays strictly protocol-only. Uses the unofficial
 
 from __future__ import annotations
 
+import hmac
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -33,6 +33,10 @@ BROWSER_USER_AGENT = (
 )
 
 VIDEO_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,32}$")
+PLAYLIST_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,128}$")
+BROWSE_ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+MOOD_PARAMS_RE = re.compile(r"^[\x21-\x7e]{1,1024}$")
+AUTH_TOKEN_RE = re.compile(r"^[0-9a-f]{64}$")
 INVALID_FILENAME_CHARS = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 THUMBNAIL_SIZE_RE = re.compile(r"=w\d+-h\d+")
 _DOWNLOAD_INDEX_FILE = ".hibiki-downloads.json"
@@ -59,14 +63,206 @@ _VALID_SEARCH_FILTERS = {
 
 _MAX_IMAGE_REDIRECTS = 3
 _MAX_LOG_BYTES = 512 * 1024
-_MAX_REQUEST_BYTES = 2 * 1024 * 1024
+_MAX_REQUEST_BYTES = 256 * 1024
+_MAX_SEARCH_QUERY_CHARS = 256
+_MAX_PLAYLIST_LIMIT = 5000
+_MAX_COVER_BYTES = 8 * 1024 * 1024
+_AUTH_TOKEN = ""
+_LAUNCHER_EXECUTABLE: Path | None = None
 
 
-def _subprocess_kwargs() -> dict[str, Any]:
-    kwargs: dict[str, Any] = {}
+def _clean_child_env() -> dict[str, str]:
+    env = os.environ.copy()
+    env.pop("HIBIKI_SIDECAR_TOKEN", None)
+    return env
+
+
+def _subprocess_kwargs(include_auth: bool = False) -> dict[str, Any]:
+    env = _clean_child_env()
+    if include_auth and _AUTH_TOKEN:
+        env["HIBIKI_SIDECAR_TOKEN"] = _AUTH_TOKEN
+    kwargs: dict[str, Any] = {"env": env}
     if sys.platform == "win32":
         kwargs["creationflags"] = 0x0800_0000  # CREATE_NO_WINDOW
     return kwargs
+
+
+def _process_parent_pid(pid: int) -> int | None:
+    try:
+        if sys.platform.startswith("linux"):
+            status = Path(f"/proc/{pid}/status").read_text(encoding="utf-8", errors="replace")
+            for line in status.splitlines():
+                if line.startswith("PPid:"):
+                    return int(line.split(":", 1)[1].strip())
+        if sys.platform == "win32":
+            import ctypes
+            from ctypes import wintypes
+
+            class PROCESSENTRY32W(ctypes.Structure):
+                _fields_ = [
+                    ("dwSize", wintypes.DWORD),
+                    ("cntUsage", wintypes.DWORD),
+                    ("th32ProcessID", wintypes.DWORD),
+                    ("th32DefaultHeapID", ctypes.c_void_p),
+                    ("th32ModuleID", wintypes.DWORD),
+                    ("cntThreads", wintypes.DWORD),
+                    ("th32ParentProcessID", wintypes.DWORD),
+                    ("pcPriClassBase", ctypes.c_long),
+                    ("dwFlags", wintypes.DWORD),
+                    ("szExeFile", wintypes.WCHAR * 260),
+                ]
+
+            kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+            kernel32.CreateToolhelp32Snapshot.argtypes = [wintypes.DWORD, wintypes.DWORD]
+            kernel32.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
+            kernel32.Process32FirstW.argtypes = [
+                wintypes.HANDLE,
+                ctypes.POINTER(PROCESSENTRY32W),
+            ]
+            kernel32.Process32FirstW.restype = wintypes.BOOL
+            kernel32.Process32NextW.argtypes = [
+                wintypes.HANDLE,
+                ctypes.POINTER(PROCESSENTRY32W),
+            ]
+            kernel32.Process32NextW.restype = wintypes.BOOL
+            kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+            kernel32.CloseHandle.restype = wintypes.BOOL
+            snapshot = kernel32.CreateToolhelp32Snapshot(0x00000002, 0)
+            invalid_handle = ctypes.c_void_p(-1).value
+            if not snapshot or snapshot == invalid_handle:
+                return None
+            try:
+                entry = PROCESSENTRY32W()
+                entry.dwSize = ctypes.sizeof(PROCESSENTRY32W)
+                if kernel32.Process32FirstW(snapshot, ctypes.byref(entry)):
+                    while True:
+                        if int(entry.th32ProcessID) == pid:
+                            return int(entry.th32ParentProcessID) or None
+                        if not kernel32.Process32NextW(snapshot, ctypes.byref(entry)):
+                            break
+            finally:
+                kernel32.CloseHandle(snapshot)
+        if sys.platform == "darwin":
+            out = subprocess.run(
+                ["ps", "-p", str(pid), "-o", "ppid="],
+                capture_output=True,
+                text=True,
+                timeout=3,
+                check=False,
+                env=_clean_child_env(),
+            )
+            value = out.stdout.strip()
+            if value.isdigit():
+                return int(value) or None
+    except Exception:  # noqa: BLE001 - process inspection is best effort
+        return None
+    return None
+
+
+def _process_executable_path(pid: int) -> Path | None:
+    try:
+        if sys.platform.startswith("linux"):
+            raw = os.readlink(f"/proc/{pid}/exe")
+            if raw.endswith(" (deleted)"):
+                raw = raw[: -len(" (deleted)")]
+            return Path(raw)
+        if sys.platform == "win32":
+            import ctypes
+            from ctypes import wintypes
+
+            kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+            kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+            kernel32.OpenProcess.restype = wintypes.HANDLE
+            kernel32.QueryFullProcessImageNameW.argtypes = [
+                wintypes.HANDLE,
+                wintypes.DWORD,
+                wintypes.LPWSTR,
+                ctypes.POINTER(wintypes.DWORD),
+            ]
+            kernel32.QueryFullProcessImageNameW.restype = wintypes.BOOL
+            kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+            kernel32.CloseHandle.restype = wintypes.BOOL
+            handle = kernel32.OpenProcess(0x1000, False, pid)
+            if not handle:
+                return None
+            try:
+                size = wintypes.DWORD(32768)
+                buffer = ctypes.create_unicode_buffer(size.value)
+                if kernel32.QueryFullProcessImageNameW(
+                    handle, 0, buffer, ctypes.byref(size)
+                ):
+                    return Path(buffer.value)
+            finally:
+                kernel32.CloseHandle(handle)
+        if sys.platform == "darwin":
+            out = subprocess.run(
+                ["ps", "-p", str(pid), "-o", "comm="],
+                capture_output=True,
+                text=True,
+                timeout=3,
+                check=False,
+                env=_clean_child_env(),
+            )
+            value = out.stdout.strip()
+            if value:
+                return Path(value)
+    except Exception:  # noqa: BLE001 - process inspection is best effort
+        return None
+    return None
+
+
+def _launcher_executable() -> Path | None:
+    """Find the app executable above our own PyInstaller bootloader."""
+    pid: int | None = os.getppid()
+    for _ in range(8):
+        if not pid:
+            return None
+        executable = _process_executable_path(pid)
+        if executable is None:
+            return None
+        name = executable.name.lower()
+        if name not in {"ytpmusic", "ytpmusic.exe"}:
+            return executable
+        pid = _process_parent_pid(pid)
+    return None
+
+
+def _enforce_launch_security() -> None:
+    global _AUTH_TOKEN, _LAUNCHER_EXECUTABLE
+    raw_token = os.environ.pop("HIBIKI_SIDECAR_TOKEN", "")
+    token = raw_token.strip().lower() if isinstance(raw_token, str) else ""
+    if not AUTH_TOKEN_RE.fullmatch(token):
+        _log("menolak start: token autentikasi sidecar tidak tersedia atau tidak valid")
+        raise SystemExit(2)
+    _AUTH_TOKEN = token
+    _LAUNCHER_EXECUTABLE = _launcher_executable()
+
+    # Packaged sidecars only run as children of the Hibiki app (or of another
+    # sidecar process for the embedded yt-dlp helper). A standalone launch is
+    # rejected before any protocol line is read.
+    if getattr(sys, "frozen", False):
+        launcher_name = (_LAUNCHER_EXECUTABLE.name if _LAUNCHER_EXECUTABLE else "").lower()
+        if not (
+            launcher_name.startswith("hibiki-20")
+            or launcher_name.startswith("hibiki_20_lib")
+        ):
+            _log(
+                "menolak start: proses induk tidak diizinkan "
+                f"({launcher_name or 'tidak diketahui'})"
+            )
+            raise SystemExit(2)
+
+
+def _is_allowed_image_host(host: str) -> bool:
+    host = host.lower()
+    return (
+        host == "ytimg.com"
+        or host.endswith(".ytimg.com")
+        or host == "googleusercontent.com"
+        or host.endswith(".googleusercontent.com")
+        or host == "ggpht.com"
+        or host.endswith(".ggpht.com")
+    )
 
 
 def _log_path() -> Path | None:
@@ -78,15 +274,15 @@ def _log_path() -> Path | None:
     try:
         if sys.platform == "win32":
             base = os.environ.get("LOCALAPPDATA") or tempfile.gettempdir()
-            return Path(base) / "hibiki-20" / "logs" / "ytmusic-sidecar.log"
+            return Path(base) / "hibiki-20" / "logs" / "ytpmusic.log"
         base = os.environ.get("XDG_CACHE_HOME") or str(Path.home() / ".cache")
-        return Path(base) / "hibiki-20" / "ytmusic-sidecar.log"
+        return Path(base) / "hibiki-20" / "logs" / "ytpmusic.log"
     except Exception:  # noqa: BLE001 - logging must never crash the sidecar
         return None
 
 
 def _log(msg: str) -> None:
-    line = f"[ytmusic-sidecar] {msg}"
+    line = f"[ytpmusic] {msg}"
     stream = sys.stderr
     if stream is not None:
         try:
@@ -171,7 +367,12 @@ def _normalize_thumbnail_url(url: Any) -> str | None:
         cleaned = f"https://{cleaned[len('http://'):]}"
     parsed = urlsplit(cleaned)
     host = (parsed.hostname or "").lower()
-    if parsed.scheme != "https" or parsed.port not in (None, 443) or not host:
+    if (
+        parsed.scheme != "https"
+        or parsed.port not in (None, 443)
+        or not host
+        or not _is_allowed_image_host(host)
+    ):
         return None
     return cleaned
 
@@ -206,31 +407,108 @@ def _is_allowed_image_url(value: str) -> bool:
     return (
         parsed.scheme == "https"
         and parsed.port in (None, 443)
-        and (
-            host == "ytimg.com"
-            or host.endswith(".ytimg.com")
-            or host == "googleusercontent.com"
-            or host.endswith(".googleusercontent.com")
-            or host == "ggpht.com"
-            or host.endswith(".ggpht.com")
-        )
+        and bool(host)
+        and _is_allowed_image_host(host)
     )
 
 
 def _yt_dlp_command() -> list[str]:
     if getattr(sys, "frozen", False):
         return [sys.executable, "--yt-dlp"]
-    binary = shutil.which("yt-dlp")
-    if binary:
-        return [binary]
     return [sys.executable, "-m", "yt_dlp"]
 
 
 def _require_video_id(value: Any) -> str:
-    video_id = str(value or "").strip()
+    if not isinstance(value, str):
+        raise ValueError("ID video YouTube Music tidak valid.")
+    video_id = value.strip()
     if not VIDEO_ID_RE.fullmatch(video_id):
         raise ValueError("ID video YouTube Music tidak valid.")
     return video_id
+
+
+def _require_matching_id(
+    value: Any,
+    pattern: re.Pattern[str],
+    message: str,
+) -> str:
+    if not isinstance(value, str):
+        raise ValueError(message)
+    cleaned = value.strip()
+    if not pattern.fullmatch(cleaned):
+        raise ValueError(message)
+    return cleaned
+
+
+def _require_download_dir(value: Any) -> Path:
+    if not isinstance(value, str):
+        raise ValueError("Folder tujuan unduhan tidak tersedia.")
+    raw = value.strip()
+    if not raw or len(raw) > 4096 or "\x00" in raw:
+        raise ValueError("Folder tujuan unduhan tidak valid.")
+    candidate = Path(raw).expanduser()
+    if not candidate.is_absolute():
+        raise ValueError("Folder tujuan unduhan harus berupa path absolut.")
+    try:
+        resolved = candidate.resolve(strict=False)
+        home = Path.home().resolve(strict=True)
+    except OSError as exc:
+        raise ValueError("Folder tujuan unduhan tidak dapat diverifikasi.") from exc
+    if resolved.name.lower() != "hibiki" or not resolved.is_relative_to(home):
+        raise ValueError("Folder tujuan unduhan berada di luar folder yang diizinkan.")
+    return resolved
+
+
+def _ffmpeg_executable_name() -> str:
+    return "ffmpeg.exe" if sys.platform == "win32" else "ffmpeg"
+
+
+def _managed_ffmpeg_candidates() -> list[Path]:
+    name = _ffmpeg_executable_name()
+    candidates: list[Path] = []
+    if sys.platform == "win32":
+        local = os.environ.get("LOCALAPPDATA")
+        if local:
+            candidates.append(Path(local) / "Hibiki" / name)
+    base = _LAUNCHER_EXECUTABLE.parent if _LAUNCHER_EXECUTABLE else None
+    if base is not None:
+        candidates.extend(
+            [
+                base / name,
+                base / "resources" / name,
+                base / "binaries" / name,
+            ]
+        )
+    for directory in os.environ.get("PATH", "").split(os.pathsep):
+        if directory:
+            candidates.append(Path(directory) / name)
+    return candidates
+
+
+def _resolve_ffmpeg(value: Any = None) -> str:
+    allowed: list[Path] = []
+    for candidate in _managed_ffmpeg_candidates():
+        try:
+            if candidate.is_file():
+                resolved = candidate.resolve(strict=True)
+                if resolved not in allowed:
+                    allowed.append(resolved)
+        except OSError:
+            continue
+    if isinstance(value, str):
+        raw = value.strip()
+        if raw and "\x00" not in raw:
+            requested = Path(raw).expanduser()
+            if requested.name.lower() in {"ffmpeg", "ffmpeg.exe"} and requested.is_absolute():
+                try:
+                    resolved = requested.resolve(strict=True)
+                    if resolved in allowed:
+                        return str(resolved)
+                except OSError:
+                    pass
+    if allowed:
+        return str(allowed[0])
+    raise ValueError("ffmpeg tidak ditemukan. Pasang ffmpeg agar lagu bisa diproses.")
 
 
 def _pick_thumbnail(
@@ -335,11 +613,23 @@ def _normalize_item(
 
 
 def _handle_search(params: dict[str, Any]) -> dict[str, Any]:
-    query = str(params.get("query") or "").strip()
+    raw_query = params.get("query")
+    if raw_query is None:
+        return {"items": []}
+    if not isinstance(raw_query, str):
+        raise ValueError("Kata kunci pencarian tidak valid.")
+    query = raw_query.strip()
     if not query:
         return {"items": []}
-    raw_filter = _clean_text(params.get("filter"))
-    filter_type = raw_filter if raw_filter in _VALID_SEARCH_FILTERS else None
+    if len(query) > _MAX_SEARCH_QUERY_CHARS or any(
+        ord(char) < 32 and char not in "\t\n\r" for char in query
+    ):
+        raise ValueError("Kata kunci pencarian tidak valid.")
+    raw_filter = params.get("filter")
+    if raw_filter is not None and not isinstance(raw_filter, str):
+        raise ValueError("Filter pencarian tidak valid.")
+    filter_type = _clean_text(raw_filter)
+    filter_type = filter_type if filter_type in _VALID_SEARCH_FILTERS else None
     limit = _clamp_int(params.get("limit"), default=20, minimum=1, maximum=100)
     yt = _build_client()
     raw = yt.search(query, filter=filter_type, limit=limit)
@@ -373,8 +663,14 @@ def _normalize_categories(values: Any) -> list[dict[str, str]]:
             continue
         title = entry.get("title")
         params = entry.get("params")
-        if isinstance(title, str) and title and isinstance(params, str) and params:
-            out.append({"title": title, "params": params})
+        if (
+            isinstance(title, str)
+            and title.strip()
+            and len(title) <= 200
+            and isinstance(params, str)
+            and MOOD_PARAMS_RE.fullmatch(params)
+        ):
+            out.append({"title": title.strip(), "params": params})
     return out
 
 
@@ -389,8 +685,11 @@ def _handle_get_mood_categories(_params: dict[str, Any]) -> dict[str, Any]:
 
 
 def _handle_get_mood_playlists(params: dict[str, Any]) -> dict[str, Any]:
-    mood_params = str(params.get("params") or "").strip()
-    if not mood_params:
+    mood_params_value = params.get("params")
+    if not isinstance(mood_params_value, str):
+        raise ValueError("Kategori suasana tidak valid.")
+    mood_params = mood_params_value.strip()
+    if not MOOD_PARAMS_RE.fullmatch(mood_params):
         raise ValueError("Kategori suasana tidak valid.")
     yt = _build_client()
     raw = yt.get_mood_playlists(mood_params)
@@ -403,16 +702,21 @@ def _handle_get_mood_playlists(params: dict[str, Any]) -> dict[str, Any]:
 
 
 def _handle_get_playlist(params: dict[str, Any]) -> dict[str, Any]:
-    playlist_id = str(params.get("playlistId") or "").strip()
-    if not playlist_id:
-        raise ValueError("ID playlist YouTube Music tidak valid.")
+    playlist_id = _require_matching_id(
+        params.get("playlistId"),
+        PLAYLIST_ID_RE,
+        "ID playlist YouTube Music tidak valid.",
+    )
     requested_limit = params.get("limit", 100)
     limit: int | None
     try:
         parsed_limit = int(requested_limit) if requested_limit is not None else 0
     except (TypeError, ValueError):
         parsed_limit = 100
-    limit = parsed_limit if parsed_limit > 0 else None
+    if parsed_limit <= 0:
+        limit = None
+    else:
+        limit = min(parsed_limit, _MAX_PLAYLIST_LIMIT)
     yt = _build_client()
     res = yt.get_playlist(playlist_id, limit=limit)
     if not isinstance(res, dict):
@@ -438,9 +742,11 @@ def _handle_get_playlist(params: dict[str, Any]) -> dict[str, Any]:
 
 
 def _handle_get_album(params: dict[str, Any]) -> dict[str, Any]:
-    browse_id = str(params.get("browseId") or "").strip()
-    if not browse_id:
-        raise ValueError("ID album YouTube Music tidak valid.")
+    browse_id = _require_matching_id(
+        params.get("browseId"),
+        BROWSE_ID_RE,
+        "ID album YouTube Music tidak valid.",
+    )
     yt = _build_client()
     res = yt.get_album(browse_id)
     if not isinstance(res, dict):
@@ -533,7 +839,9 @@ def _resolve_stream_url(video_id: str) -> dict[str, Any]:
             errors="replace",
             timeout=45,
             check=False,
-            **_subprocess_kwargs(),
+            **_subprocess_kwargs(
+                include_auth=cmd[0] == sys.executable and "--yt-dlp" in cmd
+            ),
         )
     except FileNotFoundError as exc:
         raise ValueError(
@@ -565,11 +873,21 @@ def _resolve_stream_url(video_id: str) -> dict[str, Any]:
         raise ValueError("yt-dlp tidak mengembalikan URL audio yang valid.")
 
     raw_headers = info.get("http_headers") if isinstance(info, dict) else None
-    headers = {
-        str(key): str(value)
-        for key, value in (raw_headers.items() if isinstance(raw_headers, dict) else [])
-        if isinstance(key, str) and isinstance(value, str)
-    }
+    headers: dict[str, str] = {}
+    if isinstance(raw_headers, dict):
+        for key, value in raw_headers.items():
+            if not isinstance(key, str) or not isinstance(value, str):
+                continue
+            if (
+                not key
+                or len(key) > 128
+                or not all(char.isascii() and (char.isalnum() or char == "-") for char in key)
+                or len(value) > 8 * 1024
+                or "\r" in value
+                or "\n" in value
+            ):
+                continue
+            headers[key] = value
     ext = str(info.get("ext") or "").lower() if isinstance(info, dict) else ""
     content_type = {
         "webm": "audio/webm",
@@ -663,20 +981,43 @@ def _load_download_index(directory: Path) -> dict[str, dict[str, Any]]:
     if not isinstance(downloads, dict):
         return {}
     entries: dict[str, dict[str, Any]] = {}
+    try:
+        directory_resolved = directory.resolve(strict=True)
+    except OSError:
+        return {}
     for video_id, entry in downloads.items():
         if not isinstance(entry, dict):
             continue
         file_name = entry.get("fileName")
         raw_path = entry.get("path")
         candidate: Path | None = None
-        if isinstance(raw_path, str) and raw_path:
+        if isinstance(raw_path, str) and raw_path and "\x00" not in raw_path:
             candidate = Path(raw_path).expanduser()
             if not candidate.is_absolute():
-                candidate = directory / candidate
-        if (candidate is None or not candidate.is_file()) and isinstance(file_name, str) and file_name:
-            local = directory / file_name
-            candidate = local if local.is_file() else None
-        if candidate is None or not candidate.is_file():
+                candidate = directory_resolved / candidate
+            try:
+                candidate = candidate.resolve(strict=True)
+            except OSError:
+                candidate = None
+        if (
+            candidate is None
+            and isinstance(file_name, str)
+            and file_name
+            and "\x00" not in file_name
+            and "/" not in file_name
+            and "\\" not in file_name
+            and file_name not in {".", ".."}
+        ):
+            try:
+                local = (directory_resolved / file_name).resolve(strict=True)
+                candidate = local if local.parent == directory_resolved else None
+            except OSError:
+                candidate = None
+        if (
+            candidate is None
+            or not candidate.is_file()
+            or not candidate.is_relative_to(directory_resolved)
+        ):
             continue
         cleaned = dict(entry)
         cleaned["videoId"] = str(entry.get("videoId") or video_id)
@@ -797,11 +1138,14 @@ def _find_existing_download(
 
 
 def _handle_list_downloads(params: dict[str, Any]) -> dict[str, Any]:
-    raw_dir = str(params.get("outputDir") or "").strip()
-    if not raw_dir:
+    raw_dir = params.get("outputDir")
+    if raw_dir is None or (isinstance(raw_dir, str) and not raw_dir.strip()):
         return {"songs": []}
-    out_dir = Path(raw_dir).expanduser()
-    if not out_dir.is_absolute() or not out_dir.is_dir():
+    try:
+        out_dir = _require_download_dir(raw_dir)
+    except ValueError:
+        return {"songs": []}
+    if not out_dir.is_dir():
         return {"songs": []}
     entries = _load_download_index(out_dir)
 
@@ -895,7 +1239,11 @@ def _download_cover(url: str | None, dest: Path, fallback_url: str | None = None
         for _ in range(_MAX_IMAGE_REDIRECTS + 1):
             try:
                 resp = requests.get(
-                    current, headers=headers, timeout=15, allow_redirects=False
+                    current,
+                    headers=headers,
+                    timeout=15,
+                    allow_redirects=False,
+                    stream=True,
                 )
             except requests.RequestException as exc:
                 _log(f"gagal mengunduh cover {current}: {exc}")
@@ -911,9 +1259,27 @@ def _download_cover(url: str | None, dest: Path, fallback_url: str | None = None
                 current = next_url
                 continue
             content_type = resp.headers.get("Content-Type", "").lower()
-            if resp.status_code == 200 and resp.content and content_type.startswith("image/"):
-                dest.write_bytes(resp.content)
-                return True
+            if resp.status_code == 200 and content_type.startswith("image/"):
+                chunks: list[bytes] = []
+                total = 0
+                try:
+                    for chunk in resp.iter_content(64 * 1024):
+                        if not chunk:
+                            continue
+                        total += len(chunk)
+                        if total > _MAX_COVER_BYTES:
+                            chunks.clear()
+                            break
+                        chunks.append(chunk)
+                except requests.RequestException:
+                    chunks.clear()
+                finally:
+                    resp.close()
+                if chunks:
+                    dest.write_bytes(b"".join(chunks))
+                    return True
+            else:
+                resp.close()
             break
     return False
 
@@ -926,9 +1292,7 @@ def _run_ffmpeg(
     video_id: str,
     ffmpeg_path: str | None = None,
 ) -> None:
-    binary = ffmpeg_path if ffmpeg_path and Path(ffmpeg_path).is_file() else shutil.which("ffmpeg")
-    if not binary:
-        raise ValueError("ffmpeg tidak ditemukan. Pasang ffmpeg agar lagu bisa diproses.")
+    binary = _resolve_ffmpeg(ffmpeg_path)
     metadata_args = [
         "-metadata",
         f"title={meta['title']}",
@@ -981,12 +1345,7 @@ def _run_ffmpeg(
 
 def _handle_download_song(params: dict[str, Any]) -> dict[str, Any]:
     video_id = _require_video_id(params.get("videoId"))
-    raw_dir = str(params.get("outputDir") or "").strip()
-    if not raw_dir:
-        raise ValueError("Folder tujuan unduhan tidak tersedia.")
-    out_dir = Path(raw_dir).expanduser()
-    if not out_dir.is_absolute():
-        raise ValueError("Folder tujuan unduhan harus berupa path absolut.")
+    out_dir = _require_download_dir(params.get("outputDir"))
     try:
         out_dir.mkdir(parents=True, exist_ok=True)
     except OSError as exc:
@@ -1012,10 +1371,7 @@ def _handle_download_song(params: dict[str, Any]) -> dict[str, Any]:
             "duplicate": True,
         }
 
-    ffmpeg_path_value = str(params.get("ffmpegPath") or "").strip()
-    ffmpeg_path = ffmpeg_path_value if ffmpeg_path_value and Path(ffmpeg_path_value).is_file() else shutil.which("ffmpeg")
-    if not ffmpeg_path:
-        raise ValueError("ffmpeg tidak ditemukan. Pasang ffmpeg agar lagu bisa diproses.")
+    ffmpeg_path = _resolve_ffmpeg(params.get("ffmpegPath"))
 
     yt = _build_client()
     raw_meta = _collect_song_metadata(yt, video_id)
@@ -1090,7 +1446,9 @@ def _handle_download_song(params: dict[str, Any]) -> dict[str, Any]:
                 errors="replace",
                 timeout=180,
                 check=False,
-                **_subprocess_kwargs(),
+                **_subprocess_kwargs(
+                    include_auth=cmd[0] == sys.executable and "--yt-dlp" in cmd
+                ),
             )
         except FileNotFoundError as exc:
             raise ValueError(
@@ -1207,16 +1565,48 @@ def _handle_line(line: str) -> dict[str, Any]:
         req = json.loads(line)
         if not isinstance(req, dict):
             raise ValueError("Format permintaan sidecar tidak valid.")
-        req_id = req.get("id")
-        method = req.get("method")
-        params = req.get("params") or {}
-        if not isinstance(method, str) or method not in METHODS:
+        parsed_id = req.get("id")
+        if parsed_id is not None and (
+            not isinstance(parsed_id, int)
+            or isinstance(parsed_id, bool)
+            or parsed_id < 0
+        ):
+            raise ValueError("ID permintaan sidecar tidak valid.")
+        req_id = parsed_id
+
+        token = req.get("token")
+        if (
+            not _AUTH_TOKEN
+            or not isinstance(token, str)
+            or not hmac.compare_digest(token.lower(), _AUTH_TOKEN)
+        ):
             return {
                 "id": req_id,
                 "result": None,
-                "error": {"code": "UNKNOWN_METHOD", "message": f"Method tidak dikenal: {method}"},
+                "error": {
+                    "code": "UNAUTHORIZED",
+                    "message": "Sidecar tidak terautentikasi.",
+                },
             }
-        result = METHODS[method](params if isinstance(params, dict) else {})
+
+        method = req.get("method")
+        if not isinstance(method, str) or len(method) > 64 or method not in METHODS:
+            return {
+                "id": req_id,
+                "result": None,
+                "error": {
+                    "code": "UNKNOWN_METHOD",
+                    "message": f"Method tidak dikenal: {str(method)[:64]}",
+                },
+            }
+        raw_params = req.get("params")
+        if raw_params is None:
+            params: dict[str, Any] = {}
+        elif isinstance(raw_params, dict):
+            params = raw_params
+        else:
+            raise ValueError("Parameter permintaan sidecar harus berupa objek.")
+        result = METHODS[method](params)
         return {"id": req_id, "result": result, "error": None}
     except ValueError as exc:
         return {
@@ -1262,6 +1652,7 @@ def main() -> None:
 if __name__ == "__main__":
     _configure_stdio()
     try:
+        _enforce_launch_security()
         if len(sys.argv) > 1 and sys.argv[1] == "--yt-dlp":
             import yt_dlp
 

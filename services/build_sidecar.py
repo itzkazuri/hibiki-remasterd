@@ -10,7 +10,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 DIST = ROOT / "dist"
 WORK = ROOT / ".pyinstaller"
-APP_NAME = "hibiki-ytmusic-sidecar"
+APP_NAME = "ytpmusic"
 
 
 def main() -> None:

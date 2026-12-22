@@ -29,6 +29,13 @@ const SIDECAR_DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(900);
 const SIDECAR_IDLE_TIMEOUT: Duration = Duration::from_secs(180);
 const SIDECAR_IDLE_CHECK_INTERVAL: Duration = Duration::from_secs(30);
 
+fn generate_sidecar_token() -> AppResult<String> {
+    let mut bytes = [0u8; 32];
+    getrandom::fill(&mut bytes)
+        .map_err(|err| AppError::InvalidInput(format!("Gagal membuat token sidecar: {err}")))?;
+    Ok(bytes.iter().map(|byte| format!("{byte:02x}")).collect())
+}
+
 fn method_timeout(method: &str) -> Duration {
     match method {
         "get_stream" => SIDECAR_STREAM_TIMEOUT,
@@ -42,6 +49,7 @@ struct SidecarProcess {
     stdin: ChildStdin,
     lines: Receiver<String>,
     stderr_tail: Arc<Mutex<VecDeque<String>>>,
+    token: String,
     last_used: Instant,
 }
 
@@ -119,6 +127,7 @@ impl SidecarProcess {
     ) -> Result<Value, CallFailure> {
         let req = json!({
             "id": id,
+            "token": self.token,
             "method": method,
             "params": params,
         });
@@ -298,7 +307,7 @@ impl YtMusicService {
         }
         let weak_process = Arc::downgrade(&self.process);
         let spawned = std::thread::Builder::new()
-            .name("hibiki-sidecar-idle-cleanup".into())
+            .name("ytpmusic-idle-cleanup".into())
             .spawn(move || reap_idle_sidecar(weak_process));
         if spawned.is_err() {
             self.reaper_started.store(false, Ordering::SeqCst);
@@ -332,29 +341,32 @@ impl YtMusicService {
     }
 
     #[cfg(debug_assertions)]
-    fn resolve_sidecar(&self, services_dir: &Path) -> (PathBuf, Option<PathBuf>) {
+    fn resolve_sidecar(&self, services_dir: &Path) -> AppResult<(PathBuf, Option<PathBuf>)> {
         let executable = services_dir.join(sidecar_executable_name());
         if executable.is_file() {
-            return (executable, None);
+            return Ok((executable, None));
         }
 
         let script = services_dir.join("ytmusic_sidecar.py");
+        if !script.is_file() {
+            return Err(AppError::NotFound(
+                "Berkas services/ytmusic_sidecar.py tidak ditemukan.".to_string(),
+            ));
+        }
         #[cfg(target_os = "windows")]
         let venv_python = services_dir.join(".venv/Scripts/python.exe");
         #[cfg(not(target_os = "windows"))]
         let venv_python = services_dir.join(".venv/bin/python");
 
         if venv_python.is_file() {
-            return (venv_python, Some(script));
+            return Ok((venv_python, Some(script)));
         }
-        #[cfg(target_os = "windows")]
-        {
-            (PathBuf::from("python"), Some(script))
-        }
-        #[cfg(not(target_os = "windows"))]
-        {
-            (PathBuf::from("python3"), Some(script))
-        }
+
+        // Never fall back to a Python interpreter resolved from PATH; only the
+        // project's locked virtualenv may run the development sidecar script.
+        Err(AppError::NotFound(
+            "Python sidecar .venv tidak ditemukan. Jalankan `uv sync --project services --extra build`.".to_string(),
+        ))
     }
 
     fn extract_embedded_sidecar(&self) -> AppResult<PathBuf> {
@@ -363,13 +375,29 @@ impl YtMusicService {
                 AppError::NotFound("Folder cache aplikasi tidak ditemukan.".to_string())
             })?
             .join("hibiki-20");
-        std::fs::create_dir_all(&cache_dir)?;
+        let sidecar_root = cache_dir.join("sidecar");
+        std::fs::create_dir_all(&sidecar_root)?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = std::fs::set_permissions(&sidecar_root, std::fs::Permissions::from_mode(0o700));
+        }
 
         let digest = blake3::hash(EMBEDDED_SIDECAR);
         let hex = digest.to_hex();
-        let suffix = if cfg!(target_os = "windows") { ".exe" } else { "" };
-        let file_name = format!("hibiki-ytmusic-sidecar-{}{}", &hex.as_str()[..16], suffix);
-        let path = cache_dir.join(&file_name);
+        let hash_dir = sidecar_root.join(&hex.as_str()[..16]);
+        std::fs::create_dir_all(&hash_dir)?;
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = std::fs::set_permissions(&hash_dir, std::fs::Permissions::from_mode(0o700));
+        }
+        let file_name = if cfg!(target_os = "windows") {
+            "ytpmusic.exe"
+        } else {
+            "ytpmusic"
+        };
+        let path = hash_dir.join(file_name);
 
         let expected_len = EMBEDDED_SIDECAR.len() as u64;
         let already_present = std::fs::metadata(&path)
@@ -377,12 +405,12 @@ impl YtMusicService {
             .unwrap_or(false)
             && file_matches_blake3(&path, digest);
         if !already_present {
-            let tmp_path = cache_dir.join(format!("{file_name}.tmp-{}", std::process::id()));
+            let tmp_path = hash_dir.join(format!("{file_name}.tmp-{}", std::process::id()));
             std::fs::write(&tmp_path, EMBEDDED_SIDECAR)?;
             #[cfg(unix)]
             {
                 use std::os::unix::fs::PermissionsExt;
-                std::fs::set_permissions(&tmp_path, std::fs::Permissions::from_mode(0o755))?;
+                std::fs::set_permissions(&tmp_path, std::fs::Permissions::from_mode(0o700))?;
             }
             if path.is_file() {
                 let _ = std::fs::remove_file(&path);
@@ -390,16 +418,25 @@ impl YtMusicService {
             std::fs::rename(&tmp_path, &path)?;
         }
 
-        // Drop cached sidecar binaries from older builds.
+        // Drop cached sidecar binaries/directories from older builds.
         if let Ok(entries) = std::fs::read_dir(&cache_dir) {
             for entry in entries.flatten() {
                 let name = entry.file_name();
                 let name = name.to_string_lossy();
-                if name.starts_with("hibiki-ytmusic-sidecar-")
-                    && !name.contains(".tmp-")
-                    && name != file_name
-                {
+                if name.starts_with("hibiki-ytmusic-sidecar-") && !name.contains(".tmp-") {
                     let _ = std::fs::remove_file(entry.path());
+                }
+            }
+        }
+        if let Ok(entries) = std::fs::read_dir(&sidecar_root) {
+            for entry in entries.flatten() {
+                let name = entry.file_name();
+                let name = name.to_string_lossy();
+                if name.len() == 16
+                    && name.chars().all(|ch| ch.is_ascii_hexdigit())
+                    && name.as_ref() != &hex.as_str()[..16]
+                {
+                    let _ = std::fs::remove_dir_all(entry.path());
                 }
             }
         }
@@ -418,16 +455,20 @@ impl YtMusicService {
 
             #[cfg(debug_assertions)]
             {
-            let services_dir = self.resolve_services_dir().ok_or_else(|| {
-                AppError::NotFound(
-                    "Folder services/ytmusic_sidecar.py tidak ditemukan.".to_string(),
-                )
-            })?;
-            self.resolve_sidecar(&services_dir)
+                let services_dir = self.resolve_services_dir().ok_or_else(|| {
+                    AppError::NotFound(
+                        "Folder services/ytmusic_sidecar.py tidak ditemukan.".to_string(),
+                    )
+                })?;
+                self.resolve_sidecar(&services_dir)?
             }
         };
 
+        let token = generate_sidecar_token()?;
         let mut cmd = Command::new(&program);
+        if script.is_some() {
+            cmd.arg("-I");
+        }
         if let Some(script) = script {
             cmd.arg(script);
         }
@@ -436,8 +477,13 @@ impl YtMusicService {
             // Never inherit stderr: GUI apps on Windows have no console handle,
             // which can hand the child an invalid stderr and crash Python logging.
             .stderr(Stdio::piped())
+            .env_remove("PYTHONPATH")
+            .env_remove("PYTHONHOME")
+            .env_remove("PYTHONSTARTUP")
             .env("PYTHONUTF8", "1")
-            .env("PYTHONIOENCODING", "utf-8");
+            .env("PYTHONIOENCODING", "utf-8")
+            .env("PYTHONNOUSERSITE", "1")
+            .env("HIBIKI_SIDECAR_TOKEN", &token);
 
         #[cfg(target_os = "windows")]
         {
@@ -468,7 +514,7 @@ impl YtMusicService {
 
         let (tx, lines) = mpsc::channel::<String>();
         thread::Builder::new()
-            .name("ytmusic-sidecar-stdout".to_string())
+            .name("ytpmusic-stdout".to_string())
             .spawn(move || {
                 let mut reader = BufReader::new(stdout);
                 let mut buf = Vec::new();
@@ -493,7 +539,7 @@ impl YtMusicService {
         let stderr_tail = Arc::new(Mutex::new(VecDeque::<String>::new()));
         let stderr_sink = Arc::clone(&stderr_tail);
         let _ = thread::Builder::new()
-            .name("ytmusic-sidecar-stderr".to_string())
+            .name("ytpmusic-stderr".to_string())
             .spawn(move || {
                 let mut reader = BufReader::new(stderr);
                 let mut buf = Vec::new();
@@ -523,6 +569,7 @@ impl YtMusicService {
             stdin,
             lines,
             stderr_tail,
+            token,
             last_used: Instant::now(),
         })
     }
@@ -634,11 +681,11 @@ fn reap_idle_sidecar(process: Weak<Mutex<Option<SidecarProcess>>>) {
 fn sidecar_executable_name() -> &'static str {
     #[cfg(target_os = "windows")]
     {
-        "hibiki-ytmusic-sidecar.exe"
+        "ytpmusic.exe"
     }
     #[cfg(not(target_os = "windows"))]
     {
-        "hibiki-ytmusic-sidecar"
+        "ytpmusic"
     }
 }
 

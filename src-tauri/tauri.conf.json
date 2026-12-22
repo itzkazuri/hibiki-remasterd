@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "hibiki-20",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "identifier": "com.itzkazuri.hibiki.20",
   "build": {
     "beforeDevCommand": "bun run dev",

@@ -132,7 +132,7 @@ fn download_ffmpeg_blocking(app: tauri::AppHandle, accepted_license: bool) -> Re
         .build();
     let response = agent
         .get(FFMPEG_WINDOWS_ZIP_URL)
-        .set("User-Agent", "Hibiki/0.1")
+        .set("User-Agent", "Hibiki/1.0")
         .call()
         .map_err(|e| match e {
             ureq::Error::Status(code, _) => {

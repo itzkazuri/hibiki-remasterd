@@ -12,6 +12,7 @@
         "decorations": false,
         "transparent": false,
         "shadow": true,
+        "browserAcceleratorKeys": false,
         "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --disable-extensions --disable-background-networking --disable-component-update --disable-default-apps --disable-sync --disable-gpu-shader-disk-cache --js-flags=--max-old-space-size=192"
       }
     ]

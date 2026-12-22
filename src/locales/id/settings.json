@@ -237,6 +237,20 @@
     "featureScan": "Memindai folder musik lokal dan membaca judul, artis, album, sampul, serta durasi.",
     "featurePlayer": "Pemutar musik di bagian bawah jendela dengan progres, seek, volume, acak, dan ulangi.",
     "featurePlaylists": "Playlist tersimpan di SQLite lokal dan bisa diisi dari kartu lagu mana pun.",
-    "featureTheme": "Tema Material 3 Expressive beserta title bar kustom di semua desktop environment."
+    "featureTheme": "Tema Material 3 Expressive beserta title bar kustom di semua desktop environment.",
+    "sourceTitle": "Pengembang & kode sumber",
+    "sourceDescription": "Hibiki dikembangkan oleh itzkazuri. Kode sumber aplikasi dan rilis tersedia di GitHub.",
+    "authorLabel": "Pengembang",
+    "openGithubProfile": "Profil GitHub",
+    "repositoryLabel": "Kode sumber aplikasi",
+    "repositoryValue": "https://github.com/itzkazuri/hibiki-remasterd",
+    "openRepository": "Buka repositori",
+    "ffmpegTitle": "FFmpeg",
+    "ffmpegDescription": "FFmpeg digunakan untuk memproses dan menyimpan unduhan YouTube Music. Build FFmpeg Hibiki untuk Windows memakai GPLv3; paket Linux mengikuti lisensi distribusinya.",
+    "ffmpegLicenseNote": "Buka lisensi GNU General Public License versi 3 lengkap yang dipakai build FFmpeg.",
+    "openFfmpegLicense": "Lihat lisensi FFmpeg",
+    "ffmpegLicenseTitle": "Lisensi FFmpeg",
+    "ffmpegLicenseDescription": "GNU General Public License versi 3, digunakan oleh build FFmpeg yang diunduh Hibiki di Windows.",
+    "close": "Tutup"
   }
 }

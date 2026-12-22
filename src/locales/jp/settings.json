@@ -237,6 +237,20 @@
     "featureScan": "ローカルの音楽フォルダをスキャンし、タイトル、アーティスト、アルバム、カバー、再生時間を読み取ります。",
     "featurePlayer": "ウィンドウ下部の音楽プレーヤー。進行状況、シーク、音量、シャッフル、リピートに対応。",
     "featurePlaylists": "ローカルの SQLite に保存されるプレイリスト。どの曲カードからも追加できます。",
-    "featureTheme": "あらゆるデスクトップ環境で使えるカスタムタイトルバー付き Material 3 Expressive テーマ。"
+    "featureTheme": "あらゆるデスクトップ環境で使えるカスタムタイトルバー付き Material 3 Expressive テーマ。",
+    "sourceTitle": "開発者とソースコード",
+    "sourceDescription": "Hibiki は itzkazuri によって開発されています。アプリのソースコードとリリースは GitHub で公開されています。",
+    "authorLabel": "開発者",
+    "openGithubProfile": "GitHub プロフィール",
+    "repositoryLabel": "アプリのソースコード",
+    "repositoryValue": "https://github.com/itzkazuri/hibiki-remasterd",
+    "openRepository": "リポジトリを開く",
+    "ffmpegTitle": "FFmpeg",
+    "ffmpegDescription": "FFmpeg は YouTube Music のダウンロードの処理と保存に使用されます。Hibiki の Windows 版 FFmpeg は GPLv3、Linux パッケージは各ディストリビューションのライセンスに従います。",
+    "ffmpegLicenseNote": "FFmpeg ビルドで使用される GNU General Public License バージョン 3 の全文を開きます。",
+    "openFfmpegLicense": "FFmpeg ライセンスを見る",
+    "ffmpegLicenseTitle": "FFmpeg ライセンス",
+    "ffmpegLicenseDescription": "Hibiki が Windows でダウンロードする FFmpeg ビルドに使用される GNU General Public License バージョン 3 です。",
+    "close": "閉じる"
   }
 }

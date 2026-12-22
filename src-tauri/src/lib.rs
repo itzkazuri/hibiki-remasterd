@@ -24,6 +24,26 @@ use storage::Storage;
 use stream::AudioServer;
 use ytmusic::YtMusicService;
 
+/// Only the bundled app page may navigate the webview. External links are
+/// opened by the user through explicit commands (for example the opener
+/// plugin), never by replacing the app UI with a browser page.
+fn is_allowed_app_url(url: &tauri::Url) -> bool {
+    match url.scheme() {
+        "tauri" => true,
+        "about" => url.path() == "blank",
+        "http" | "https" => {
+            let host = url.host_str().unwrap_or("").to_ascii_lowercase();
+            if host == "tauri.localhost" {
+                return true;
+            }
+            cfg!(debug_assertions)
+                && (host == "localhost" || host == "127.0.0.1")
+                && url.port() == Some(1420)
+        }
+        _ => false,
+    }
+}
+
 /// Opens the WebView inspector from the "Mode pengembangan" setting.
 /// Disabled in production builds; only debug builds can open DevTools.
 #[tauri::command]
@@ -39,6 +59,11 @@ pub fn run() {
     let initial_opened_files = opened_files::startup_paths();
     let app = tauri::Builder::default()
         .manage(opened_files::OpenedFilesState::new(initial_opened_files))
+        .plugin(
+            tauri::plugin::Builder::<tauri::Wry>::new("navigation-guard")
+                .on_navigation(|_webview, url| is_allowed_app_url(url))
+                .build(),
+        )
         .plugin(
             // The Tauri identifier ends with `.20`, which is not a valid D-Bus
             // name segment; use a valid id for the Linux single-instance bus.
