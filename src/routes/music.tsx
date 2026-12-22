@@ -1,5 +1,6 @@
-import { useDeferredValue, useEffect, useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useSearch } from "@tanstack/react-router";
 import { Button } from "@/components/m3e/button";
 import { FilterChip } from "@/components/m3e/chip";
 import {
@@ -33,6 +34,7 @@ import {
   filterTracks,
   matchesText,
   nameLetter,
+  normalizeText,
   trackLetter,
   type TrackSortField,
   type TrackSortOrder,
@@ -61,6 +63,7 @@ const BROWSE_MODES = [
 
 export function MusicPage() {
   const { t } = useTranslation(["music", "errors", "common"]);
+  const search = useSearch({ from: "/music" });
   const folders = useLibraryStore((state) => state.folders);
   const tracks = useLibraryStore((state) => state.tracks);
   const loading = useLibraryStore((state) => state.loading);
@@ -85,9 +88,10 @@ export function MusicPage() {
   const [letter, setLetter] = useState<string | null>(null);
   const [order, setOrder] = useState<TrackSortOrder>("az");
   const [sortField, setSortField] = useState<TrackSortField>("title");
-  const [browse, setBrowse] = useState<BrowseMode>("songs");
+  const [browse, setBrowse] = useState<BrowseMode>(search.tab ?? "songs");
   const [layout, setLayout] = useState<TrackLayout>("grid");
   const [selection, setSelection] = useState<CollectionSelection>(null);
+  const appliedSearchRef = useRef<string | null>(null);
 
   useEffect(() => {
     void initPlaylists();
@@ -113,6 +117,49 @@ export function MusicPage() {
 
   const albumGroups = useMemo(() => groupAlbums(displayTracks), [displayTracks]);
   const artistGroups = useMemo(() => groupArtists(displayTracks), [displayTracks]);
+
+  // Open the album/artist requested by a link from the Home page once its
+  // tracks are available. The ref prevents re-opening after the user closes it.
+  useEffect(() => {
+    const key = search.album
+      ? `album:${search.album}\u0000${search.artist ?? ""}`
+      : search.artist
+        ? `artist:${search.artist}`
+        : null;
+    if (!key || appliedSearchRef.current === key) return;
+
+    if (search.album) {
+      const name = normalizeText(search.album);
+      const artist = search.artist ? normalizeText(search.artist) : null;
+      const group = albumGroups.find(
+        (item) =>
+          normalizeText(item.name) === name &&
+          (artist === null || normalizeText(item.artist) === artist),
+      );
+      if (!group) return;
+      appliedSearchRef.current = key;
+      setSelectedId(null);
+      setQuery("");
+      setLetter(null);
+      setBrowse("albums");
+      setSelection({ kind: "album", key: group.key });
+      return;
+    }
+
+    if (search.artist) {
+      const name = normalizeText(search.artist);
+      const group = artistGroups.find(
+        (item) => normalizeText(item.name) === name,
+      );
+      if (!group) return;
+      appliedSearchRef.current = key;
+      setSelectedId(null);
+      setQuery("");
+      setLetter(null);
+      setBrowse("artists");
+      setSelection({ kind: "artist", key: group.key });
+    }
+  }, [search.album, search.artist, albumGroups, artistGroups]);
 
   const letterSource = useMemo(() => {
     if (browse === "albums") return albumGroups.map((group) => nameLetter(group.name));
@@ -175,9 +222,13 @@ export function MusicPage() {
   const detailTracks = useMemo(
     () =>
       selectedGroup
-        ? filterTracks(selectedGroup.tracks, { order, sortBy: sortField })
+        ? filterTracks(selectedGroup.tracks, {
+            query: deferredQuery,
+            order,
+            sortBy: sortField,
+          })
         : [],
-    [selectedGroup, order, sortField],
+    [selectedGroup, deferredQuery, order, sortField],
   );
 
   const filtersActive = query.trim().length > 0 || letter !== null;
@@ -487,40 +538,42 @@ export function MusicPage() {
               </div>
             </div>
 
-            <div
-              role="group"
-              aria-label={t("filters.letterGroupAria")}
-              className="flex flex-wrap items-center gap-1.5"
-            >
-              <FilterChip
-                pressed={letter === null}
-                onPressedChange={(pressed) => {
-                  if (pressed) setLetter(null);
-                }}
+            {!selectedGroup && (
+              <div
+                role="group"
+                aria-label={t("filters.letterGroupAria")}
+                className="flex flex-wrap items-center gap-1.5"
               >
-                {t("filters.allLetters")}
-              </FilterChip>
-              {chipLetters.map((item) => {
-                const count = letterCounts.get(item) ?? 0;
-                const label = item === OTHER_LETTER ? t("filters.other") : item;
-                return (
-                  <FilterChip
-                    key={item}
-                    pressed={letter === item}
-                    disabled={count === 0 && letter !== item}
-                    title={
-                      count > 0
-                        ? t("filters.letterWithCount", { count, letter: label })
-                        : t("filters.letterEmpty", { letter: label })
-                    }
-                    onPressedChange={(pressed) => setLetter(pressed ? item : null)}
-                    className="min-w-10 justify-center px-2"
-                  >
-                    {item}
-                  </FilterChip>
-                );
-              })}
-            </div>
+                <FilterChip
+                  pressed={letter === null}
+                  onPressedChange={(pressed) => {
+                    if (pressed) setLetter(null);
+                  }}
+                >
+                  {t("filters.allLetters")}
+                </FilterChip>
+                {chipLetters.map((item) => {
+                  const count = letterCounts.get(item) ?? 0;
+                  const label = item === OTHER_LETTER ? t("filters.other") : item;
+                  return (
+                    <FilterChip
+                      key={item}
+                      pressed={letter === item}
+                      disabled={count === 0 && letter !== item}
+                      title={
+                        count > 0
+                          ? t("filters.letterWithCount", { count, letter: label })
+                          : t("filters.letterEmpty", { letter: label })
+                      }
+                      onPressedChange={(pressed) => setLetter(pressed ? item : null)}
+                      className="min-w-10 justify-center px-2"
+                    >
+                      {item}
+                    </FilterChip>
+                  );
+                })}
+              </div>
+            )}
           </section>
 
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -683,7 +736,10 @@ export function MusicPage() {
                     kicker="album"
                     openLabel={t("collection.openAlbum", { name: group.name })}
                     playLabel={t("collection.playAlbum", { name: group.name })}
-                    onOpen={() => setSelection({ kind: "album", key: group.key })}
+                    onOpen={() => {
+                      clearFilters();
+                      setSelection({ kind: "album", key: group.key });
+                    }}
                     onPlay={() => playCollection(group)}
                   />
                 ))}
@@ -720,7 +776,10 @@ export function MusicPage() {
                     kicker="artist"
                     openLabel={t("collection.openArtist", { name: group.name })}
                     playLabel={t("collection.playArtist", { name: group.name })}
-                    onOpen={() => setSelection({ kind: "artist", key: group.key })}
+                    onOpen={() => {
+                      clearFilters();
+                      setSelection({ kind: "artist", key: group.key });
+                    }}
                     onPlay={() => playCollection(group)}
                   />
                 ))}

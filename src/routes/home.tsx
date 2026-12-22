@@ -1,6 +1,6 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { Button } from "@/components/m3e/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/m3e/card";
 import { Icon } from "@/components/m3e/icon";
@@ -8,6 +8,7 @@ import { LoadingIndicator } from "@/components/m3e/loading-indicator";
 import { FeaturedTrack } from "@/components/home/featured-track";
 import { TrackCard } from "@/components/home/track-card";
 import { CollectionCard } from "@/components/music/collection-card";
+import { TrackRow } from "@/components/music/track-row";
 import { formatTotalDuration, type Track } from "@/lib/media";
 import { listeningStatToTrack } from "@/lib/listening-stats";
 import { useLibraryStore } from "@/lib/library-store";
@@ -20,32 +21,46 @@ function SectionHeader({
   title,
   description,
   to,
+  search,
+  children,
 }: {
   title: string;
   description: string;
   to: "/music";
+  search?: {
+    tab?: "songs" | "albums" | "artists";
+    album?: string;
+    artist?: string;
+  };
+  children?: ReactNode;
 }) {
   const { t } = useTranslation("common");
   return (
-    <div className="flex items-end justify-between gap-4">
+    <div className="flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0">
         <h2 className="text-title-large">{title}</h2>
         <p className="truncate text-body-medium text-on-surface-variant">{description}</p>
       </div>
-      <Link
-        to={to}
-        className="state-layer relative inline-flex h-8 shrink-0 items-center gap-1 overflow-hidden rounded-full px-3 text-label-large text-primary outline-none focus-ring"
-      >
-        {t("actions.seeAll")}
-        <Icon name="arrow_forward" size={18} />
-      </Link>
+      <div className="flex shrink-0 items-center gap-1.5">
+        {children}
+        <Link
+          to={to}
+          search={search ?? {}}
+          className="state-layer relative inline-flex h-8 shrink-0 items-center gap-1 overflow-hidden rounded-full px-3 text-label-large text-primary outline-none focus-ring"
+        >
+          {t("actions.seeAll")}
+          <Icon name="arrow_forward" size={18} />
+        </Link>
+      </div>
     </div>
   );
 }
 
 export function HomePage() {
   const { t } = useTranslation(["home", "music"]);
+  const navigate = useNavigate();
   const [query, setQuery] = useState("");
+  const [trackLayout, setTrackLayout] = useState<"grid" | "list">("grid");
   const folders = useLibraryStore((state) => state.folders);
   const tracks = useLibraryStore((state) => state.tracks);
   const loading = useLibraryStore((state) => state.loading);
@@ -113,6 +128,20 @@ export function HomePage() {
   const playCollection = (group: { tracks: Track[] }) => {
     const first = group.tracks[0];
     if (first) playTrack(first, group.tracks);
+  };
+
+  const openAlbum = (group: { name: string; artist: string }) => {
+    void navigate({
+      to: "/music",
+      search: { tab: "albums", album: group.name, artist: group.artist },
+    });
+  };
+
+  const openArtist = (group: { name: string }) => {
+    void navigate({
+      to: "/music",
+      search: { tab: "artists", artist: group.name },
+    });
   };
 
   const noSearchMatch =
@@ -311,6 +340,7 @@ export function HomePage() {
                       count: isSearching ? albumItems.length : albumGroups.length,
                     })}
                     to="/music"
+                    search={{ tab: "albums" }}
                   />
                   <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6">
                     {albumItems.map((group) => (
@@ -325,7 +355,7 @@ export function HomePage() {
                         kicker="album"
                         openLabel={t("music:collection.openAlbum", { name: group.name })}
                         playLabel={t("music:collection.playAlbum", { name: group.name })}
-                        onOpen={() => playCollection(group)}
+                        onOpen={() => openAlbum(group)}
                         onPlay={() => playCollection(group)}
                       />
                     ))}
@@ -341,6 +371,7 @@ export function HomePage() {
                       count: isSearching ? artistItems.length : artistGroups.length,
                     })}
                     to="/music"
+                    search={{ tab: "artists" }}
                   />
                   <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6">
                     {artistItems.map((group) => (
@@ -355,7 +386,7 @@ export function HomePage() {
                         kicker="artist"
                         openLabel={t("music:collection.openArtist", { name: group.name })}
                         playLabel={t("music:collection.playArtist", { name: group.name })}
-                        onOpen={() => playCollection(group)}
+                        onOpen={() => openArtist(group)}
                         onPlay={() => playCollection(group)}
                       />
                     ))}
@@ -373,12 +404,53 @@ export function HomePage() {
                         : t("sections.fromFolders", { count: tracks.length })
                     }
                     to="/music"
-                  />
-                  <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6">
-                    {visibleTracks.slice(0, 12).map((track) => (
-                      <TrackCard key={track.id} track={track} queue={visibleTracks} />
-                    ))}
-                  </div>
+                    search={{ tab: "songs" }}
+                  >
+                    <div
+                      role="group"
+                      aria-label={t("music:filters.layoutAria")}
+                      className="flex items-center gap-1"
+                    >
+                      <Button
+                        variant={trackLayout === "grid" ? "tonal" : "outlined"}
+                        size="icon-sm"
+                        aria-label={t("music:filters.gridView")}
+                        aria-pressed={trackLayout === "grid"}
+                        title={t("music:filters.gridView")}
+                        onClick={() => setTrackLayout("grid")}
+                      >
+                        <Icon name="grid_view" />
+                      </Button>
+                      <Button
+                        variant={trackLayout === "list" ? "tonal" : "outlined"}
+                        size="icon-sm"
+                        aria-label={t("music:filters.listView")}
+                        aria-pressed={trackLayout === "list"}
+                        title={t("music:filters.listView")}
+                        onClick={() => setTrackLayout("list")}
+                      >
+                        <Icon name="view_list" />
+                      </Button>
+                    </div>
+                  </SectionHeader>
+                  {trackLayout === "grid" ? (
+                    <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6">
+                      {visibleTracks.slice(0, 12).map((track) => (
+                        <TrackCard key={track.id} track={track} queue={visibleTracks} />
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="flex flex-col gap-2">
+                      {visibleTracks.slice(0, 12).map((track, index) => (
+                        <TrackRow
+                          key={track.id}
+                          track={track}
+                          index={index}
+                          queue={visibleTracks}
+                        />
+                      ))}
+                    </div>
+                  )}
                 </section>
               )}
             </>

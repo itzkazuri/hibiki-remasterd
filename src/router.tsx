@@ -28,6 +28,29 @@ const libraryRoute = createRoute({
 const musicRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/music",
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): {
+    tab?: "songs" | "albums" | "artists";
+    album?: string;
+    artist?: string;
+  } => {
+    const result: {
+      tab?: "songs" | "albums" | "artists";
+      album?: string;
+      artist?: string;
+    } = {};
+    if (
+      search.tab === "songs" ||
+      search.tab === "albums" ||
+      search.tab === "artists"
+    ) {
+      result.tab = search.tab;
+    }
+    if (typeof search.album === "string") result.album = search.album;
+    if (typeof search.artist === "string") result.artist = search.artist;
+    return result;
+  },
   component: lazyRouteComponent(() => import("@/routes/music"), "MusicPage"),
 });
 
