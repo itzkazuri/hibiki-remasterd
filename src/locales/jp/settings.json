@@ -96,7 +96,8 @@
       "description": "移動と遷移のアニメーションスタイル（オフでアニメーションを無効にします）",
       "expressive": "Expressive",
       "standard": "標準",
-      "off": "オフ"
+      "off": "オフ",
+      "systemReduced": "システム設定でアニメーションが無効になっています (prefers-reduced-motion)。"
     },
     "shape": {
       "title": "角の丸み",

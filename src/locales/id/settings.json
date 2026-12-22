@@ -96,7 +96,8 @@
       "description": "Gaya animasi perpindahan dan transisi (pilih Nonaktif untuk mematikan animasi)",
       "expressive": "Expressive",
       "standard": "Standar",
-      "off": "Nonaktif"
+      "off": "Nonaktif",
+      "systemReduced": "Sistem sedang menonaktifkan animasi (prefers-reduced-motion)."
     },
     "shape": {
       "title": "Kelengkungan sudut",

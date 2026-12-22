@@ -41,6 +41,8 @@ export const DEFAULT_M3_THEME: M3Theme = {
 
 type M3ThemeContextValue = {
   theme: M3Theme
+  /** true while the OS/WebView asks for reduced motion */
+  systemReducedMotion: boolean
   /** change any part of the theme; the CSS variables follow at once */
   updateTheme: (patch: Partial<M3Theme>) => void
   /**
@@ -61,6 +63,15 @@ const M3ThemeContext = React.createContext<M3ThemeContextValue | undefined>(
 
 const STYLE_ID = "m3-theme"
 const HEX = /^#[0-9a-f]{6}$/i
+const REDUCED_MOTION_QUERY = "(prefers-reduced-motion: reduce)"
+
+function prefersReducedMotion() {
+  return (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia(REDUCED_MOTION_QUERY).matches
+  )
+}
 
 function sanitizeRoles(value: unknown): SchemeRoleOverrides | undefined {
   if (typeof value !== "object" || value === null) return undefined
@@ -138,6 +149,27 @@ export function M3ThemeProvider({
   const [theme, setThemeState] = React.useState<M3Theme>(() =>
     load(storageKey, defaults, persist)
   )
+  const [systemReducedMotion, setSystemReducedMotion] =
+    React.useState(prefersReducedMotion)
+
+  React.useEffect(() => {
+    if (
+      typeof window === "undefined" ||
+      typeof window.matchMedia !== "function"
+    ) {
+      return undefined
+    }
+    const query = window.matchMedia(REDUCED_MOTION_QUERY)
+    const update = () => setSystemReducedMotion(query.matches)
+    update()
+    if (typeof query.addEventListener === "function") {
+      query.addEventListener("change", update)
+      return () => query.removeEventListener("change", update)
+    }
+    // Older WebKit only exposes the deprecated listener API.
+    query.addListener(update)
+    return () => query.removeListener(update)
+  }, [])
 
   const css = React.useMemo(
     () =>
@@ -163,9 +195,9 @@ export function M3ThemeProvider({
 
   React.useLayoutEffect(() => {
     const root = document.documentElement
-    root.dataset.motion = theme.motion
+    root.dataset.motion = systemReducedMotion ? "off" : theme.motion
     root.style.setProperty("--md-sys-shape-scale", String(theme.shapeScale))
-  }, [theme.motion, theme.shapeScale])
+  }, [theme.motion, theme.shapeScale, systemReducedMotion])
 
   const save = React.useCallback(
     (next: M3Theme) => {
@@ -230,8 +262,15 @@ export function M3ThemeProvider({
   }, [storageKey, persist, defaults])
 
   const value = React.useMemo(
-    () => ({ theme, updateTheme, setSeedColor, resetTheme, css }),
-    [theme, updateTheme, setSeedColor, resetTheme, css]
+    () => ({
+      theme,
+      systemReducedMotion,
+      updateTheme,
+      setSeedColor,
+      resetTheme,
+      css,
+    }),
+    [theme, systemReducedMotion, updateTheme, setSeedColor, resetTheme, css]
   )
 
   return (
@@ -245,8 +284,11 @@ export function useM3Theme() {
   return ctx
 }
 
-/** False when the user turned animations off in Settings → Appearance → Motion. */
+/**
+ * False when animations are turned off in Settings → Appearance → Motion or
+ * when the operating system requests reduced motion.
+ */
 export function useMotionEnabled() {
-  const { theme } = useM3Theme()
-  return theme.motion !== "off"
+  const { theme, systemReducedMotion } = useM3Theme()
+  return !systemReducedMotion && theme.motion !== "off"
 }

@@ -39,8 +39,19 @@ export function TrackRow({
 
   return (
     <div
+      onClick={(event) => {
+        if (!(event.target instanceof Element)) return;
+        if (
+          event.target.closest(
+            "button, a, input, select, textarea, [role='menu'], [role='menuitem'], [role='dialog']",
+          )
+        ) {
+          return;
+        }
+        handlePlay();
+      }}
       className={cn(
-        "group/row flex min-w-0 items-center gap-2 rounded-2xl bg-surface-container-low px-2 py-2 transition-colors hover:bg-surface-container sm:gap-3 sm:px-3",
+        "group/row flex min-w-0 cursor-pointer items-center gap-2 rounded-2xl bg-surface-container-low px-2 py-2 transition-colors hover:bg-surface-container sm:gap-3 sm:px-3",
         isCurrent && "ring-1 ring-primary/60",
       )}
     >

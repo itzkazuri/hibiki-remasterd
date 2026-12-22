@@ -62,9 +62,7 @@ function LoadingIndicator({
     const path = pathRef.current
     const group = groupRef.current
     if (!path || !group) return undefined
-    const reduced =
-      !motionEnabled ||
-      matchMedia("(prefers-reduced-motion: reduce)").matches
+    const reduced = !motionEnabled
     const animator = new LoadingAnimator()
     const draw = () => {
       path.setAttribute("d", toPath(morphedShape(animator.morph), 1))

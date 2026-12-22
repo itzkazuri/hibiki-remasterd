@@ -73,7 +73,9 @@ export function AppearanceSection() {
   const { t } = useTranslation("settings");
   const language = currentLanguage();
   const { mode, setMode } = useColorMode();
-  const { theme, updateTheme, setSeedColor, resetTheme } = useM3Theme();
+  const { theme, systemReducedMotion, updateTheme, setSeedColor, resetTheme } =
+    useM3Theme();
+  const effectiveMotion = systemReducedMotion ? "off" : theme.motion;
 
   const [autoDesktop, setAutoDesktop] = useState<boolean>(() =>
     getAutoDesktopColor(),
@@ -407,18 +409,28 @@ export function AppearanceSection() {
           description={t("appearance.motion.description")}
           icon="animation"
         >
-          <div className="flex flex-wrap gap-2">
-            {MOTIONS.map((item) => (
-              <FilterChip
-                key={item.value}
-                pressed={theme.motion === item.value}
-                onPressedChange={(pressed) => {
-                  if (pressed) updateTheme({ motion: item.value });
-                }}
-              >
-                {t(`appearance.${item.labelKey}`)}
-              </FilterChip>
-            ))}
+          <div className="flex flex-col gap-2">
+            <div className="flex flex-wrap gap-2">
+              {MOTIONS.map((item) => (
+                <FilterChip
+                  key={item.value}
+                  pressed={effectiveMotion === item.value}
+                  disabled={systemReducedMotion && item.value !== "off"}
+                  onPressedChange={(pressed) => {
+                    if (pressed && !(systemReducedMotion && item.value !== "off")) {
+                      updateTheme({ motion: item.value });
+                    }
+                  }}
+                >
+                  {t(`appearance.${item.labelKey}`)}
+                </FilterChip>
+              ))}
+            </div>
+            {systemReducedMotion && (
+              <p className="text-body-medium text-on-surface-variant">
+                {t("appearance.motion.systemReduced")}
+              </p>
+            )}
           </div>
         </SettingsCard>
 

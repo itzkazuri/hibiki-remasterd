@@ -96,7 +96,8 @@
       "description": "Animation style for transitions and movement (choose Off to disable animations)",
       "expressive": "Expressive",
       "standard": "Standard",
-      "off": "Off"
+      "off": "Off",
+      "systemReduced": "Your system is disabling animations (prefers-reduced-motion)."
     },
     "shape": {
       "title": "Corner roundness",
