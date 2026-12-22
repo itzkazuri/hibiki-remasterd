@@ -709,7 +709,7 @@ pub async fn ytmusic_stream_url(
         })
         .collect();
     let content_type = if info.content_type.is_empty() {
-        "audio/webm".to_string()
+        "audio/mp4".to_string()
     } else {
         info.content_type
     };

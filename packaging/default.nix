@@ -19,6 +19,7 @@ pkgs.stdenv.mkDerivation rec {
   ];
 
   buildInputs = with pkgs; [
+    alsa-lib
     ffmpeg
     glib
     gtk3

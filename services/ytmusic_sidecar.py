@@ -510,7 +510,7 @@ def _resolve_stream_url(video_id: str) -> dict[str, Any]:
     cmd = _yt_dlp_command()
     cmd += [
         "-f",
-        "bestaudio/best",
+        "bestaudio[ext=m4a]/bestaudio[ext=mp4]/bestaudio[acodec^=mp4a]/bestaudio/best",
         "--no-playlist",
         "--no-warnings",
         "--skip-download",
@@ -571,7 +571,7 @@ def _resolve_stream_url(video_id: str) -> dict[str, Any]:
         "mp3": "audio/mpeg",
         "ogg": "audio/ogg",
         "opus": "audio/ogg",
-    }.get(ext, "audio/webm")
+    }.get(ext, "audio/mp4")
     result = {
         "url": url,
         "headers": headers,

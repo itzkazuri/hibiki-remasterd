@@ -48,7 +48,19 @@ pub struct AudioServer {
     remote_order: Arc<Mutex<VecDeque<String>>>,
 }
 
-fn remote_agent() -> &'static ureq::Agent {
+/// Resolved source passed to the native playback engine. Local files are read
+/// directly (no localhost round-trip) while remote streams are fetched with
+/// HTTP Range requests by the playback engine.
+#[derive(Clone, Debug)]
+pub(crate) enum PlaybackSource {
+    Local {
+        path: PathBuf,
+        content_type: String,
+    },
+    Remote(RemoteSource),
+}
+
+pub(crate) fn remote_agent() -> &'static ureq::Agent {
     static AGENT: OnceLock<ureq::Agent> = OnceLock::new();
     AGENT.get_or_init(|| {
         ureq::AgentBuilder::new()
@@ -177,6 +189,26 @@ impl AudioServer {
             "http://127.0.0.1:{}/audio/{}/{}",
             self.port, self.token, track_id
         ))
+    }
+
+    /// Resolves a registered track into a direct source for native playback.
+    pub(crate) fn resolve(&self, track_id: &str) -> AppResult<PlaybackSource> {
+        let source = self
+            .tracks
+            .lock()
+            .map_err(|_| AppError::InvalidInput("Registry stream audio rusak.".into()))?
+            .get(track_id)
+            .cloned()
+            .ok_or_else(|| {
+                AppError::NotFound("Lagu tidak ditemukan di pustaka saat ini.".into())
+            })?;
+        Ok(match source {
+            AudioSource::File { path, .. } => PlaybackSource::Local {
+                content_type: content_type_for(&path).to_string(),
+                path,
+            },
+            AudioSource::Remote(remote) => PlaybackSource::Remote(remote),
+        })
     }
 }
 

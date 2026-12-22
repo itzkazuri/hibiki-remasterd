@@ -40,6 +40,12 @@ image = { version = "0.25", default-features = false, features = ["jpeg", "png",
 # HTTPS Range proxy for remote (YouTube Music) audio streams in stream.rs.
 ureq = { version = "2", default-features = false, features = ["tls"] }
 zip = { version = "2", default-features = false, features = ["deflate"] }
+# Pure Rust decoder shared by the native audio backend (FLAC, MP3, AAC/M4A,
+# ALAC, Vorbis, WAV, AIFF, CAF, ...).
+symphonia = { version = "0.5.5", default-features = false, features = ["all"] }
+# Native audio output via rodio (ALSA on Linux, WASAPI on Windows). Decoding is
+# handled by the shared Symphonia decoder above; rodio only drives output.
+rodio = { version = "0.23", default-features = false, features = ["playback"] }
 
 # MPRIS media controls on Linux (own implementation with SetPosition support).
 [target.'cfg(target_os = "linux")'.dependencies]

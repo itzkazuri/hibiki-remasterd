@@ -6,6 +6,7 @@ mod library;
 mod lyrics_cache;
 mod media_controls;
 mod opened_files;
+mod playback;
 mod storage;
 mod stream;
 #[cfg(target_os = "windows")]
@@ -69,12 +70,14 @@ pub fn run() {
             let storage = Storage::open(&data_dir.join("hibiki.db"))?;
             let lyrics_cache = LyricsCache::open(&data_dir.join("lyrics-cache.json"))?;
             let audio_server = AudioServer::start()?;
+            let playback = playback::PlaybackState::new();
             let media_controls = MediaControls::start(app.handle().clone());
             desktop_theme::start_desktop_theme_watcher(app.handle().clone());
             let ytmusic = YtMusicService::new(app.path().resource_dir().ok());
             app.manage(storage);
             app.manage(lyrics_cache);
             app.manage(audio_server);
+            app.manage(playback);
             app.manage(media_controls);
             app.manage(ytmusic);
             Ok(())
@@ -93,6 +96,13 @@ pub fn run() {
             lyrics_cache::write_lyrics_cache,
             lyrics_cache::lyrics_cache_path,
             stream::audio_url,
+            playback::playback_play,
+            playback::playback_pause,
+            playback::playback_seek,
+            playback::playback_set_volume,
+            playback::playback_set_muted,
+            playback::playback_stop,
+            playback::playback_status,
             open_devtools,
             storage::get_setting,
             storage::set_setting,

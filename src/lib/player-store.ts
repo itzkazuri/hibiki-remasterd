@@ -70,6 +70,103 @@ let sourceRequestId = 0;
 let loadedTrackId: string | null = null;
 let saveTimer: ReturnType<typeof setTimeout> | undefined;
 
+type NativePlaybackStatus = {
+  trackId: string | null;
+  position: number;
+  duration: number;
+  playing: boolean;
+  paused: boolean;
+  ended: boolean;
+  error: string | null;
+};
+
+const USE_NATIVE_AUDIO = isTauri();
+let nativePlaying = false;
+let nativeEndedTrackId: string | null = null;
+let nativePollTimer: ReturnType<typeof setInterval> | undefined;
+let nativePollInFlight = false;
+
+function isNativeAudioActive() {
+  return USE_NATIVE_AUDIO && activeEngine === "audio";
+}
+
+function ensureNativePolling() {
+  if (!USE_NATIVE_AUDIO || nativePollTimer) return;
+  nativePollTimer = setInterval(() => {
+    void pollNativeStatus();
+  }, 200);
+}
+
+async function pollNativeStatus() {
+  if (!isNativeAudioActive() || !loadedTrackId || nativePollInFlight) return;
+  const expectedTrackId = loadedTrackId;
+  nativePollInFlight = true;
+  try {
+    const status = await invoke<NativePlaybackStatus>("playback_status");
+    if (!isNativeAudioActive() || loadedTrackId !== expectedTrackId) return;
+    if (status.trackId !== expectedTrackId) return;
+    const state = usePlayerStore.getState();
+    if (state.current?.id !== expectedTrackId) return;
+    if (status.ended && nativeEndedTrackId === expectedTrackId) return;
+
+    const patch: Partial<PlayerState> = {};
+    if (Number.isFinite(status.position)) patch.currentTime = Math.max(0, status.position);
+    if (Number.isFinite(status.duration) && status.duration > 0 && status.duration !== state.duration) {
+      patch.duration = status.duration;
+    }
+    nativePlaying = status.playing && !status.ended && !status.error;
+    if (Object.keys(patch).length > 0) usePlayerStore.setState(patch);
+
+    if (status.error) {
+      if (nativeEndedTrackId !== expectedTrackId) {
+        nativeEndedTrackId = expectedTrackId;
+        stopStatsClock(true);
+        loadedTrackId = null;
+        nativePlaying = false;
+        usePlayerStore.setState({
+          isPlaying: false,
+          loading: false,
+          error: mediaErrorMessage(),
+          errorDetail: status.error,
+        });
+      }
+      return;
+    }
+    if (status.ended) {
+      nativeEndedTrackId = expectedTrackId;
+      nativePlaying = false;
+      stopStatsClock(true);
+      statsPlayRecorded = false;
+      handleTrackEnded();
+    }
+  } catch {
+    // Status polling is best-effort; a later tick will recover.
+  } finally {
+    nativePollInFlight = false;
+  }
+}
+
+async function stopNativePlayback() {
+  if (!USE_NATIVE_AUDIO) return;
+  nativePlaying = false;
+  nativeEndedTrackId = null;
+  try {
+    await invoke("playback_stop");
+  } catch {
+    // Stopping is best-effort when switching engines.
+  }
+}
+
+function syncNativeAudioSettings(volume: number, muted: boolean) {
+  if (!USE_NATIVE_AUDIO) return;
+  void invoke("playback_set_volume", { volume }).catch(() => {
+    // The native engine may not be ready yet; settings are re-synced on play.
+  });
+  void invoke("playback_set_muted", { muted }).catch(() => {
+    // Ignore transient IPC failures for best-effort setting sync.
+  });
+}
+
 // Listening statistics session: track which item is currently producing audio
 // and accumulate wall-clock time only while it is actually playing.
 let statsTrack: Track | null = null;
@@ -100,6 +197,23 @@ function flushStatsTime(force = false) {
     .catch(() => {
       // Listening stats are best-effort and must never interrupt playback.
     });
+}
+
+function ensureStatsFlushTimer() {
+  if (statsFlushTimer) return;
+  statsFlushTimer = setInterval(() => {
+    if (statsClockStartedAt === null) return;
+    accumulateStatsClock();
+    flushStatsTime(false);
+    if (!statsTrack) return;
+    const state = usePlayerStore.getState();
+    const stillPlaying = isNativeAudioActive()
+      ? nativePlaying
+      : activeEngine === "midi"
+        ? state.isPlaying && !state.loading
+        : Boolean(audio && !audio.paused && !audio.ended);
+    if (stillPlaying) statsClockStartedAt = performance.now();
+  }, 5000);
 }
 
 function stopStatsClock(forceFlush = true) {
@@ -321,16 +435,7 @@ function ensureAudio() {
   element.volume = volume;
   element.muted = muted;
 
-  if (!statsFlushTimer) {
-    statsFlushTimer = setInterval(() => {
-      if (statsClockStartedAt === null) return;
-      accumulateStatsClock();
-      flushStatsTime(false);
-      if (statsTrack && audio && !audio.paused && !audio.ended) {
-        statsClockStartedAt = performance.now();
-      }
-    }, 5000);
-  }
+  ensureStatsFlushTimer();
   return element;
 }
 
@@ -404,6 +509,12 @@ async function loadAudioSource(track: Track): Promise<boolean> {
     const player = ensureMidiPlayer();
     if (loadedTrackId === track.id && activeEngine === "midi") return true;
 
+    if (USE_NATIVE_AUDIO) {
+      await stopNativePlayback();
+      if (requestId !== sourceRequestId) return false;
+      loadedTrackId = null;
+    }
+
     const { url } = await resolveTrackUrl(track);
     if (requestId !== sourceRequestId) return false;
     await player.load(url);
@@ -415,6 +526,36 @@ async function loadAudioSource(track: Track): Promise<boolean> {
 
   disposeMidiIfUnused();
   activeEngine = "audio";
+
+  if (USE_NATIVE_AUDIO) {
+    if (loadedTrackId === track.id) return true;
+    await stopNativePlayback();
+    if (requestId !== sourceRequestId) return false;
+    loadedTrackId = null;
+
+    if (track.source === "youtube") {
+      if (!track.videoId) {
+        throw new Error(translate("errors:player.videoIdMissing"));
+      }
+      const stream = await prepareYtStream(track.id, track.videoId);
+      if (requestId !== sourceRequestId) return false;
+      const state = usePlayerStore.getState();
+      if (
+        state.current?.id === track.id &&
+        typeof stream.duration === "number" &&
+        stream.duration > 0 &&
+        !(state.duration > 0)
+      ) {
+        usePlayerStore.setState({ duration: stream.duration });
+        updatePositionState();
+      }
+    }
+
+    loadedTrackId = track.id;
+    nativeEndedTrackId = null;
+    return true;
+  }
+
   const element = ensureAudio();
   if (loadedTrackId === track.id && element.getAttribute("src")) return true;
 
@@ -483,6 +624,47 @@ async function startPlayback(track: Track) {
         loading: false,
         error: mediaErrorMessage(),
         errorDetail: String(error),
+      });
+    }
+    return;
+  }
+
+  if (USE_NATIVE_AUDIO) {
+    try {
+      const status = await invoke<NativePlaybackStatus>("playback_play", {
+        trackId: track.id,
+        position: null,
+      });
+      if (usePlayerStore.getState().current?.id !== track.id) return;
+      if (Number.isFinite(status.duration) && status.duration > 0) {
+        usePlayerStore.setState({ duration: status.duration });
+      }
+      nativePlaying = !status.ended && !status.error;
+      nativeEndedTrackId = null;
+      usePlayerStore.setState({
+        isPlaying: true,
+        loading: false,
+        error: null,
+        errorDetail: null,
+      });
+      ensureStatsFlushTimer();
+      ensureNativePolling();
+      handleStatsPlaying();
+    } catch (error) {
+      if (usePlayerStore.getState().current?.id !== track.id) return;
+      const detail = error instanceof Error ? error.message : String(error);
+      nativePlaying = false;
+      let message = mediaErrorMessage();
+      if (detail.includes("Audio tidak tersedia")) {
+        message = translate("errors:player.audioUnavailable");
+      } else if (detail.includes("tidak ditemukan di pustaka")) {
+        message = translate(SOURCE_UNAVAILABLE);
+      }
+      usePlayerStore.setState({
+        isPlaying: false,
+        loading: false,
+        error: message,
+        errorDetail: detail,
       });
     }
     return;
@@ -583,6 +765,8 @@ function handleTrackEnded() {
   if (state.repeat === "one") {
     if (activeEngine === "midi" && midiPlayer) {
       midiPlayer.seek(0);
+    } else if (isNativeAudioActive()) {
+      usePlayerStore.setState({ currentTime: 0 });
     } else if (audio) {
       audio.currentTime = 0;
     }
@@ -651,6 +835,12 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       set({ volume, shuffle, repeat });
       if (audio) audio.volume = volume;
       if (midiPlayer) midiPlayer.setVolume(volume);
+      if (USE_NATIVE_AUDIO) {
+        await Promise.all([
+          invoke("playback_set_volume", { volume }).catch(() => undefined),
+          invoke("playback_set_muted", { muted: get().muted }).catch(() => undefined),
+        ]);
+      }
 
       if (lastPlayed && get().current === null) {
         const track = listeningStatToTrack(lastPlayed);
@@ -716,6 +906,20 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       return;
     }
 
+    if (USE_NATIVE_AUDIO && activeEngine === "audio") {
+      if (state.isPlaying) {
+        nativePlaying = false;
+        stopStatsClock(true);
+        set({ isPlaying: false, loading: false });
+        void invoke("playback_pause").catch(() => {
+          // Pausing is best-effort if the engine already stopped.
+        });
+        return;
+      }
+      startPlayback(state.current);
+      return;
+    }
+
     let element: HTMLAudioElement;
     try {
       element = ensureAudio();
@@ -769,6 +973,15 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       return;
     }
 
+    if (
+      isNativeAudioActive() &&
+      loadedTrackId === state.current.id &&
+      state.currentTime > 3
+    ) {
+      state.seek(0);
+      return;
+    }
+
     const element = audio;
     if (activeEngine === "audio" && element && element.currentTime > 3) {
       element.currentTime = 0;
@@ -796,6 +1009,12 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     const target = clamp(seconds, 0, Math.max(0, max));
     if (activeEngine === "midi" && midiPlayer) {
       midiPlayer.seek(target);
+    } else if (isNativeAudioActive()) {
+      if (loadedTrackId === state.current.id) {
+        void invoke("playback_seek", { position: target }).catch(() => {
+          // Seeking is best-effort while the engine is still opening a source.
+        });
+      }
     } else if (audio) {
       try {
         audio.currentTime = target;
@@ -817,6 +1036,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       midiPlayer.setVolume(volume);
       midiPlayer.setMuted(false);
     }
+    syncNativeAudioSettings(volume, false);
     set({ volume, muted: false });
     persistPreferences();
   },
@@ -825,6 +1045,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     const muted = !get().muted;
     if (audio) audio.muted = muted;
     if (midiPlayer) midiPlayer.setMuted(muted);
+    syncNativeAudioSettings(get().volume, muted);
     set({ muted });
     persistPreferences();
   },
