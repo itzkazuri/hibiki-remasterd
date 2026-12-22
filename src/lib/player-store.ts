@@ -933,12 +933,14 @@ function loadTrack(track: Track, index: number, queue: Track[]) {
     track.source === "youtube"
       ? (track.thumbnail ?? null)
       : resolveLocalCover(track, requestId);
-  const resumePosition = getResumePosition(track.id, track.duration);
+  // Saved positions are only for restoring the last-played song at startup.
+  // A track the user picks (or skips to) always starts from the beginning.
+  clearResumePosition(track.id);
   usePlayerStore.setState({
     current: track,
     queue,
     index,
-    currentTime: resumePosition,
+    currentTime: 0,
     duration: track.duration,
     cover,
     error: null,
@@ -946,7 +948,7 @@ function loadTrack(track: Track, index: number, queue: Track[]) {
   });
   updateMediaSession();
 
-  startPlayback(track, resumePosition);
+  startPlayback(track, 0);
 }
 
 function pickRandomIndex(length: number, currentIndex: number) {
