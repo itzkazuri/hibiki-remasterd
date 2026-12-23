@@ -38,6 +38,7 @@
       "icons/icon.ico"
     ],
     "category": "Music",
+    "licenseFile": "../LICENSE",
     "shortDescription": "Pemutar musik lokal dan YouTube Music",
     "longDescription": "Hibiki memutar file audio lokal, menampilkan lirik, dan mendukung streaming YouTube Music.",
     "fileAssociations": [

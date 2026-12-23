@@ -237,3 +237,7 @@ The script builds the Windows sidecar (`ytpmusic.exe`) and the NSIS installer. F
 - Repository: <https://github.com/itzkazuri/hibiki-remasterd>
 - YouTube Music integration uses the unofficial `ytmusicapi` and `yt-dlp` libraries; it is not an official Google/YouTube API. Respect the terms of service and content copyrights.
 - FFmpeg is licensed separately. The FFmpeg build downloaded by Hibiki on Windows uses GPLv3; on Linux, follow your distribution package's license.
+
+## License
+
+Hibiki is released under the MIT License. See [`LICENSE`](LICENSE).

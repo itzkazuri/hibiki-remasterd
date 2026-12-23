@@ -237,3 +237,7 @@ Windows では PowerShell を使用します：
 - リポジトリ：<https://github.com/itzkazuri/hibiki-remasterd>
 - YouTube Music 連携は非公式ライブラリ `ytmusicapi` と `yt-dlp` を使用しており、Google/YouTube の公式 API ではありません。利用規約とコンテンツの著作権を尊重してください。
 - FFmpeg は独自のライセンスで提供されています。Windows で Hibiki がダウンロードする FFmpeg ビルドは GPLv3 です。Linux では各ディストリビューションのパッケージライセンスに従ってください。
+
+## ライセンス
+
+Hibiki は MIT ライセンスで公開されています。[`LICENSE`](LICENSE) を参照してください。
