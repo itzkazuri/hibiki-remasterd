@@ -1,6 +1,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "@tanstack/react-router";
+import { HibikiLogo } from "@/components/brand/hibiki-logo";
 import { Button } from "@/components/m3e/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/m3e/card";
 import { Icon } from "@/components/m3e/icon";
@@ -155,7 +156,7 @@ export function HomePage() {
       <header className="flex flex-col gap-5 rounded-[var(--md-sys-shape-corner-extra-large)] bg-surface-container-low p-5 sm:p-6 xl:flex-row xl:items-center xl:justify-between">
         <div className="min-w-0">
           <div className="mb-2 inline-flex items-center gap-2 rounded-full bg-secondary-container/70 px-3 py-1.5 text-label-large text-on-secondary-container">
-            <Icon name="graphic_eq" size={18} fill />
+            <HibikiLogo className="size-5" />
             <span>Hibiki</span>
           </div>
           <p className="text-title-medium text-primary">{t(greetingKey)}</p>

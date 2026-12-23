@@ -374,7 +374,7 @@ impl YtMusicService {
             .ok_or_else(|| {
                 AppError::NotFound("Folder cache aplikasi tidak ditemukan.".to_string())
             })?
-            .join("hibiki-20");
+            .join("hibiki");
         let sidecar_root = cache_dir.join("sidecar");
         std::fs::create_dir_all(&sidecar_root)?;
         #[cfg(unix)]
@@ -798,27 +798,18 @@ pub async fn ytmusic_stream_url(
 }
 
 /// Base folder for downloaded songs: the user's music directory + `Hibiki`
-/// (e.g. `~/Musik/Hibiki`, which the default library scan picks up).
+/// (e.g. `~/Music/Hibiki`, which the default library scan picks up).
 fn download_root() -> PathBuf {
     let base = dirs::audio_dir()
         .filter(|path| path.is_dir())
-        .or_else(|| {
-            dirs::home_dir().map(|home| {
-                let musik = home.join("Musik");
-                if musik.is_dir() {
-                    musik
-                } else {
-                    home.join("Music")
-                }
-            })
-        })
+        .or_else(|| dirs::home_dir().map(|home| home.join("Music")))
         .unwrap_or_else(|| PathBuf::from("."));
     base.join("Hibiki")
 }
 
 /// Downloads a YouTube Music song at the best available quality with
 /// `yt-dlp` + `ffmpeg` (m4a/AAC), embeds album/artist/title/cover metadata
-/// from the unofficial YouTube Music API, and saves it to `Musik/Hibiki`.
+/// from the unofficial YouTube Music API, and saves it to `Music/Hibiki`.
 #[tauri::command]
 pub async fn ytmusic_download_song(
     state: tauri::State<'_, YtMusicService>,

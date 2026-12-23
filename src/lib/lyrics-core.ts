@@ -35,12 +35,20 @@ export type LyricsOutcome =
   | { kind: "not-found" }
   | { kind: "error"; message: string; retryAfterSeconds?: number };
 
-export type LyricsWorkerRequest = {
-  id: number;
-  input: LyricsInput;
-  force?: boolean;
-  language?: string;
-};
+export type LyricsWorkerRequest =
+  | {
+      id: number;
+      kind: "lookup";
+      input: LyricsInput;
+      force?: boolean;
+      language?: string;
+    }
+  | {
+      id: number;
+      kind: "search";
+      query: string;
+      language?: string;
+    };
 export type LyricsWorkerResponse = { id: number; outcome: LyricsOutcome };
 
 const LRCLIB_BASE_URL = "https://lrclib.net";
@@ -105,6 +113,13 @@ export function cleanTrackTitle(title: string) {
     .replace(/\s+/g, " ")
     .trim();
   return stripped || original;
+}
+
+/** Default editable query shown for a track when the panel opens. */
+export function buildLyricsQuery(input: Pick<LyricsInput, "title" | "artist">): string {
+  const title = cleanTrackTitle(input.title);
+  const artist = knownValue(input.artist);
+  return [title, artist].filter(Boolean).join(" ");
 }
 
 function normalizeForMatch(value: string) {
@@ -264,6 +279,11 @@ function collectCandidates(records: LrclibRecord[], input: LyricsInput): ParsedL
     seen.add(identity);
     results.push(parsed);
   }
+  // Prefer synced hits first; only fall back to plain text when no synced
+  // match is available.
+  results.sort(
+    (a, b) => Number(b.synced.length > 0) - Number(a.synced.length > 0),
+  );
   return results;
 }
 
@@ -281,8 +301,8 @@ export function pickBestRecord(
   const targetArtist = normalizeForMatch(target.artist);
   if (!targetTitle) return null;
 
-  let best: LrclibRecord | null = null;
-  let bestScore = Number.NEGATIVE_INFINITY;
+  let bestSynced: { record: LrclibRecord; score: number } | null = null;
+  let bestPlain: { record: LrclibRecord; score: number } | null = null;
 
   for (const record of records) {
     const recordTitle = normalizeForMatch(record.trackName ?? "");
@@ -321,18 +341,41 @@ export function pickBestRecord(
       durationScore = Math.max(0, 30 - diff * 3);
     }
 
+    const synced = Boolean(record.syncedLyrics?.trim());
     const score =
       titleMatch * 40 +
       (artistMatch ?? 0) * 30 +
       durationScore +
-      (record.syncedLyrics?.trim() ? 5 : 0) +
+      (synced ? 5 : 0) +
       (record.instrumental ? 1 : 0);
-    if (score > bestScore) {
-      bestScore = score;
-      best = record;
+    if (synced) {
+      if (!bestSynced || score > bestSynced.score) bestSynced = { record, score };
+    } else if (!bestPlain || score > bestPlain.score) {
+      bestPlain = { record, score };
     }
   }
-  return best;
+
+  return (bestSynced ?? bestPlain)?.record ?? null;
+}
+
+const EMPTY_INPUT: LyricsInput = { title: "", artist: "", album: "", duration: 0 };
+
+/** Manual free-text search; keeps every usable hit so the user can apply one. */
+export async function searchLyrics(query: string): Promise<LyricsOutcome> {
+  const trimmed = query.trim();
+  if (!trimmed) return { kind: "not-found" };
+
+  const result = await request(
+    `${LRCLIB_BASE_URL}/api/search?q=${encodeURIComponent(trimmed)}`,
+  );
+  if (result.status === "rate-limited") return rateLimitOutcome(result.retryAfterSeconds);
+  if (result.status === "error") return { kind: "error", message: result.message };
+  if (result.status !== "ok" || !Array.isArray(result.data)) return { kind: "not-found" };
+
+  const records = (result.data as LrclibRecord[]).filter(hasLyricsContent);
+  const candidates = collectCandidates(records, EMPTY_INPUT);
+  if (candidates.length > 0) return { kind: "candidates", results: candidates };
+  return { kind: "not-found" };
 }
 
 /** Queries LRCLIB (exact `/api/get`, then `/api/search` fallback). */
@@ -344,9 +387,12 @@ export async function lookupLyrics(input: LyricsInput): Promise<LyricsOutcome> {
   const duration =
     Number.isFinite(input.duration) && input.duration > 0 ? Math.round(input.duration) : 0;
   const validDuration = duration >= 1 && duration <= 3600;
+  let plainFallback: ParsedLyrics | null = null;
 
   // 1. Exact signature lookup — LRCLIB only matches within ±2 s and requires
-  //    a known artist, so skip it when the file has no artist tag.
+  //    a known artist, so skip it when the file has no artist tag. If the exact
+  //    hit only has plain text, keep it as a fallback while we look for a
+  //    synced version in the search results.
   if (artist) {
     const params = new URLSearchParams({ track_name: title, artist_name: artist });
     if (album) params.set("album_name", album);
@@ -355,31 +401,43 @@ export async function lookupLyrics(input: LyricsInput): Promise<LyricsOutcome> {
     if (result.status === "rate-limited") return rateLimitOutcome(result.retryAfterSeconds);
     if (result.status === "ok" && result.data && typeof result.data === "object" && !Array.isArray(result.data)) {
       const parsed = toParsedLyrics(result.data as LrclibRecord, input);
-      if (parsed) return { kind: "found", lyrics: parsed };
+      if (parsed) {
+        if (parsed.synced.length > 0 || parsed.instrumental) {
+          return { kind: "found", lyrics: parsed };
+        }
+        plainFallback = parsed;
+      }
     } else if (result.status === "error") {
       return { kind: "error", message: result.message };
     }
   }
 
-  // 2. Looser search; we score the candidates ourselves.
+  // 2. Looser search; we score the candidates ourselves, preferring synced.
   const params = new URLSearchParams({ track_name: title });
   if (artist) params.set("artist_name", artist);
   const result = await request(`${LRCLIB_BASE_URL}/api/search?${params.toString()}`);
   if (result.status === "rate-limited") return rateLimitOutcome(result.retryAfterSeconds);
-  if (result.status === "error") return { kind: "error", message: result.message };
-  if (result.status !== "ok" || !Array.isArray(result.data)) return { kind: "not-found" };
-
-  const records = (result.data as LrclibRecord[]).filter(hasLyricsContent);
+  if (result.status === "error") {
+    if (plainFallback) return { kind: "found", lyrics: plainFallback };
+    return { kind: "error", message: result.message };
+  }
+  const records =
+    result.status === "ok" && Array.isArray(result.data)
+      ? (result.data as LrclibRecord[]).filter(hasLyricsContent)
+      : [];
   const best = pickBestRecord(records, { title, artist, duration });
   if (best) {
     const parsed = toParsedLyrics(best, input);
     if (parsed) {
-      const candidates = collectCandidates(records, input);
-      return {
-        kind: "found",
-        lyrics: parsed,
-        results: candidates.length > 1 ? candidates : undefined,
-      };
+      if (parsed.synced.length > 0 || parsed.instrumental) {
+        const candidates = collectCandidates(records, input);
+        return {
+          kind: "found",
+          lyrics: parsed,
+          results: candidates.length > 1 ? candidates : undefined,
+        };
+      }
+      if (!plainFallback) plainFallback = parsed;
     }
   }
 
@@ -395,6 +453,7 @@ export async function lookupLyrics(input: LyricsInput): Promise<LyricsOutcome> {
       return rateLimitOutcome(keywordResult.retryAfterSeconds);
     }
     if (keywordResult.status === "error") {
+      if (plainFallback) return { kind: "found", lyrics: plainFallback };
       return { kind: "error", message: keywordResult.message };
     }
     if (keywordResult.status === "ok" && Array.isArray(keywordResult.data)) {
@@ -403,19 +462,26 @@ export async function lookupLyrics(input: LyricsInput): Promise<LyricsOutcome> {
       if (keywordBest) {
         const parsed = toParsedLyrics(keywordBest, input);
         if (parsed) {
-          const candidates = collectCandidates(keywordRecords, input);
-          return {
-            kind: "found",
-            lyrics: parsed,
-            results: candidates.length > 1 ? candidates : undefined,
-          };
+          if (parsed.synced.length > 0 || parsed.instrumental) {
+            const candidates = collectCandidates(keywordRecords, input);
+            return {
+              kind: "found",
+              lyrics: parsed,
+              results: candidates.length > 1 ? candidates : undefined,
+            };
+          }
+          if (!plainFallback) plainFallback = parsed;
         }
       }
     }
   }
 
+  // Use the synced lookup when available; only fall back to plain text when no
+  // synced version was found.
+  if (plainFallback) return { kind: "found", lyrics: plainFallback };
+
   // 4. No confident match: show every search result so the user can choose
-  //    the lyrics that actually belong to this song.
+  //    the lyrics that actually belong to this song (synced hits first).
   const candidates = collectCandidates([...records, ...keywordRecords], input);
   if (candidates.length > 0) return { kind: "candidates", results: candidates };
   return { kind: "not-found" };

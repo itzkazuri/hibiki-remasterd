@@ -74,8 +74,8 @@ const youtubeMusicRoute = createRoute({
 
 const statsRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "/statistik",
-  component: lazyRouteComponent(() => import("@/routes/statistik"), "StatsPage"),
+  path: "/stats",
+  component: lazyRouteComponent(() => import("@/routes/stats"), "StatsPage"),
 });
 
 const routeTree = rootRoute.addChildren([

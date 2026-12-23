@@ -31,7 +31,7 @@ $installerDirectory = "src-tauri/target/release/bundle/nsis"
 $installer = Get-ChildItem -Path $installerDirectory -Filter "*.exe" -File |
   Where-Object { $_.Name -notlike "ytpmusic*" } |
   Select-Object -First 1
-$appExecutable = "src-tauri/target/release/hibiki-20.exe"
+$appExecutable = "src-tauri/target/release/hibiki.exe"
 $sidecarExecutable = "services/dist/ytpmusic.exe"
 
 foreach ($path in @($installer.FullName, $appExecutable, $sidecarExecutable)) {

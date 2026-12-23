@@ -44,7 +44,7 @@ fn is_allowed_app_url(url: &tauri::Url) -> bool {
     }
 }
 
-/// Opens the WebView inspector from the "Mode pengembangan" setting.
+/// Opens the WebView inspector from the "Development mode" setting.
 /// Disabled in production builds; only debug builds can open DevTools.
 #[tauri::command]
 fn open_devtools(webview: tauri::WebviewWindow) {
@@ -65,10 +65,9 @@ pub fn run() {
                 .build(),
         )
         .plugin(
-            // The Tauri identifier ends with `.20`, which is not a valid D-Bus
-            // name segment; use a valid id for the Linux single-instance bus.
+            // Use the Tauri app identifier as the Linux single-instance bus id.
             tauri_plugin_single_instance::Builder::new()
-                .dbus_id("com.itzkazuri.hibiki20")
+                .dbus_id("com.itzkazuri.hibiki")
                 .callback(|app, argv, cwd| {
                     let paths = opened_files::collect_audio_paths(
                         argv.iter().skip(1),

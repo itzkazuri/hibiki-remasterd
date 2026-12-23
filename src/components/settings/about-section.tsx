@@ -13,6 +13,7 @@ import {
   DialogIcon,
   DialogTitle,
 } from "@/components/m3e/dialog";
+import { HibikiLogo } from "@/components/brand/hibiki-logo";
 import { Icon } from "@/components/m3e/icon";
 import { SettingsCard } from "@/components/settings/settings-card";
 import gpl3License from "@/assets/licenses/GPL-3.0.txt?raw";
@@ -45,7 +46,7 @@ export function AboutSection() {
         <CardContent className="flex flex-col gap-5">
           <div className="flex items-center gap-4">
             <div className="flex size-16 shrink-0 items-center justify-center rounded-3xl bg-primary text-on-primary shadow-elevation-1">
-              <Icon name="graphic_eq" size={32} fill />
+              <HibikiLogo className="size-10" />
             </div>
             <div className="min-w-0">
               <h3 className="text-headline-small">Hibiki</h3>

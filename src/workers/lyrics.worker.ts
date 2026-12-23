@@ -3,6 +3,7 @@
 import {
   lookupLyrics,
   lyricsCacheKey,
+  searchLyrics,
   type LyricsInput,
   type LyricsOutcome,
   type LyricsWorkerRequest,
@@ -24,7 +25,9 @@ let blockedUntil = 0;
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-async function runLookup(input: LyricsInput): Promise<LyricsOutcome> {
+async function runNetwork(
+  task: () => Promise<LyricsOutcome>,
+): Promise<LyricsOutcome> {
   const now = Date.now();
   if (now < blockedUntil) {
     const seconds = Math.ceil((blockedUntil - now) / 1000);
@@ -38,15 +41,46 @@ async function runLookup(input: LyricsInput): Promise<LyricsOutcome> {
   if (wait > 0) await sleep(wait);
   lastNetworkAt = Date.now();
 
-  const outcome = await lookupLyrics(input);
+  const outcome = await task();
   if (outcome.kind === "error" && outcome.retryAfterSeconds) {
     blockedUntil = Date.now() + outcome.retryAfterSeconds * 1000;
   }
   return outcome;
 }
 
+async function runLookup(input: LyricsInput): Promise<LyricsOutcome> {
+  return runNetwork(() => lookupLyrics(input));
+}
+
 scope.onmessage = (event) => {
-  const { id, input, force, language } = event.data;
+  const request = event.data;
+  const { id, language } = request;
+
+  if (request.kind === "search") {
+    const query = request.query;
+    queue = queue.then(async () => {
+      try {
+        await ensureStandaloneI18n(
+          isAppLanguage(language) ? language : undefined,
+        );
+      } catch {
+        // Keep the worker alive even if i18n initialization fails.
+      }
+      let outcome: LyricsOutcome;
+      try {
+        outcome = await runNetwork(() => searchLyrics(query));
+      } catch (error) {
+        outcome = {
+          kind: "error",
+          message: i18n.t("errors:lyrics.searchFailed", { error: String(error) }),
+        };
+      }
+      scope.postMessage({ id, outcome });
+    });
+    return;
+  }
+
+  const { input, force } = request;
   const key = lyricsCacheKey(input);
   if (!force) {
     const cached = cache.get(key);

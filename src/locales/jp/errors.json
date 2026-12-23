@@ -36,6 +36,7 @@
     "invalidMessage": "歌詞メッセージを読み取れませんでした。再試行してください。",
     "requestFailed": "歌詞リクエストの送信に失敗しました。再試行してください。",
     "loadFailed": "歌詞の読み込みに失敗しました：{{error}}",
+    "searchFailed": "歌詞の検索に失敗しました：{{error}}",
     "badStatus": "LRCLIB がステータスコード {{status}} を返しました。",
     "invalidResponse": "LRCLIB の応答を読み取れませんでした。",
     "timeout": "LRCLIB への接続がタイムアウトしました。再試行してください。",

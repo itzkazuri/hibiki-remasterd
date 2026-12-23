@@ -6,7 +6,7 @@ use crate::error::{AppError, AppResult};
 
 /// Desktop entry id used by Tauri's Linux packages as well as the per-user
 /// registration command.
-pub const DESKTOP_ID: &str = "hibiki-20.desktop";
+pub const DESKTOP_ID: &str = "hibiki.desktop";
 
 /// MIME types Hibiki handles, including aliases reported by shared-mime-info
 /// for the formats in `library::AUDIO_EXTENSIONS`.
@@ -102,13 +102,13 @@ Name=Hibiki\n\
 GenericName=Music Player\n\
 Comment=Pemutar musik lokal dan YouTube Music\n\
 Exec={} %F\n\
-Icon=hibiki-20\n\
+Icon=hibiki\n\
 Terminal=false\n\
 Categories=AudioVideo;Audio;Player;\n\
 Keywords=music;audio;player;hibiki;\n\
 MimeType={mime_types};\n\
 StartupNotify=true\n\
-StartupWMClass=hibiki-20\n",
+StartupWMClass=hibiki\n",
         quote_desktop_exec(executable)
     )
 }
@@ -144,9 +144,9 @@ mod linux {
             line == expected_exec
                 // Installed .deb/.rpm entries use the binary name on PATH.
                 || line
-                    .strip_prefix("Exec=hibiki-20 ")
+                    .strip_prefix("Exec=hibiki ")
                     .is_some_and(|rest| rest.contains("%F"))
-                || line == "Exec=hibiki-20"
+                || line == "Exec=hibiki"
         })
     }
 
@@ -196,7 +196,7 @@ mod linux {
 
         let icon_dir = data_dir.join("icons/hicolor/256x256/apps");
         fs::create_dir_all(&icon_dir)?;
-        let icon_path = icon_dir.join("hibiki-20.png");
+        let icon_path = icon_dir.join("hibiki.png");
         if fs::read(&icon_path).ok().as_deref() != Some(APP_ICON) {
             fs::write(&icon_path, APP_ICON)?;
         }
@@ -301,7 +301,7 @@ mod tests {
         assert!(contents.contains("Exec=\"/home/user/Music & Apps/hibiki 100%%.AppImage\" %F\n"));
         assert!(contents.contains("MimeType=audio/mpeg;"));
         assert!(contents.contains("audio/x-wav;"));
-        assert!(contents.ends_with("StartupWMClass=hibiki-20\n"));
+        assert!(contents.ends_with("StartupWMClass=hibiki\n"));
         assert!(!contents.contains("\n\n"));
     }
 

@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "hibiki-20",
+      "name": "hibiki",
       "dependencies": {
         "@base-ui/react": "^1.10.0",
         "@fontsource-variable/jetbrains-mono": "^5.3.1",

@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { Link } from "@tanstack/react-router";
+import { HibikiLogo } from "@/components/brand/hibiki-logo";
 import { Icon } from "@/components/m3e/icon";
 import { Separator } from "@/components/m3e/separator";
 import { useColorMode } from "@/components/m3e/color-mode-provider";
@@ -10,7 +11,7 @@ const mainNav = [
   { to: "/library", labelKey: "nav.library", icon: "video_library" },
   { to: "/music", labelKey: "nav.music", icon: "library_music" },
   { to: "/youtube-music", labelKey: "nav.youtubeMusic", icon: "music_note" },
-  { to: "/statistik", labelKey: "nav.stats", icon: "bar_chart" },
+  { to: "/stats", labelKey: "nav.stats", icon: "bar_chart" },
 ] as const;
 
 const bottomNav = [
@@ -69,7 +70,7 @@ export function NavRail() {
         aria-label={t("nav.brandAria")}
         className="state-layer relative flex size-12 items-center justify-center overflow-hidden rounded-2xl bg-primary text-on-primary shadow-elevation-1 outline-none focus-ring"
       >
-        <Icon name="graphic_eq" fill />
+        <HibikiLogo className="size-8" />
       </Link>
 
       <nav className="flex w-full flex-1 flex-col items-center gap-3 px-2 pt-1">

@@ -46,8 +46,8 @@ jobs:
 
       - name: Verify executable and Linux packages
         run: |
-          ls -lh src-tauri/target/release/hibiki-20
-          file src-tauri/target/release/hibiki-20
+          ls -lh src-tauri/target/release/hibiki
+          file src-tauri/target/release/hibiki
           ls -lh src-tauri/target/release/bundle/deb/*.deb
           ls -lh src-tauri/target/release/bundle/rpm/*.rpm
 
@@ -56,7 +56,7 @@ jobs:
         with:
           name: hibiki-linux-x64
           path: |
-            src-tauri/target/release/hibiki-20
+            src-tauri/target/release/hibiki
             src-tauri/target/release/bundle/deb/*.deb
             src-tauri/target/release/bundle/rpm/*.rpm
           if-no-files-found: error

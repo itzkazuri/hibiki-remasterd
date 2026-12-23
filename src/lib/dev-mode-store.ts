@@ -14,7 +14,7 @@ type DevModeState = {
 };
 
 /**
- * "Mode pengembangan" preference (persisted in SQLite). When enabled the
+ * "Development mode" preference (persisted in SQLite). When enabled the
  * settings page exposes debug info and the WebView DevTools, and F12 /
  * Ctrl+Shift+I open the inspector from anywhere in the app.
  */

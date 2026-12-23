@@ -23,7 +23,7 @@ Then build:
 bun install
 # Single executable only:
 bun run tauri build --no-bundle
-# Output: src-tauri/target/release/hibiki-20
+# Output: src-tauri/target/release/hibiki
 
 # With .deb and .rpm packages (registers audio file associations):
 bun run tauri build --bundles deb rpm
@@ -32,7 +32,7 @@ bun run tauri build --bundles deb rpm
 Tauri runs `bun run build:sidecar`, which uses `uv` to create
 `services/.venv`, compiles `services/ytmusic_sidecar.py` with PyInstaller, and
 embeds the resulting sidecar into the Rust binary at compile time. The final
-`hibiki-20` executable extracts and runs the sidecar from the user cache dir on
+`hibiki` executable extracts and runs the sidecar from the user cache dir on
 demand, so no separate sidecar file is shipped. FFmpeg is still required on the
 end-user machine for downloads and audio conversion.
 
@@ -40,7 +40,7 @@ end-user machine for downloads and audio conversion.
 
 Hibiki requires GTK 3 and WebKitGTK 4.1 (WebKit2GTK 4.1). The `.deb` and `.rpm`
 packages declare these dependencies, so installing the package pulls in
-WebKitGTK automatically. When running the standalone `hibiki-20` binary or an
+WebKitGTK automatically. When running the standalone `hibiki` binary or an
 AppImage, install WebKitGTK 4.1 manually:
 
 ```bash
@@ -56,7 +56,7 @@ sudo pacman -S gtk3 webkit2gtk-4.1
 
 The `.deb` and `.rpm` packages install a `.desktop` entry with the supported
 audio MIME types and `Exec=... %F`, so Hibiki appears in **Open With** and can
-be selected as the default music app. If you run the standalone `hibiki-20`
+be selected as the default music app. If you run the standalone `hibiki`
 binary or an AppImage instead, open **Pengaturan → Integrasi sistem** and click
 **Daftarkan & jadikan default**; Hibiki writes a user desktop entry and calls
 `xdg-mime` to register the audio formats. Opening a file from the file manager
@@ -119,7 +119,7 @@ Tauri runs `build:tauri` before packaging. That command compiles
 `ytpmusic.exe`, embeds it into the Rust app executable during the
 Rust build, then builds the frontend. The installer is written
 under `src-tauri/target/release/bundle/nsis/` as an `.exe`. The app executable is
-under `src-tauri/target/release/hibiki-20.exe`.
+under `src-tauri/target/release/hibiki.exe`.
 
 PyInstaller builds native binaries, so create the Windows `.exe` on Windows;
 building the same script on Linux produces a Linux executable instead. The
@@ -149,7 +149,7 @@ terms there.
 The installer registers an uninstaller (`uninstall.exe`, plus Add/Remove
 Programs entry) that removes the app, shortcuts, and audio file
 associations. Open **Windows Settings → Apps → Installed apps → Hibiki →
-Uninstall** or run `%LOCALAPPDATA%\hibiki-20\uninstall.exe`.
+Uninstall** or run `%LOCALAPPDATA%\hibiki\uninstall.exe`.
 
 ### Windows audio file associations
 

@@ -1,6 +1,7 @@
 import {
   lookupLyrics,
   lyricsCacheKey,
+  searchLyrics,
   type LyricsInput,
   type LyricsOutcome,
   type LyricsWorkerRequest,
@@ -52,19 +53,25 @@ function ensureWorker(): Worker | null {
   return worker;
 }
 
-function requestFromWorker(input: LyricsInput, force: boolean): Promise<LyricsOutcome> {
+function requestFromWorker(
+  buildRequest: (id: number) => LyricsWorkerRequest,
+  fallback: () => Promise<LyricsOutcome>,
+  fallbackMessageKey:
+    | "errors:lyrics.loadFailed"
+    | "errors:lyrics.searchFailed" = "errors:lyrics.loadFailed",
+): Promise<LyricsOutcome> {
   const activeWorker = ensureWorker();
   if (!activeWorker) {
-    return lookupLyrics(input).catch((error: unknown) => ({
+    return fallback().catch((error: unknown) => ({
       kind: "error" as const,
-      message: i18n.t("errors:lyrics.loadFailed", { error: String(error) }),
+      message: i18n.t(fallbackMessageKey, { error: String(error) }),
     }));
   }
 
   const id = ++nextId;
   return new Promise<LyricsOutcome>((resolve) => {
     pending.set(id, { resolve });
-    const request: LyricsWorkerRequest = { id, input, force, language: currentLanguage() };
+    const request = buildRequest(id);
     try {
       activeWorker.postMessage(request);
     } catch {
@@ -77,7 +84,7 @@ function requestFromWorker(input: LyricsInput, force: boolean): Promise<LyricsOu
 /**
  * Persistent cache (single JSON file) is checked on the main thread, then the
  * lyrics worker handles rate-limited LRCLIB requests, LRC parsing, and its own
- * in-memory cache. `force` bypasses both caches for an explicit "Cari lagi".
+ * in-memory cache. `force` bypasses both caches for an explicit "Search again".
  */
 export async function requestLyrics(
   input: LyricsInput,
@@ -89,11 +96,23 @@ export async function requestLyrics(
     if (cached) return cached;
   }
 
-  const outcome = await requestFromWorker(input, force);
+  const outcome = await requestFromWorker(
+    (id) => ({ id, kind: "lookup", input, force, language: currentLanguage() }),
+    () => lookupLyrics(input),
+  );
   if (outcome.kind !== "error") {
     await rememberCachedLyrics(input, outcome).catch(() => undefined);
   }
   return outcome;
+}
+
+/** Manual free-text LRCLIB search; never queries automatically. */
+export function requestLyricsSearch(query: string): Promise<LyricsOutcome> {
+  return requestFromWorker(
+    (id) => ({ id, kind: "search", query, language: currentLanguage() }),
+    () => searchLyrics(query),
+    "errors:lyrics.searchFailed",
+  );
 }
 
 export { lyricsCacheKey };

@@ -36,6 +36,7 @@
     "invalidMessage": "Pesan lirik tidak dapat dibaca. Coba lagi.",
     "requestFailed": "Permintaan lirik gagal dikirim. Coba lagi.",
     "loadFailed": "Gagal memuat lirik: {{error}}",
+    "searchFailed": "Gagal mencari lirik: {{error}}",
     "badStatus": "LRCLIB membalas dengan kode {{status}}.",
     "invalidResponse": "Respons LRCLIB tidak dapat dibaca.",
     "timeout": "Koneksi ke LRCLIB terlalu lama. Coba lagi.",

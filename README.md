@@ -1,7 +1,239 @@
-# Tauri + React + Typescript
+<div align="center">
 
-This template should help get you started developing with Tauri, React and Typescript in Vite.
+# Hibiki
 
-## Recommended IDE Setup
+**Local music player and YouTube Music client for Linux & Windows desktops**
 
-- [VS Code](https://code.visualstudio.com/) + [Tauri](https://marketplace.visualstudio.com/items?itemName=tauri-apps.tauri-vscode) + [rust-analyzer](https://marketplace.visualstudio.com/items?itemName=rust-lang.rust-analyzer)
+[Bahasa Indonesia](README.id.md) · **English** · [日本語](README.ja.md)
+
+**Public release: v1.0.0**
+
+![Hibiki preview with dark mode on the left and light mode on the right](assets/preview.png)
+
+</div>
+
+## About Hibiki
+
+Hibiki is a lightweight desktop music player built with **Tauri 2**, **React 19**, and **Rust**, featuring a **Material 3 Expressive** interface. It reads your local music library straight from folders on your device, automatically loads lyrics from LRCLIB, and connects to YouTube Music for search, streaming, and offline downloads.
+
+All library data, playlists, history, and settings are stored locally (SQLite + JSON caches). No Hibiki account or server is required.
+
+> The preview above combines `dark.png` (left) and `light.png` (right) using ImageMagick.
+
+## Features
+
+### Local music library
+- Scans one or more music folders and reads titles, artists, albums, artwork, and durations.
+- Home dashboard with library summary, last played track, albums, and artists.
+- Library and Music views with search, filters, virtualized lists/grids, and album/artist navigation.
+- Opens audio files from the file manager and forwards them to the running Hibiki window.
+
+### Audio player
+- Native Rust audio engine (Rodio + Symphonia) supporting MP3, FLAC, AAC/M4A, ALAC, Vorbis, WAV, AIFF, CAF, and MIDI.
+- Play/pause, seek, volume/mute, queue, shuffle, and repeat (off / all / one).
+- Restores the last playback position and integrates with **MPRIS** media controls on Linux.
+- Audio file associations on Linux and Windows.
+
+### LRCLIB lyrics
+- Lyrics load automatically when the lyrics panel opens and apply directly to the playing track.
+- Prefers **synced** lyrics; falls back to plain text when synced lyrics are unavailable.
+- Fallback search appears only when lyrics are not found yet or via the **“Not this song's lyrics?”** prompt.
+- Automatic candidate detection: the user picks the right result and the choice is saved per track.
+- Click a synced lyric line to jump to that part of the song.
+
+### YouTube Music (unofficial)
+- Search songs, browse Home, mood categories, album details, and playlists.
+- Audio streaming through Hibiki's local proxy.
+- Offline downloads via `yt-dlp` + FFmpeg, including metadata and artwork.
+- The Python sidecar is compiled into a native executable and embedded in the app binary, so end users do not need Python installed.
+
+### Playlists & statistics
+- Local SQLite playlists: create, rename, delete, add, and remove tracks.
+- Listening statistics: total time, play history, and top tracks.
+
+### Appearance, languages & integration
+- Light, dark, and system color modes; dynamic desktop theme support (GTK/KDE/Matugen).
+- Custom Material 3 colors (seed/hex), corner shape controls, and motion/reduced-motion settings.
+- Interface languages: **Bahasa Indonesia**, **English**, and **日本語**.
+- Custom title bar across desktop environments, FFmpeg detection, and file association management in **Settings → System**.
+- On Windows, FFmpeg can be downloaded directly from **Settings → Tools**.
+
+## Build & install on Linux (cross-distro, no `.deb`/`.rpm`)
+
+`build.sh` builds the frontend, the YouTube Music sidecar, and the release Tauri binary, then installs the app directly into the system together with a desktop launcher. You do not need to create `.deb`, `.rpm`, AppImage, or any other package.
+
+### 1. Install build tools
+
+Install these tools once:
+
+- **Rust stable + Cargo** — <https://rustup.rs>
+- **Bun** (recommended) or **Node.js + npm** — <https://bun.sh>
+- **uv** — <https://docs.astral.sh/uv/getting-started/installation/>
+  `uv` manages Python 3.12 and the sidecar dependencies according to `services/.python-version` and `services/uv.lock`.
+
+Quick install commands on Linux:
+
+```bash
+# Rust
+curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+
+# Bun
+curl -fsSL https://bun.sh/install | bash
+
+# uv
+curl -LsSf https://astral.sh/uv/install.sh | sh
+```
+
+> After installing Rust/Bun/uv, open a new terminal or source the environment file suggested by the installer so the commands are available on `PATH`.
+
+### 2. Install system dependencies
+
+Choose the commands for your distribution:
+
+**Fedora / RHEL family**
+
+```bash
+sudo dnf install -y gcc gcc-c++ make pkgconf-pkg-config \
+  gtk3-devel webkit2gtk4.1-devel libsoup3-devel librsvg2-devel \
+  openssl-devel alsa-lib-devel dbus-devel
+```
+
+**Debian / Ubuntu**
+
+```bash
+sudo apt update
+sudo apt install -y build-essential pkg-config \
+  libgtk-3-dev libwebkit2gtk-4.1-dev libsoup-3.0-dev librsvg2-dev \
+  libssl-dev libasound2-dev libdbus-1-dev
+```
+
+**Arch Linux / Manjaro**
+
+```bash
+sudo pacman -S --needed base-devel pkgconf gtk3 webkit2gtk-4.1 \
+  libsoup3 librsvg openssl alsa-lib dbus
+```
+
+**openSUSE**
+
+```bash
+sudo zypper install -y -t pattern devel_basis
+sudo zypper install -y pkg-config gtk3-devel webkit2gtk4.1-devel \
+  libsoup-3_0-devel librsvg-devel libopenssl-devel alsa-devel dbus-1-devel
+```
+
+**Void Linux**
+
+```bash
+sudo xbps-install -Su base-devel pkg-config gtk+3-devel \
+  webkit2gtk4.1-devel libsoup3-devel librsvg-devel openssl-devel \
+  alsa-lib-devel dbus-devel
+```
+
+For other distributions, install the equivalent development packages for GTK 3, WebKitGTK 4.1, libsoup 3, librsvg, OpenSSL, ALSA, D-Bus, `pkg-config`, and a C/C++ compiler.
+
+Optional but recommended:
+
+```bash
+# Fedora
+sudo dnf install -y ffmpeg-free desktop-file-utils xdg-utils
+
+# Debian / Ubuntu
+sudo apt install -y ffmpeg desktop-file-utils xdg-utils
+
+# Arch
+sudo pacman -S --needed ffmpeg desktop-file-utils xdg-utils
+```
+
+`ffmpeg` is required for downloading/converting YouTube Music tracks. `desktop-file-utils`/`xdg-utils` help refresh the application menu and file associations.
+
+### 3. Check dependencies
+
+```bash
+./build.sh --check
+```
+
+If anything is missing, the script prints the missing libraries and package commands for your detected distribution.
+
+### 4. Build and install
+
+```bash
+chmod +x build.sh
+
+# Build + install to /usr/local (sudo is only used when copying files)
+./build.sh
+
+# Build + install to ~/.local without sudo
+./build.sh --user
+
+# Build only without installing
+./build.sh --build-only
+
+# Install to another location
+./build.sh --prefix /opt/hibiki
+
+# Uninstall
+./build.sh --uninstall
+./build.sh --user --uninstall
+```
+
+Installed files:
+
+- `<prefix>/bin/hibiki`
+- `<prefix>/share/applications/hibiki.desktop`
+- `<prefix>/share/icons/hicolor/{32x32,128x128,256x256,512x512}/apps/hibiki.png`
+
+Hibiki then appears in your desktop application menu (no `.rpm`/`.deb` package needed) and is ready to open audio files. You can also set default file associations from **Settings → System → Register & set as default**.
+
+### 5. Runtime dependencies (for another computer)
+
+If you move the built binary to another Linux machine, that machine still needs the GTK 3, WebKitGTK 4.1, ALSA, and FFmpeg runtime libraries:
+
+```bash
+# Fedora
+sudo dnf install -y gtk3 webkit2gtk4.1 alsa-lib ffmpeg-free
+
+# Debian / Ubuntu
+sudo apt install -y libgtk-3-0 libwebkit2gtk-4.1-0 libasound2 ffmpeg
+# Ubuntu 24.04+: if the ALSA package name changed, use libasound2t64
+
+# Arch
+sudo pacman -S --needed gtk3 webkit2gtk-4.1 alsa-lib ffmpeg
+
+# openSUSE
+sudo zypper install -y gtk3 webkit2gtk4.1 alsa ffmpeg
+
+# Void
+sudo xbps-install -S gtk+3 webkit2gtk4.1 alsa-lib ffmpeg
+```
+
+## Manual build (optional)
+
+To run the build steps manually:
+
+```bash
+bun install --frozen-lockfile
+uv sync --project services --extra build --locked
+uv run --project services --extra build --locked python services/build_sidecar.py
+bun run build
+cargo build --release --locked --manifest-path src-tauri/Cargo.toml
+```
+
+The binary is written to `src-tauri/target/release/hibiki`. The YouTube Music sidecar is already embedded in that binary.
+
+## Build on Windows
+
+On Windows, use PowerShell:
+
+```powershell
+./scripts/build-windows.ps1
+```
+
+The script builds the Windows sidecar (`ytpmusic.exe`) and the NSIS installer. Full Windows prerequisites (Rust MSVC, Visual Studio Build Tools, Bun, Python/uv, WebView2) are listed in [`deps.md`](deps.md).
+
+## Notes & credits
+
+- Developer: **itzkazuri** — <https://github.com/itzkazuri>
+- Repository: <https://github.com/itzkazuri/hibiki-remasterd>
+- YouTube Music integration uses the unofficial `ytmusicapi` and `yt-dlp` libraries; it is not an official Google/YouTube API. Respect the terms of service and content copyrights.
+- FFmpeg is licensed separately. The FFmpeg build downloaded by Hibiki on Windows uses GPLv3; on Linux, follow your distribution package's license.

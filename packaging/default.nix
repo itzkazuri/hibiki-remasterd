@@ -4,8 +4,8 @@ let
   inherit (pkgs) lib;
 in
 pkgs.stdenv.mkDerivation rec {
-  pname = "hibiki-20";
-  version = "0.1.0";
+  pname = "hibiki";
+  version = "1.0.0";
 
   inherit src;
 
@@ -48,10 +48,10 @@ pkgs.stdenv.mkDerivation rec {
 
   installPhase = ''
     runHook preInstall
-    install -Dm755 src-tauri/target/release/hibiki-20 $out/bin/hibiki-20
-    install -Dm644 packaging/hibiki-20.desktop $out/share/applications/hibiki-20.desktop
-    install -Dm644 src-tauri/icons/128x128.png $out/share/icons/hicolor/128x128/apps/hibiki-20.png
-    install -Dm644 src-tauri/icons/32x32.png $out/share/icons/hicolor/32x32/apps/hibiki-20.png
+    install -Dm755 src-tauri/target/release/hibiki $out/bin/hibiki
+    install -Dm644 packaging/hibiki.desktop $out/share/applications/hibiki.desktop
+    install -Dm644 src-tauri/icons/128x128.png $out/share/icons/hicolor/128x128/apps/hibiki.png
+    install -Dm644 src-tauri/icons/32x32.png $out/share/icons/hicolor/32x32/apps/hibiki.png
     runHook postInstall
   '';
 
@@ -60,6 +60,6 @@ pkgs.stdenv.mkDerivation rec {
     homepage = "https://github.com/itzkazuri/hibiki-remasterd";
     license = licenses.mit;
     platforms = [ "x86_64-linux" "aarch64-linux" ];
-    mainProgram = "hibiki-20";
+    mainProgram = "hibiki";
   };
 }

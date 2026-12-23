@@ -370,7 +370,7 @@ mod tests {
 
     #[test]
     fn bundled_candidates_check_executable_directory_first() {
-        let executable = Path::new("/opt/Hibiki/hibiki-20");
+        let executable = Path::new("/opt/Hibiki/hibiki");
         let candidates = bundled_candidates_for(executable);
         let directory = executable.parent().unwrap();
         assert_eq!(candidates[0], directory.join(executable_name()));

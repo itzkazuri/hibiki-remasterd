@@ -12,7 +12,7 @@ type TrackCardProps = {
   track: Track;
   /** Queue used when this card starts playback (defaults to just this track). */
   queue?: Track[];
-  /** When shown inside a playlist view, enables "Hapus dari playlist ini". */
+  /** When shown inside a playlist view, enables the "Remove from this playlist" action. */
   inPlaylistId?: string;
 };
 

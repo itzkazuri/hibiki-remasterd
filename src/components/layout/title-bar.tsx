@@ -2,6 +2,7 @@ import { useEffect, useState, type MouseEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { isTauri } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
+import { HibikiLogo } from "@/components/brand/hibiki-logo";
 import { Icon } from "@/components/m3e/icon";
 import { cn } from "@/lib/m3e/cn";
 
@@ -106,7 +107,7 @@ export function TitleBar() {
     >
       <div className="pointer-events-none flex items-center gap-2.5">
         <span className="flex size-7 items-center justify-center rounded-lg bg-primary text-on-primary">
-          <Icon name="graphic_eq" size={18} fill />
+          <HibikiLogo className="size-5" />
         </span>
         <span className="text-title-medium">{t("app.name")}</span>
         <span className="hidden text-label-medium text-on-surface-variant sm:inline">

@@ -1,5 +1,10 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
-import { lyricsCacheKey, type LyricsInput, type LyricsOutcome } from "@/lib/lyrics-core";
+import {
+  lyricsCacheKey,
+  type LyricsInput,
+  type LyricsOutcome,
+  type ParsedLyrics,
+} from "@/lib/lyrics-core";
 
 /**
  * Persistent LRCLIB cache. In the desktop app every lookup (found lyrics,
@@ -23,6 +28,7 @@ type CacheDocument = {
 const CACHE_VERSION = 1;
 const BROWSER_STORAGE_KEY = "hibiki.lyrics-cache.v1";
 const MAX_ENTRIES = 2_000;
+const APPLIED_KEY_PREFIX = "applied:";
 
 let entries: Map<string, CacheEntry> | null = null;
 let loading: Promise<Map<string, CacheEntry>> | null = null;
@@ -132,6 +138,11 @@ export async function getCachedLyrics(input: LyricsInput): Promise<LyricsOutcome
   return map.get(lyricsCacheKey(input))?.outcome ?? null;
 }
 
+function persistSoon(): Promise<void> {
+  writeChain = writeChain.then(persist, persist);
+  return writeChain;
+}
+
 export async function rememberCachedLyrics(
   input: LyricsInput,
   outcome: LyricsOutcome,
@@ -139,6 +150,30 @@ export async function rememberCachedLyrics(
   if (!isCacheableOutcome(outcome)) return;
   const map = await ensureLoaded();
   map.set(lyricsCacheKey(input), { outcome, savedAt: Date.now() });
-  writeChain = writeChain.then(persist, persist);
-  await writeChain;
+  await persistSoon();
+}
+
+function appliedKey(trackId: string): string {
+  return `${APPLIED_KEY_PREFIX}${trackId}`;
+}
+
+/** Lyrics explicitly chosen by the user for a specific track. */
+export async function getAppliedLyrics(trackId: string): Promise<ParsedLyrics | null> {
+  if (!trackId) return null;
+  const map = await ensureLoaded();
+  const outcome = map.get(appliedKey(trackId))?.outcome;
+  return outcome?.kind === "found" ? outcome.lyrics : null;
+}
+
+export async function rememberAppliedLyrics(
+  trackId: string,
+  lyrics: ParsedLyrics,
+): Promise<void> {
+  if (!trackId) return;
+  const map = await ensureLoaded();
+  map.set(appliedKey(trackId), {
+    outcome: { kind: "found", lyrics },
+    savedAt: Date.now(),
+  });
+  await persistSoon();
 }

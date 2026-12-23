@@ -36,6 +36,6 @@ jobs:
           name: hibiki-windows
           path: |
             src-tauri/target/release/bundle/nsis/*.exe
-            src-tauri/target/release/hibiki-20.exe
+            src-tauri/target/release/hibiki.exe
             services/dist/ytpmusic.exe
           if-no-files-found: error

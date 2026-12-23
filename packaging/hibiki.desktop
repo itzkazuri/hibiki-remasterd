@@ -1,9 +1,9 @@
 [Desktop Entry]
 Categories=AudioVideo;Audio;Music;
 Comment=Pemutar musik lokal dan YouTube Music
-Exec=hibiki-20 %F
-StartupWMClass=hibiki-20
-Icon=hibiki-20
+Exec=hibiki %F
+StartupWMClass=hibiki
+Icon=hibiki
 Name=Hibiki
 GenericName=Music Player
 Keywords=music;audio;player;hibiki;

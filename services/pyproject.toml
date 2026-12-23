@@ -20,3 +20,4 @@ build = [
 
 [tool.setuptools]
 py-modules = ["ytmusic_sidecar", "build_sidecar"]
+packages = ["hibiki_sidecar"]

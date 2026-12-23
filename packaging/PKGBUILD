@@ -1,6 +1,6 @@
 # Maintainer: Hibiki contributors
-pkgname=hibiki-20
-pkgver=0.1.0
+pkgname=hibiki
+pkgver=1.0.0
 pkgrel=1
 pkgdesc='Pemutar musik lokal dan YouTube Music'
 arch=('x86_64' 'aarch64')
@@ -8,8 +8,8 @@ url='https://github.com/itzkazuri/hibiki-remasterd'
 license=('MIT')
 depends=('webkit2gtk-4.1' 'gtk3' 'ffmpeg' 'alsa-lib' 'libx11' 'libxcb')
 makedepends=('git' 'rust' 'cargo' 'nodejs' 'npm' 'uv' 'pkgconf' 'gtk3' 'webkit2gtk-4.1' 'libsoup3' 'librsvg' 'libayatana-appindicator' 'libxdo')
-provides=('hibiki')
-conflicts=('hibiki')
+provides=('hibiki-20')
+conflicts=('hibiki-20')
 source=("git+$url.git#tag=v$pkgver")
 sha256sums=('SKIP')
 
@@ -28,8 +28,8 @@ build() {
 
 package() {
   cd "$srcdir/hibiki-remasterd"
-  install -Dm755 src-tauri/target/release/hibiki-20 "$pkgdir/usr/bin/hibiki-20"
-  install -Dm644 packaging/hibiki-20.desktop "$pkgdir/usr/share/applications/hibiki-20.desktop"
-  install -Dm644 src-tauri/icons/128x128.png "$pkgdir/usr/share/icons/hicolor/128x128/apps/hibiki-20.png"
-  install -Dm644 src-tauri/icons/32x32.png "$pkgdir/usr/share/icons/hicolor/32x32/apps/hibiki-20.png"
+  install -Dm755 src-tauri/target/release/hibiki "$pkgdir/usr/bin/hibiki"
+  install -Dm644 packaging/hibiki.desktop "$pkgdir/usr/share/applications/hibiki.desktop"
+  install -Dm644 src-tauri/icons/128x128.png "$pkgdir/usr/share/icons/hicolor/128x128/apps/hibiki.png"
+  install -Dm644 src-tauri/icons/32x32.png "$pkgdir/usr/share/icons/hicolor/32x32/apps/hibiki.png"
 }

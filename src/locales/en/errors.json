@@ -36,6 +36,7 @@
     "invalidMessage": "Lyrics message could not be read. Try again.",
     "requestFailed": "Lyrics request failed to send. Try again.",
     "loadFailed": "Failed to load lyrics: {{error}}",
+    "searchFailed": "Failed to search lyrics: {{error}}",
     "badStatus": "LRCLIB responded with status code {{status}}.",
     "invalidResponse": "LRCLIB response could not be read.",
     "timeout": "Connecting to LRCLIB took too long. Try again.",

@@ -179,6 +179,20 @@ impl Snapshot {
         self.anchor = if playing { Some(Instant::now()) } else { None };
     }
 
+    /// Applies the position from a frontend snapshot. Returns the seek target
+    /// when the snapshot jumped away from the anchored playback position (for
+    /// example repeat-one restarting the same track from 0).
+    fn apply_position(&mut self, position: f64) -> Option<f64> {
+        let expected = self.position_now();
+        if (position - expected).abs() > 0.5 {
+            let target = clamp_position(position, self.duration);
+            self.set_position(target);
+            Some(target)
+        } else {
+            None
+        }
+    }
+
     fn metadata(&self) -> HashMap<String, OwnedValue> {
         let mut map = HashMap::new();
         if !self.has_track {
@@ -223,7 +237,7 @@ fn cache_artwork(data_url: &str) -> Option<String> {
     if bytes.is_empty() || bytes.len() > 8 * 1024 * 1024 {
         return None;
     }
-    let directory = dirs::cache_dir()?.join("hibiki-20").join("media-artwork");
+    let directory = dirs::cache_dir()?.join("hibiki").join("media-artwork");
     std::fs::create_dir_all(&directory).ok()?;
     let digest = blake3::hash(&bytes).to_hex();
     let digest = digest.to_string();
@@ -620,12 +634,9 @@ impl Service {
             }
 
             // A position that jumps away from the anchored position is an
-            // in-app seek (slider click, "previous" restarting, etc.).
+            // in-app seek (slider click, repeat resets, "previous", etc.).
             if update.has_track {
-                let expected = snap.position_now();
-                if (update.position - expected).abs() > 0.5 {
-                    let target = clamp_position(update.position, snap.duration);
-                    snap.set_position(target);
+                if let Some(target) = snap.apply_position(update.position) {
                     seeked_to = Some(target);
                 }
             }
@@ -764,6 +775,51 @@ mod tests {
         snapshot.set_playing(false);
         assert!(snapshot.anchor.is_none());
         assert_eq!(snapshot.position_now(), snapshot.position);
+    }
+
+    #[test]
+    fn repeat_reset_from_anchored_end_seeks_back_to_zero() {
+        let mut snapshot = Snapshot {
+            has_track: true,
+            duration: 180.0,
+            position: 179.8,
+            anchor: Some(Instant::now()),
+            playing: true,
+            ..Snapshot::default()
+        };
+        let target = snapshot.apply_position(0.0);
+        assert_eq!(target, Some(0.0));
+        assert_eq!(snapshot.position, 0.0);
+        assert!(snapshot.anchor.is_some());
+        assert!(snapshot.position_now() < 1.0);
+    }
+
+    #[test]
+    fn position_updates_ignore_anchor_drift_within_threshold() {
+        let mut snapshot = Snapshot {
+            has_track: true,
+            duration: 100.0,
+            position: 20.0,
+            anchor: Some(Instant::now()),
+            playing: true,
+            ..Snapshot::default()
+        };
+        assert_eq!(snapshot.apply_position(20.2), None);
+        assert_eq!(snapshot.position, 20.0);
+    }
+
+    #[test]
+    fn position_updates_while_paused_are_seeks() {
+        let mut snapshot = Snapshot {
+            has_track: true,
+            duration: 100.0,
+            position: 40.0,
+            ..Snapshot::default()
+        };
+        assert_eq!(snapshot.apply_position(75.0), Some(75.0));
+        assert_eq!(snapshot.position, 75.0);
+        assert!(snapshot.anchor.is_none());
+        assert_eq!(snapshot.apply_position(500.0), Some(100.0));
     }
 
     #[test]

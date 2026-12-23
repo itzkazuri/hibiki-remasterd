@@ -49,19 +49,19 @@ const AboutSection = lazy(() =>
  * shortcuts, …) can be appended later without touching the page shell.
  */
 const ALL_SECTIONS = [
-  { id: "tampilan", key: "appearance", icon: "palette" },
-  { id: "pemutaran", key: "playback", icon: "headphones" },
+  { id: "appearance", key: "appearance", icon: "palette" },
+  { id: "playback", key: "playback", icon: "headphones" },
   { id: "data", key: "data", icon: "database" },
-  { id: "sistem", key: "system", icon: "devices" },
-  { id: "pengembangan", key: "development", icon: "developer_mode" },
-  { id: "peralatan", key: "tools", icon: "info" },
-  { id: "tentang", key: "about", icon: "info" },
+  { id: "system", key: "system", icon: "devices" },
+  { id: "development", key: "development", icon: "developer_mode" },
+  { id: "tools", key: "tools", icon: "info" },
+  { id: "about", key: "about", icon: "info" },
 ] as const;
 
 type SectionId = (typeof ALL_SECTIONS)[number]["id"];
 
 const SECTIONS = ALL_SECTIONS.filter(
-  (item) => import.meta.env.DEV || item.id !== "pengembangan",
+  (item) => import.meta.env.DEV || item.id !== "development",
 );
 
 export function SettingsPage() {
@@ -74,9 +74,9 @@ export function SettingsPage() {
       .then((info) => setShowTools(info.showPage))
       .catch(() => setShowTools(true));
   }, []);
-  const sections = SECTIONS.filter((item) => item.id !== "peralatan" || showTools);
+  const sections = SECTIONS.filter((item) => item.id !== "tools" || showTools);
   const requestedSection = sections.find((item) => item.id === search.section)?.id;
-  const [section, setSection] = useState<SectionId>(requestedSection ?? "tampilan");
+  const [section, setSection] = useState<SectionId>(requestedSection ?? "appearance");
   const activeSection = sections.find((item) => item.id === section) ?? sections[0];
   const labelOf = (key: string) => t(`sections.${key}.label` as never);
   const descriptionOf = (key: string) => t(`sections.${key}.description` as never);
@@ -158,13 +158,13 @@ export function SettingsPage() {
               </div>
             }
           >
-            {section === "tampilan" && <AppearanceSection />}
-            {section === "pemutaran" && <PlaybackSection />}
+            {section === "appearance" && <AppearanceSection />}
+            {section === "playback" && <PlaybackSection />}
             {section === "data" && <UserDataSection />}
-            {DevelopmentSection && section === "pengembangan" && <DevelopmentSection />}
-            {section === "sistem" && <SystemSection />}
-            {section === "peralatan" && <FfmpegSection />}
-            {section === "tentang" && <AboutSection />}
+            {DevelopmentSection && section === "development" && <DevelopmentSection />}
+            {section === "system" && <SystemSection />}
+            {section === "tools" && <FfmpegSection />}
+            {section === "about" && <AboutSection />}
           </Suspense>
         </section>
       </div>
