@@ -25,12 +25,10 @@ export function AppShell() {
   const initLastPlayed = useStatsStore((state) => state.initLastPlayed);
   const devModeEnabled = useDevModeStore((state) => state.enabled);
   const [maximized, setMaximized] = useState(false);
-  // Windows renders an opaque window and lets Windows 11 draw native rounded
-  // corners; CSS rounding on a transparent window caused see-through corners.
-  const usesNativeWindowsFrame =
-    isTauri() &&
-    typeof navigator !== "undefined" &&
-    /Windows/i.test(navigator.userAgent);
+  // Windows and Linux render opaque windows: Windows 11 draws native rounded
+  // corners, while Linux compositors (including Niri/Wayland) need a plain
+  // rectangular frame because CSS rounding on an opaque window leaks corners.
+  const usesOpaqueFrame = isTauri();
 
   useEffect(() => {
     if (!isTauri()) return;
@@ -311,7 +309,7 @@ export function AppShell() {
     <div
       className={cn(
         "flex h-screen w-screen flex-col overflow-hidden bg-surface text-on-surface",
-        maximized || usesNativeWindowsFrame
+        maximized || usesOpaqueFrame
           ? "rounded-none border-0"
           : "rounded-[var(--md-sys-shape-corner-large)] border border-outline-variant/40",
       )}

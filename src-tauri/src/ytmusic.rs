@@ -370,11 +370,9 @@ impl YtMusicService {
     }
 
     fn extract_embedded_sidecar(&self) -> AppResult<PathBuf> {
-        let cache_dir = dirs::cache_dir()
-            .ok_or_else(|| {
-                AppError::NotFound("Folder cache aplikasi tidak ditemukan.".to_string())
-            })?
-            .join("hibiki");
+        let cache_dir = crate::paths::cache_root().ok_or_else(|| {
+            AppError::NotFound("Folder cache aplikasi tidak ditemukan.".to_string())
+        })?;
         let sidecar_root = cache_dir.join("sidecar");
         std::fs::create_dir_all(&sidecar_root)?;
         #[cfg(unix)]
@@ -484,6 +482,9 @@ impl YtMusicService {
             .env("PYTHONIOENCODING", "utf-8")
             .env("PYTHONNOUSERSITE", "1")
             .env("HIBIKI_SIDECAR_TOKEN", &token);
+        if let Some(cache_root) = crate::paths::cache_root() {
+            cmd.env("HIBIKI_CACHE_ROOT", cache_root);
+        }
 
         #[cfg(target_os = "windows")]
         {

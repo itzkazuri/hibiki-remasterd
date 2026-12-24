@@ -8,7 +8,13 @@
 html,
 body,
 #root {
-  background: transparent;
+  background-color: var(--md-sys-color-surface, #fdf7ff);
+}
+
+html.dark,
+html.dark body,
+html.dark #root {
+  background-color: var(--md-sys-color-surface, #141218);
 }
 
 /*

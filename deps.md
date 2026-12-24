@@ -13,11 +13,23 @@ build a single self-contained app binary. On Fedora the native build headers
 are:
 
 ```bash
-sudo dnf install -y gtk3-devel webkit2gtk4.1-devel libsoup3-devel \
-  librsvg2-devel openssl-devel
+sudo dnf install -y gcc gcc-c++ make pkgconf-pkg-config \
+  gtk3-devel webkit2gtk4.1-devel libsoup3-devel librsvg2-devel \
+  openssl-devel alsa-lib-devel dbus-devel
 ```
 
-Then build:
+Equivalent package lists for Debian/Ubuntu, Arch, openSUSE, Void, Gentoo,
+NixOS, and Alpine are in the README and are printed by `./build.sh --check`.
+The recommended Linux path is `./build.sh` (or `./build.sh --user`), which
+builds the sidecar, frontend, and release binary, then installs or atomically
+upgrades the app without creating distro packages. `./build.sh --repair`
+(or `--replace`) forces a clean rebuild, replaces the app files, and clears
+webview caches while keeping playlists/settings/database, which fixes a blank
+white window. `./build.sh --uninstall` removes detected installations, and
+`./build.sh --clean-dev-cache` deletes the isolated development data/cache
+sandbox.
+
+To build manually:
 
 ```bash
 bun install
@@ -35,6 +47,15 @@ embeds the resulting sidecar into the Rust binary at compile time. The final
 `hibiki` executable extracts and runs the sidecar from the user cache dir on
 demand, so no separate sidecar file is shipped. FFmpeg is still required on the
 end-user machine for downloads and audio conversion.
+
+Development builds (`bun run tauri dev`) redirect app data, config, webview
+storage, cache, logs, artwork, and sidecar files into a separate `hibiki-dev`
+sandbox under the user's XDG/LocalAppData directories so they never collide
+with an installed release. Remove that sandbox with
+`./build.sh --clean-dev-cache`. Hibiki uses WebKitGTK's GPU/DMA-BUF renderer by
+default for smooth scrolling. If a driver or compositor cannot composite
+DMA-BUF buffers, launch it with `WEBKIT_DISABLE_DMABUF_RENDERER=1` to fall back
+to software rendering.
 
 ### Linux runtime dependencies
 

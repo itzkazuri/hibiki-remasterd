@@ -29,3 +29,36 @@ export async function getLyricsCachePath(): Promise<string | null> {
   if (!isTauri()) return null;
   return invoke<string>("lyrics_cache_path");
 }
+
+export type WebviewKind = "webkitgtk" | "webview2";
+
+export type CacheUsage = {
+  webview: WebviewKind;
+  webviewBytes: number;
+  artworkBytes: number;
+  totalBytes: number;
+};
+
+export type CacheCleanupResult = {
+  freedBytes: number;
+  usage: CacheUsage;
+};
+
+export const EMPTY_CACHE_USAGE: CacheUsage = {
+  webview: "webkitgtk",
+  webviewBytes: 0,
+  artworkBytes: 0,
+  totalBytes: 0,
+};
+
+export async function getCacheUsage(): Promise<CacheUsage> {
+  if (!isTauri()) return EMPTY_CACHE_USAGE;
+  return invoke<CacheUsage>("cache_usage");
+}
+
+export async function clearAppCache(): Promise<CacheCleanupResult> {
+  if (!isTauri()) {
+    return { freedBytes: 0, usage: EMPTY_CACHE_USAGE };
+  }
+  return invoke<CacheCleanupResult>("clear_app_cache");
+}

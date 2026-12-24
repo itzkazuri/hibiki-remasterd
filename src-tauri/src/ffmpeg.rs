@@ -61,8 +61,8 @@ fn bundled_candidates_for(executable: &Path) -> Vec<PathBuf> {
 
 pub fn locate_ffmpeg() -> Option<PathBuf> {
     #[cfg(target_os = "windows")]
-    if let Some(data_dir) = dirs::data_local_dir() {
-        let managed = data_dir.join("Hibiki").join("ffmpeg.exe");
+    if let Some(directory) = crate::paths::managed_ffmpeg_dir() {
+        let managed = directory.join("ffmpeg.exe");
         if managed.is_file() {
             return Some(managed);
         }
@@ -120,9 +120,8 @@ fn download_ffmpeg_blocking(app: tauri::AppHandle, accepted_license: bool) -> Re
         );
     }
 
-    let directory = dirs::data_local_dir()
-        .ok_or("Direktori data lokal tidak tersedia.")?
-        .join("Hibiki");
+    let directory = crate::paths::managed_ffmpeg_dir()
+        .ok_or("Direktori data lokal tidak tersedia.")?;
     fs::create_dir_all(&directory).map_err(|e| format!("Gagal membuat folder Hibiki: {e}"))?;
 
     let agent = ureq::AgentBuilder::new()

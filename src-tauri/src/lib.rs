@@ -1,3 +1,4 @@
+mod cache_cleanup;
 mod desktop_theme;
 mod error;
 mod ffmpeg;
@@ -6,6 +7,7 @@ mod library;
 mod lyrics_cache;
 mod media_controls;
 mod opened_files;
+mod paths;
 mod playback;
 mod storage;
 mod stream;
@@ -56,7 +58,21 @@ fn open_devtools(webview: tauri::WebviewWindow) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // Remove cached rendered images before the webview initializes so cache
+    // files are not locked by WebKitGTK/WebView2 during cleanup.
+    cache_cleanup::clear_on_startup();
+
+    let mut context = tauri::generate_context!();
+    if let Some(overrides) = paths::dev_directories_override() {
+        context.config_mut().app.app_directories_override = Some(overrides);
+    }
+
     let initial_opened_files = opened_files::startup_paths();
+    let single_instance_id = if paths::is_dev() {
+        "com.itzkazuri.hibiki.dev"
+    } else {
+        paths::APP_IDENTIFIER
+    };
     let app = tauri::Builder::default()
         .manage(opened_files::OpenedFilesState::new(initial_opened_files))
         .plugin(
@@ -67,7 +83,7 @@ pub fn run() {
         .plugin(
             // Use the Tauri app identifier as the Linux single-instance bus id.
             tauri_plugin_single_instance::Builder::new()
-                .dbus_id("com.itzkazuri.hibiki")
+                .dbus_id(single_instance_id)
                 .callback(|app, argv, cwd| {
                     let paths = opened_files::collect_audio_paths(
                         argv.iter().skip(1),
@@ -95,6 +111,7 @@ pub fn run() {
             }
         })
         .setup(|app| {
+            cache_cleanup::start_periodic_cleanup();
             #[cfg(target_os = "windows")]
             if let Some(window) = app.get_webview_window("main") {
                 windows_chrome::configure(&window);
@@ -152,6 +169,8 @@ pub fn run() {
             storage::get_last_played_track,
             storage::get_listening_stats,
             storage::storage_path,
+            cache_cleanup::cache_usage,
+            cache_cleanup::clear_app_cache,
             media_controls::update_media_controls,
             desktop_theme::detect_desktop_theme,
             ffmpeg::detect_ffmpeg,
@@ -168,7 +187,7 @@ pub fn run() {
             ytmusic::ytmusic_download_song,
             ytmusic::ytmusic_list_downloads,
         ])
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("error while building tauri application");
     app.run(|app_handle, event| {
         if matches!(

@@ -16,6 +16,7 @@ import {
 import { HibikiLogo } from "@/components/brand/hibiki-logo";
 import { Icon } from "@/components/m3e/icon";
 import { SettingsCard } from "@/components/settings/settings-card";
+import { APP_VERSION } from "@/lib/app-version";
 import gpl3License from "@/assets/licenses/GPL-3.0.txt?raw";
 
 const STACK = ["Tauri 2", "React 19", "Material 3 Expressive", "Rust", "SQLite"];
@@ -51,7 +52,7 @@ export function AboutSection() {
             <div className="min-w-0">
               <h3 className="text-headline-small">Hibiki</h3>
               <p className="text-body-medium text-on-surface-variant">
-                {t("about.tagline", { version: "1.0.0" })}
+                {t("about.tagline", { version: APP_VERSION })}
               </p>
             </div>
           </div>

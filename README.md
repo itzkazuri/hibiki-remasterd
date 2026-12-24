@@ -57,6 +57,7 @@ All library data, playlists, history, and settings are stored locally (SQLite + 
 - Interface languages: **Bahasa Indonesia**, **English**, and **日本語**.
 - Custom title bar across desktop environments, FFmpeg detection, and file association management in **Settings → System**.
 - On Windows, FFmpeg can be downloaded directly from **Settings → Tools**.
+- Clear rendered image and webview caches from WebKit (Linux) and Microsoft Edge WebView2 (Windows) in **Settings → User data**, with automatic cleanup at startup and periodically.
 
 ## Build & install on Linux (cross-distro, no `.deb`/`.rpm`)
 
@@ -130,6 +131,28 @@ sudo xbps-install -Su base-devel pkg-config gtk+3-devel \
   alsa-lib-devel dbus-devel
 ```
 
+**Gentoo**
+
+```bash
+sudo emerge --ask sys-devel/gcc sys-devel/make dev-util/pkgconf \
+  x11-libs/gtk+:3 net-libs/webkit-gtk:4.1 net-libs/libsoup:3 \
+  gnome-base/librsvg dev-libs/openssl media-libs/alsa-lib sys-apps/dbus
+```
+
+**NixOS / Nix**
+
+```bash
+nix-shell -p pkg-config gtk3 webkitgtk_4_1 libsoup_3 librsvg openssl \
+  alsa-lib dbus gcc rustc cargo bun uv nodejs
+```
+
+**Alpine Linux**
+
+```bash
+sudo apk add build-base pkgconf gtk+3.0-dev webkit2gtk-4.1-dev \
+  libsoup3-dev librsvg-dev openssl-dev alsa-lib-dev dbus-dev
+```
+
 For other distributions, install the equivalent development packages for GTK 3, WebKitGTK 4.1, libsoup 3, librsvg, OpenSSL, ALSA, D-Bus, `pkg-config`, and a C/C++ compiler.
 
 Optional but recommended:
@@ -160,22 +183,38 @@ If anything is missing, the script prints the missing libraries and package comm
 ```bash
 chmod +x build.sh
 
-# Build + install to /usr/local (sudo is only used when copying files)
+# Build + install/upgrade to /usr/local. Re-running upgrades an existing
+# installation atomically and auto-detects an existing ~/.local install.
+# sudo is only used when writing to system directories.
 ./build.sh
 
-# Build + install to ~/.local without sudo
+# Build + install/upgrade to ~/.local without sudo
 ./build.sh --user
+
+# Build + install to another location (can be combined with --user)
+./build.sh --prefix /opt/hibiki
+./build.sh --user --prefix "$HOME/.local/share/hibiki"
 
 # Build only without installing
 ./build.sh --build-only
 
-# Install to another location
-./build.sh --prefix /opt/hibiki
+# Repair a blank/white window or replace a broken installation: rebuilds cleanly,
+# replaces the app files, and clears webview/artwork caches while keeping
+# playlists, settings, and the database
+./build.sh --repair
+./build.sh --replace            # alias for --repair
+./build.sh --user --repair
 
-# Uninstall
+# Uninstall detected installations (or target a specific one)
 ./build.sh --uninstall
 ./build.sh --user --uninstall
+./build.sh --prefix /opt/hibiki --uninstall
+
+# Remove the isolated development data and cache directories
+./build.sh --clean-dev-cache
 ```
+
+Re-running `./build.sh` over an existing installation upgrades it in place and replaces the binary atomically, so a running Hibiki process does not block the update. Installation and uninstall also remove legacy `hibiki-20` binaries, desktop entries, and icons. Uninstall deletes only the installed app files; your playlists, settings, and database are left untouched.
 
 Installed files:
 
@@ -205,7 +244,19 @@ sudo zypper install -y gtk3 webkit2gtk4.1 alsa ffmpeg
 
 # Void
 sudo xbps-install -S gtk+3 webkit2gtk4.1 alsa-lib ffmpeg
+
+# Gentoo
+sudo emerge --ask x11-libs/gtk+:3 net-libs/webkit-gtk:4.1 net-libs/libsoup:3 \
+  media-libs/alsa-lib media-video/ffmpeg
+
+# NixOS
+nix-shell -p gtk3 webkitgtk_4_1 libsoup_3 alsa-lib ffmpeg
+
+# Alpine
+sudo apk add gtk+3.0 webkit2gtk-4.1 alsa-lib ffmpeg
 ```
+
+Hibiki uses the webview's GPU/DMA-BUF renderer by default so scrolling stays smooth on Wayland and X11. The app window is rendered with an opaque surface on Linux, avoiding transparent first-paint frames. If a driver or compositor cannot composite DMA-BUF buffers, launch Hibiki with `WEBKIT_DISABLE_DMABUF_RENDERER=1` to fall back to software rendering. If an existing installation opens as a plain white window, run `./build.sh --repair` (or `./build.sh --user --repair` for a user install) to rebuild with the bundled frontend embedded and replace the binary.
 
 ## Manual build (optional)
 
@@ -216,10 +267,25 @@ bun install --frozen-lockfile
 uv sync --project services --extra build --locked
 uv run --project services --extra build --locked python services/build_sidecar.py
 bun run build
-cargo build --release --locked --manifest-path src-tauri/Cargo.toml
+cargo build --release --locked --features custom-protocol --manifest-path src-tauri/Cargo.toml
 ```
 
 The binary is written to `src-tauri/target/release/hibiki`. The YouTube Music sidecar is already embedded in that binary.
+
+## Development (isolated data & cache)
+
+Running `bun run tauri dev` uses a dedicated `hibiki-dev` sandbox, so development sessions never touch an installed release's playlists, settings, login data, webview storage, or caches. The development build also uses its own single-instance ID.
+
+- Linux data: `~/.local/share/hibiki-dev` (or `$XDG_DATA_HOME/hibiki-dev`)
+- Linux cache/logs: `~/.cache/hibiki-dev` (or `$XDG_CACHE_HOME/hibiki-dev`)
+- Linux config: `~/.config/hibiki-dev` (or `$XDG_CONFIG_HOME/hibiki-dev`)
+- Windows: `%LOCALAPPDATA%\hibiki-dev` for app/webview data and `%LOCALAPPDATA%\Hibiki-dev` for the managed FFmpeg download
+
+These directories include the embedded sidecar cache, extracted sidecar files, artwork cache, and WebKit/WebView2 profile data. Delete the whole development sandbox with:
+
+```bash
+./build.sh --clean-dev-cache
+```
 
 ## Build on Windows
 

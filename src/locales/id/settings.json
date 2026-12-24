@@ -158,6 +158,22 @@
       "lyricsCache": "File cache lirik",
       "loading": "Memuat lokasi…",
       "desktopOnly": "Tersedia di aplikasi desktop"
+    },
+    "cache": {
+      "title": "Cache gambar & webview",
+      "description": "Bersihkan cache gambar dan data webview",
+      "body": "Hibiki menyimpan cache gambar, sampul, dan sumber daya webview agar antarmuka lebih cepat. Menghapus cache ini tidak menghapus lagu, playlist, pengaturan, atau data login.",
+      "webkit": "Cache webview WebKitGTK",
+      "edge": "Cache WebView2 Microsoft Edge",
+      "artwork": "Cache sampul yang dirender",
+      "total": "Total cache",
+      "clear": "Hapus cache sekarang",
+      "clearing": "Menghapus cache…",
+      "loading": "Menghitung…",
+      "cleared": "Cache dihapus. {{size}} dibebaskan.",
+      "empty": "Cache sudah kosong.",
+      "autoNote": "Cache dihapus otomatis saat Hibiki dimulai dan secara berkala selama aplikasi berjalan.",
+      "desktopOnly": "Pembersihan cache tersedia di aplikasi desktop."
     }
   },
   "system": {

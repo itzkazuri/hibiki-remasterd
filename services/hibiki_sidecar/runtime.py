@@ -221,6 +221,9 @@ def _log_path() -> Path | None:
     can be `None`. Logging to a file keeps those failures diagnosable.
     """
     try:
+        override = os.environ.get("HIBIKI_CACHE_ROOT")
+        if override:
+            return Path(override) / "logs" / "ytpmusic.log"
         if sys.platform == "win32":
             base = os.environ.get("LOCALAPPDATA") or tempfile.gettempdir()
             return Path(base) / "hibiki" / "logs" / "ytpmusic.log"

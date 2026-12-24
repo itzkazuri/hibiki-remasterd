@@ -57,6 +57,7 @@ Semua data pustaka, playlist, riwayat, dan pengaturan disimpan secara lokal di p
 - Bahasa antarmuka: **Bahasa Indonesia**, **English**, dan **日本語**.
 - Title bar kustom di semua desktop environment, FFmpeg detector, dan integrasi asosiasi berkas di **Pengaturan → Sistem**.
 - Di Windows, FFmpeg dapat diunduh langsung dari **Pengaturan → Peralatan**.
+- Bersihkan cache gambar dan webview dari WebKit (Linux) serta Microsoft Edge WebView2 (Windows) di **Pengaturan → Data pengguna**, dengan pembersihan otomatis saat mulai dan secara berkala.
 
 ## Build & install di Linux (lintas distro, tanpa `.deb`/`.rpm`)
 
@@ -130,6 +131,28 @@ sudo xbps-install -Su base-devel pkg-config gtk+3-devel \
   alsa-lib-devel dbus-devel
 ```
 
+**Gentoo**
+
+```bash
+sudo emerge --ask sys-devel/gcc sys-devel/make dev-util/pkgconf \
+  x11-libs/gtk+:3 net-libs/webkit-gtk:4.1 net-libs/libsoup:3 \
+  gnome-base/librsvg dev-libs/openssl media-libs/alsa-lib sys-apps/dbus
+```
+
+**NixOS / Nix**
+
+```bash
+nix-shell -p pkg-config gtk3 webkitgtk_4_1 libsoup_3 librsvg openssl \
+  alsa-lib dbus gcc rustc cargo bun uv nodejs
+```
+
+**Alpine Linux**
+
+```bash
+sudo apk add build-base pkgconf gtk+3.0-dev webkit2gtk-4.1-dev \
+  libsoup3-dev librsvg-dev openssl-dev alsa-lib-dev dbus-dev
+```
+
 Untuk distro lain, pasang paket development yang setara untuk GTK 3, WebKitGTK 4.1, libsoup 3, librsvg, OpenSSL, ALSA, D-Bus, `pkg-config`, dan compiler C/C++.
 
 Opsional tetapi disarankan:
@@ -160,22 +183,38 @@ Jika ada yang kurang, script akan menampilkan nama library yang hilang beserta p
 ```bash
 chmod +x build.sh
 
-# Build + install ke /usr/local (sudo hanya dipakai saat menyalin file)
+# Build + install/upgrade ke /usr/local. Menjalankan ulang akan meng-upgrade
+# instalasi yang ada secara atomik dan mendeteksi instalasi ~/.local lama.
+# sudo hanya dipakai saat menulis ke direktori sistem.
 ./build.sh
 
-# Build + install ke ~/.local tanpa sudo
+# Build + install/upgrade ke ~/.local tanpa sudo
 ./build.sh --user
+
+# Build + install ke lokasi lain (bisa digabung dengan --user)
+./build.sh --prefix /opt/hibiki
+./build.sh --user --prefix "$HOME/.local/share/hibiki"
 
 # Build saja tanpa install
 ./build.sh --build-only
 
-# Install ke lokasi lain
-./build.sh --prefix /opt/hibiki
+# Perbaiki jendela putih/kosong atau ganti instalasi rusak: build ulang bersih,
+# ganti berkas aplikasi, dan hapus cache webview/artwork tanpa menghapus
+# playlist, pengaturan, dan database
+./build.sh --repair
+./build.sh --replace            # alias untuk --repair
+./build.sh --user --repair
 
-# Hapus instalasi
+# Hapus instalasi yang terdeteksi (atau target tertentu)
 ./build.sh --uninstall
 ./build.sh --user --uninstall
+./build.sh --prefix /opt/hibiki --uninstall
+
+# Hapus direktori data dan cache pengembangan yang terisolasi
+./build.sh --clean-dev-cache
 ```
+
+Menjalankan `./build.sh` lagi di atas instalasi lama akan meng-upgrade di tempat dan mengganti binary secara atomik, sehingga proses Hibiki yang sedang berjalan tidak menghalangi pembaruan. Instalasi dan uninstal juga membersihkan binary, entri desktop, dan ikon lama `hibiki-20`. Uninstall hanya menghapus berkas aplikasi yang terpasang; playlist, pengaturan, dan database tetap aman.
 
 Yang dipasang:
 
@@ -205,7 +244,19 @@ sudo zypper install -y gtk3 webkit2gtk4.1 alsa ffmpeg
 
 # Void
 sudo xbps-install -S gtk+3 webkit2gtk4.1 alsa-lib ffmpeg
+
+# Gentoo
+sudo emerge --ask x11-libs/gtk+:3 net-libs/webkit-gtk:4.1 net-libs/libsoup:3 \
+  media-libs/alsa-lib media-video/ffmpeg
+
+# NixOS
+nix-shell -p gtk3 webkitgtk_4_1 libsoup_3 alsa-lib ffmpeg
+
+# Alpine
+sudo apk add gtk+3.0 webkit2gtk-4.1 alsa-lib ffmpeg
 ```
+
+Hibiki menggunakan renderer GPU/DMA-BUF webview secara default agar scroll tetap mulus di Wayland dan X11. Jendela aplikasi di Linux dirender dengan permukaan opak agar bingkai transparan tidak muncul saat render pertama. Jika driver atau compositor tidak dapat mengomposisikan buffer DMA-BUF, jalankan Hibiki dengan `WEBKIT_DISABLE_DMABUF_RENDERER=1` untuk beralih ke rendering software. Jika instalasi yang ada terbuka sebagai jendela putih polos, jalankan `./build.sh --repair` (atau `./build.sh --user --repair` untuk instalasi pengguna) agar frontend tertanam dibangun ulang dan binary diganti.
 
 ## Build manual (opsional)
 
@@ -216,10 +267,25 @@ bun install --frozen-lockfile
 uv sync --project services --extra build --locked
 uv run --project services --extra build --locked python services/build_sidecar.py
 bun run build
-cargo build --release --locked --manifest-path src-tauri/Cargo.toml
+cargo build --release --locked --features custom-protocol --manifest-path src-tauri/Cargo.toml
 ```
 
 Hasil binary ada di `src-tauri/target/release/hibiki`. Sidecar YouTube Music sudah tertanam di dalam binary tersebut.
+
+## Pengembangan (data & cache terisolasi)
+
+Menjalankan `bun run tauri dev` memakai sandbox khusus `hibiki-dev`, sehingga sesi pengembangan tidak pernah menyentuh playlist, pengaturan, data login, penyimpanan webview, atau cache instalasi release. Build pengembangan juga memakai ID single-instance sendiri.
+
+- Data Linux: `~/.local/share/hibiki-dev` (atau `$XDG_DATA_HOME/hibiki-dev`)
+- Cache/log Linux: `~/.cache/hibiki-dev` (atau `$XDG_CACHE_HOME/hibiki-dev`)
+- Konfigurasi Linux: `~/.config/hibiki-dev` (atau `$XDG_CONFIG_HOME/hibiki-dev`)
+- Windows: `%LOCALAPPDATA%\hibiki-dev` untuk data aplikasi/webview dan `%LOCALAPPDATA%\Hibiki-dev` untuk unduhan FFmpeg terkelola
+
+Direktori ini mencakup cache sidecar tertanam, berkas sidecar yang diekstrak, cache sampul, dan data profil WebKit/WebView2. Hapus seluruh sandbox pengembangan dengan:
+
+```bash
+./build.sh --clean-dev-cache
+```
 
 ## Build Windows
 

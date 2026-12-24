@@ -237,7 +237,7 @@ fn cache_artwork(data_url: &str) -> Option<String> {
     if bytes.is_empty() || bytes.len() > 8 * 1024 * 1024 {
         return None;
     }
-    let directory = dirs::cache_dir()?.join("hibiki").join("media-artwork");
+    let directory = crate::paths::cache_root()?.join("media-artwork");
     std::fs::create_dir_all(&directory).ok()?;
     let digest = blake3::hash(&bytes).to_hex();
     let digest = digest.to_string();

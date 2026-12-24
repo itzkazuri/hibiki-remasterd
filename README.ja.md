@@ -57,6 +57,7 @@ Hibiki は **Tauri 2**、**React 19**、**Rust** で作られた軽量なデス�
 - 表示言語：**Bahasa Indonesia**、**English**、**日本語**。
 - すべてのデスクトップ環境で使えるカスタムタイトルバー、FFmpeg 検出、**設定 → システム** でのファイル関連付け管理。
 - Windows では **設定 → ツール** から FFmpeg を直接ダウンロードできます。
+- **設定 → ユーザーデータ** から WebKit（Linux）と Microsoft Edge WebView2（Windows）の描画画像・WebView キャッシュを削除できます。起動時と定期的に自動でも削除されます。
 
 ## Linux でのビルドとインストール（ディストロ共通、`.deb`/`.rpm` 不要）
 
@@ -130,6 +131,28 @@ sudo xbps-install -Su base-devel pkg-config gtk+3-devel \
   alsa-lib-devel dbus-devel
 ```
 
+**Gentoo**
+
+```bash
+sudo emerge --ask sys-devel/gcc sys-devel/make dev-util/pkgconf \
+  x11-libs/gtk+:3 net-libs/webkit-gtk:4.1 net-libs/libsoup:3 \
+  gnome-base/librsvg dev-libs/openssl media-libs/alsa-lib sys-apps/dbus
+```
+
+**NixOS / Nix**
+
+```bash
+nix-shell -p pkg-config gtk3 webkitgtk_4_1 libsoup_3 librsvg openssl \
+  alsa-lib dbus gcc rustc cargo bun uv nodejs
+```
+
+**Alpine Linux**
+
+```bash
+sudo apk add build-base pkgconf gtk+3.0-dev webkit2gtk-4.1-dev \
+  libsoup3-dev librsvg-dev openssl-dev alsa-lib-dev dbus-dev
+```
+
 その他のディストリビューションでは、GTK 3、WebKitGTK 4.1、libsoup 3、librsvg、OpenSSL、ALSA、D-Bus、`pkg-config`、C/C++ コンパイラの同等の開発パッケージをインストールしてください。
 
 任意（推奨）：
@@ -160,22 +183,38 @@ sudo pacman -S --needed ffmpeg desktop-file-utils xdg-utils
 ```bash
 chmod +x build.sh
 
-# ビルドして /usr/local にインストール（sudo はファイルコピー時のみ）
+# ビルドして /usr/local にインストール/アップグレード。再実行すると既存の
+# インストールをアトミックに更新し、既存の ~/.local インストールも自動検出。
+# sudo はシステムディレクトリへの書き込み時のみ使用。
 ./build.sh
 
-# sudo なしで ~/.local にビルド・インストール
+# sudo なしで ~/.local にビルド・インストール/アップグレード
 ./build.sh --user
+
+# 別の場所にインストール（--user と併用可能）
+./build.sh --prefix /opt/hibiki
+./build.sh --user --prefix "$HOME/.local/share/hibiki"
 
 # インストールせずビルドのみ
 ./build.sh --build-only
 
-# 別の場所にインストール
-./build.sh --prefix /opt/hibiki
+# 真っ白/空のウィンドウを修復、または壊れたインストールを置き換え:
+# クリーンに再ビルドしてアプリファイルを置き換え、プレイリスト・設定・
+# データベースを残したまま webview/アートワークキャッシュを削除
+./build.sh --repair
+./build.sh --replace            # --repair の別名
+./build.sh --user --repair
 
-# アンインストール
+# 検出したインストールを削除（特定の場所も指定可能）
 ./build.sh --uninstall
 ./build.sh --user --uninstall
+./build.sh --prefix /opt/hibiki --uninstall
+
+# 隔離された開発用データとキャッシュを削除
+./build.sh --clean-dev-cache
 ```
+
+既存のインストールに対して `./build.sh` を再実行するとその場でアップグレードし、バイナリをアトミックに置き換えるため、実行中の Hibiki プロセスが更新を妨げません。インストールとアンインストールでは旧 `hibiki-20` のバイナリ、デスクトップエントリ、アイコンも削除します。アンインストールはインストールされたアプリファイルのみを削除し、プレイリスト、設定、データベースは残ります。
 
 インストールされるファイル：
 
@@ -205,7 +244,19 @@ sudo zypper install -y gtk3 webkit2gtk4.1 alsa ffmpeg
 
 # Void
 sudo xbps-install -S gtk+3 webkit2gtk4.1 alsa-lib ffmpeg
+
+# Gentoo
+sudo emerge --ask x11-libs/gtk+:3 net-libs/webkit-gtk:4.1 net-libs/libsoup:3 \
+  media-libs/alsa-lib media-video/ffmpeg
+
+# NixOS
+nix-shell -p gtk3 webkitgtk_4_1 libsoup_3 alsa-lib ffmpeg
+
+# Alpine
+sudo apk add gtk+3.0 webkit2gtk-4.1 alsa-lib ffmpeg
 ```
+
+Hibiki は Wayland と X11 でスクロールを滑らかに保つため、WebView の GPU/DMA-BUF レンダラーを既定で使用します。Linux では不透明なサーフェスでウィンドウを描画し、初回描画時の透明フレームを避けます。ドライバーやコンポジターが DMA-BUF バッファーを合成できない場合は、`WEBKIT_DISABLE_DMABUF_RENDERER=1` を付けて Hibiki を起動するとソフトウェアレンダリングにフォールバックします。既存のインストールが真っ白なウィンドウのまま開く場合は、`./build.sh --repair`（ユーザーインストールなら `./build.sh --user --repair`）を実行すると、同梱フロントエンドを埋め込んで再ビルドしバイナリを置き換えます。
 
 ## 手動ビルド（任意）
 
@@ -216,10 +267,25 @@ bun install --frozen-lockfile
 uv sync --project services --extra build --locked
 uv run --project services --extra build --locked python services/build_sidecar.py
 bun run build
-cargo build --release --locked --manifest-path src-tauri/Cargo.toml
+cargo build --release --locked --features custom-protocol --manifest-path src-tauri/Cargo.toml
 ```
 
 生成されるバイナリは `src-tauri/target/release/hibiki` です。YouTube Music サイドカーはそのバイナリに埋め込まれています。
+
+## 開発（隔離されたデータとキャッシュ）
+
+`bun run tauri dev` は専用の `hibiki-dev` サンドボックスを使用するため、開発セッションがインストール済みリリースのプレイリスト、設定、ログインデータ、WebView ストレージ、キャッシュに触れることはありません。開発ビルドは独自の単一インスタンス ID も使用します。
+
+- Linux データ: `~/.local/share/hibiki-dev`（または `$XDG_DATA_HOME/hibiki-dev`）
+- Linux キャッシュ/ログ: `~/.cache/hibiki-dev`（または `$XDG_CACHE_HOME/hibiki-dev`）
+- Linux 設定: `~/.config/hibiki-dev`（または `$XDG_CONFIG_HOME/hibiki-dev`）
+- Windows: アプリ/WebView データは `%LOCALAPPDATA%\hibiki-dev`、管理対象 FFmpeg のダウンロード先は `%LOCALAPPDATA%\Hibiki-dev`
+
+これらのディレクトリには埋め込みサイドカーのキャッシュ、展開されたサイドカー、アートワークキャッシュ、WebKit/WebView2 のプロファイルデータが含まれます。開発サンドボックス全体は次のコマンドで削除できます：
+
+```bash
+./build.sh --clean-dev-cache
+```
 
 ## Windows でのビルド
 

@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
-import { getVersion } from "@tauri-apps/api/app";
 import { isTauri } from "@tauri-apps/api/core";
 import { Button } from "@/components/m3e/button";
 import { Icon } from "@/components/m3e/icon";
 import { Switch } from "@/components/m3e/switch";
 import { SettingsCard } from "@/components/settings/settings-card";
+import { APP_VERSION } from "@/lib/app-version";
 import { useDevModeStore } from "@/lib/dev-mode-store";
 import { getStoragePath } from "@/lib/user-settings";
 
@@ -38,19 +38,11 @@ export function DevelopmentSection() {
   const [toggleError, setToggleError] = useState<string | null>(null);
   const [devToolsError, setDevToolsError] = useState<string | null>(null);
   const [opening, setOpening] = useState(false);
-  const [version, setVersion] = useState("1.0.0");
   const [storagePath, setStoragePath] = useState<string | null>(null);
 
   useEffect(() => {
     if (!desktop) return;
     let active = true;
-    void getVersion()
-      .then((value) => {
-        if (active) setVersion(value);
-      })
-      .catch(() => {
-        // Version display is informational only.
-      });
     void getStoragePath()
       .then((path) => {
         if (active) setStoragePath(path);
@@ -168,8 +160,8 @@ export function DevelopmentSection() {
                 label={t("development.version")}
                 value={
                   desktop
-                    ? t("development.versionValue", { version })
-                    : t("development.versionBrowser", { version })
+                    ? t("development.versionValue", { version: APP_VERSION })
+                    : t("development.versionBrowser", { version: APP_VERSION })
                 }
               />
               <DebugRow

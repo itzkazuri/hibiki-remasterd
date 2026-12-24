@@ -160,6 +160,22 @@
       "lyricsCache": "Lyrics cache file",
       "loading": "Loading location…",
       "desktopOnly": "Available in the desktop app"
+    },
+    "cache": {
+      "title": "Rendered image & webview cache",
+      "description": "Clean cached images and webview data",
+      "body": "Hibiki caches rendered images, artwork, and webview resources to speed up the interface. Clearing this cache does not delete songs, playlists, settings, or login data.",
+      "webkit": "WebKitGTK webview cache",
+      "edge": "Microsoft Edge WebView2 cache",
+      "artwork": "Rendered artwork cache",
+      "total": "Total cache",
+      "clear": "Clear cache now",
+      "clearing": "Clearing cache…",
+      "loading": "Calculating…",
+      "cleared": "Cache cleared. Freed {{size}}.",
+      "empty": "Cache is already empty.",
+      "autoNote": "Cache is cleared automatically when Hibiki starts and periodically while it runs.",
+      "desktopOnly": "Cache cleanup is available in the desktop app."
     }
   },
   "system": {

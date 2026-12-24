@@ -5,6 +5,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { Button } from "@/components/m3e/button";
 import { Icon } from "@/components/m3e/icon";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
+import { CacheCleanupCard } from "@/components/settings/cache-cleanup-card";
 import { SettingsCard } from "@/components/settings/settings-card";
 import { useLibraryStore } from "@/lib/library-store";
 import { usePlaylistStore } from "@/lib/playlist-store";
@@ -235,6 +236,8 @@ export function UserDataSection() {
           </div>
         </div>
       </SettingsCard>
+
+      <CacheCleanupCard />
     </div>
   );
 }

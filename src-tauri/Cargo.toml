@@ -15,6 +15,12 @@ edition = "2024"
 name = "hibiki_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
+[features]
+# Embed the built frontend (`dist/`) into the binary instead of loading the
+# development server URL. `./build.sh` and `tauri build` enable this feature;
+# plain `cargo build --release` without it produces a blank/white window.
+custom-protocol = ["tauri/custom-protocol"]
+
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
 

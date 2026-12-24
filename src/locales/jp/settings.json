@@ -158,6 +158,22 @@
       "lyricsCache": "歌詞キャッシュファイル",
       "loading": "場所を読み込み中…",
       "desktopOnly": "デスクトップアプリで利用可能"
+    },
+    "cache": {
+      "title": "描画画像と WebView キャッシュ",
+      "description": "画像キャッシュと WebView データを整理",
+      "body": "Hibiki は描画画像、アートワーク、WebView リソースをキャッシュして動作を高速化します。このキャッシュを消去しても、曲、プレイリスト、設定、ログインデータは削除されません。",
+      "webkit": "WebKitGTK WebView キャッシュ",
+      "edge": "Microsoft Edge WebView2 キャッシュ",
+      "artwork": "描画アートワークキャッシュ",
+      "total": "キャッシュ合計",
+      "clear": "今すぐキャッシュを消去",
+      "clearing": "キャッシュを消去中…",
+      "loading": "計算中…",
+      "cleared": "キャッシュを消去しました。{{size}} を解放しました。",
+      "empty": "キャッシュは既に空です。",
+      "autoNote": "キャッシュは Hibiki の起動時と実行中に定期的に自動で消去されます。",
+      "desktopOnly": "キャッシュの整理はデスクトップアプリで利用できます。"
     }
   },
   "system": {
