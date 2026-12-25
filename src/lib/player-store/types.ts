@@ -14,6 +14,10 @@ export type PlayerState = {
   muted: boolean;
   shuffle: boolean;
   repeat: RepeatMode;
+  /** Queue indices in the active shuffle cycle, starting with the played track. */
+  shuffleOrder: number[];
+  /** Position in `shuffleOrder` matching the current queue index. */
+  shufflePosition: number;
   cover: string | null;
   error: string | null;
   /** Lower-level cause (invoke or MediaError code) for troubleshooting. */

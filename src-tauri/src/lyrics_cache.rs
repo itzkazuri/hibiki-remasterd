@@ -32,7 +32,7 @@ impl LyricsCache {
     fn lock(&self) -> AppResult<std::sync::MutexGuard<'_, ()>> {
         self.lock
             .lock()
-            .map_err(|_| AppError::InvalidInput("Cache lirik sedang tidak tersedia.".into()))
+            .map_err(|_| AppError::InvalidInput("Lyrics cache is currently unavailable.".into()))
     }
 
     pub fn read(&self) -> AppResult<String> {
@@ -50,14 +50,14 @@ impl LyricsCache {
     pub fn write(&self, contents: &str) -> AppResult<()> {
         if contents.len() > MAX_CACHE_BYTES {
             return Err(AppError::InvalidInput(
-                "Cache lirik terlalu besar untuk disimpan.".into(),
+                "Lyrics cache is too large to save.".into(),
             ));
         }
         let parsed: Value = serde_json::from_str(contents)
-            .map_err(|_| AppError::InvalidInput("Isi cache lirik bukan JSON valid.".into()))?;
+            .map_err(|_| AppError::InvalidInput("Lyrics cache contents are not valid JSON.".into()))?;
         if !parsed.is_object() {
             return Err(AppError::InvalidInput(
-                "Isi cache lirik harus berupa objek JSON.".into(),
+                "Lyrics cache contents must be a JSON object.".into(),
             ));
         }
 

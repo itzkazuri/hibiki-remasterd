@@ -2,14 +2,21 @@
   "global": {
     "title": "問題が発生しました",
     "description": "予期しないエラーが発生しました。原因の調査に役立つ技術情報をコピーできます。",
+    "reportHint": "ログは英語で保存されます。GitHub で報告を選ぶと、診断情報と最近のログが入力された Issue フォームが開きます。",
     "copy": "詳細をコピー",
+    "copied": "診断情報をコピーしました。",
+    "openLogFolder": "ログフォルダを開く",
+    "logFolderFailed": "このビルドではログフォルダを開けませんでした。",
+    "reportOnGithub": "GitHub で報告",
+    "retry": "再試行",
+    "reload": "アプリを再読み込み",
     "dismiss": "閉じる"
   },
   "pages": {
     "notFoundTitle": "ページが見つかりません",
     "notFoundDescription": "指定したページは存在しないか、移動した可能性があります。",
     "fatalTitle": "アプリで予期しないエラーが発生しました",
-    "fatalDescription": "ページを開く際に問題が発生しました。ホームに戻ってもう一度お試しください。",
+    "fatalDescription": "ページを開く際に問題が発生しました。ホームに戻るか、診断情報をコピーするか、GitHub で問題を報告してください。",
     "home": "ホームへ戻る",
     "retry": "ホームに戻って復旧"
   },

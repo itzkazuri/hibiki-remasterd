@@ -107,6 +107,8 @@
     "openAlbum": "アルバム {{name}} を開く",
     "openArtist": "アーティスト {{name}} を開く",
     "playAlbum": "アルバム {{name}} を再生",
-    "playArtist": "アーティスト {{name}} を再生"
+    "playArtist": "アーティスト {{name}} を再生",
+    "unknownAlbum": "アルバム不明",
+    "unknownArtist": "アーティスト不明"
   }
 }

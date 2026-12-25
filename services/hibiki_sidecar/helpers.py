@@ -86,10 +86,10 @@ def _join_artists(item: dict[str, Any]) -> str:
 
 def _require_video_id(value: Any) -> str:
     if not isinstance(value, str):
-        raise ValueError("ID video YouTube Music tidak valid.")
+        raise ValueError("Invalid YouTube Music video ID.")
     video_id = value.strip()
     if not VIDEO_ID_RE.fullmatch(video_id):
-        raise ValueError("ID video YouTube Music tidak valid.")
+        raise ValueError("Invalid YouTube Music video ID.")
     return video_id
 
 
@@ -108,20 +108,20 @@ def _require_matching_id(
 
 def _require_download_dir(value: Any) -> Path:
     if not isinstance(value, str):
-        raise ValueError("Folder tujuan unduhan tidak tersedia.")
+        raise ValueError("Download destination folder is unavailable.")
     raw = value.strip()
     if not raw or len(raw) > 4096 or "\x00" in raw:
-        raise ValueError("Folder tujuan unduhan tidak valid.")
+        raise ValueError("Invalid download destination folder.")
     candidate = Path(raw).expanduser()
     if not candidate.is_absolute():
-        raise ValueError("Folder tujuan unduhan harus berupa path absolut.")
+        raise ValueError("Download destination folder must be an absolute path.")
     try:
         resolved = candidate.resolve(strict=False)
         home = Path.home().resolve(strict=True)
     except OSError as exc:
-        raise ValueError("Folder tujuan unduhan tidak dapat diverifikasi.") from exc
+        raise ValueError("Could not verify the download destination folder.") from exc
     if resolved.name.lower() != "hibiki" or not resolved.is_relative_to(home):
-        raise ValueError("Folder tujuan unduhan berada di luar folder yang diizinkan.")
+        raise ValueError("Download destination folder is outside the allowed folder.")
     return resolved
 
 
@@ -174,7 +174,7 @@ def _resolve_ffmpeg(value: Any = None) -> str:
                     pass
     if allowed:
         return str(allowed[0])
-    raise ValueError("ffmpeg tidak ditemukan. Pasang ffmpeg agar lagu bisa diproses.")
+    raise ValueError("ffmpeg was not found. Install ffmpeg so songs can be processed.")
 
 
 def _yt_dlp_command() -> list[str]:

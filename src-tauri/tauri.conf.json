@@ -39,8 +39,8 @@
     ],
     "category": "Music",
     "licenseFile": "../LICENSE",
-    "shortDescription": "Pemutar musik lokal dan YouTube Music",
-    "longDescription": "Hibiki memutar file audio lokal, menampilkan lirik, dan mendukung streaming YouTube Music.",
+    "shortDescription": "Local music player with YouTube Music",
+    "longDescription": "Hibiki plays local audio files, displays lyrics, and supports YouTube Music streaming.",
     "fileAssociations": [
       {
         "ext": [
@@ -48,8 +48,8 @@
           "mp2",
           "mp1"
         ],
-        "name": "MP3 Audio",
-        "description": "Berkas audio MP3",
+        "name": "MP3 file",
+        "description": "MP3 file",
         "role": "Viewer",
         "mimeType": "audio/mpeg"
       },
@@ -57,8 +57,8 @@
         "ext": [
           "flac"
         ],
-        "name": "FLAC Audio",
-        "description": "Berkas audio FLAC",
+        "name": "FLAC file",
+        "description": "FLAC file",
         "role": "Viewer",
         "mimeType": "audio/flac"
       },
@@ -66,8 +66,8 @@
         "ext": [
           "wav"
         ],
-        "name": "WAV Audio",
-        "description": "Berkas audio WAV",
+        "name": "WAV file",
+        "description": "WAV file",
         "role": "Viewer",
         "mimeType": "audio/wav"
       },
@@ -78,8 +78,8 @@
           "opus",
           "spx"
         ],
-        "name": "Ogg Audio",
-        "description": "Berkas audio Ogg, Vorbis, Opus, atau Speex",
+        "name": "OGG file",
+        "description": "OGG file",
         "role": "Viewer",
         "mimeType": "audio/ogg"
       },
@@ -89,8 +89,8 @@
           "m4b",
           "m4p"
         ],
-        "name": "MP4 Audio",
-        "description": "Berkas audio M4A, M4B, atau M4P",
+        "name": "M4A file",
+        "description": "M4A file",
         "role": "Viewer",
         "mimeType": "audio/mp4"
       },
@@ -98,8 +98,8 @@
         "ext": [
           "aac"
         ],
-        "name": "AAC Audio",
-        "description": "Berkas audio AAC",
+        "name": "AAC file",
+        "description": "AAC file",
         "role": "Viewer",
         "mimeType": "audio/aac"
       },
@@ -107,8 +107,8 @@
         "ext": [
           "wma"
         ],
-        "name": "Windows Media Audio",
-        "description": "Berkas audio WMA",
+        "name": "WMA file",
+        "description": "WMA file",
         "role": "Viewer",
         "mimeType": "audio/x-ms-wma"
       },
@@ -117,8 +117,8 @@
           "aiff",
           "aif"
         ],
-        "name": "AIFF Audio",
-        "description": "Berkas audio AIFF",
+        "name": "AIFF file",
+        "description": "AIFF file",
         "role": "Viewer",
         "mimeType": "audio/x-aiff"
       },
@@ -126,8 +126,8 @@
         "ext": [
           "ape"
         ],
-        "name": "APE Audio",
-        "description": "Berkas audio APE",
+        "name": "APE file",
+        "description": "APE file",
         "role": "Viewer",
         "mimeType": "audio/x-ape"
       },
@@ -135,8 +135,8 @@
         "ext": [
           "wv"
         ],
-        "name": "WavPack Audio",
-        "description": "Berkas audio WavPack",
+        "name": "WV file",
+        "description": "WV file",
         "role": "Viewer",
         "mimeType": "audio/x-wavpack"
       },
@@ -144,8 +144,8 @@
         "ext": [
           "mpc"
         ],
-        "name": "Musepack Audio",
-        "description": "Berkas audio Musepack",
+        "name": "MPC file",
+        "description": "MPC file",
         "role": "Viewer",
         "mimeType": "audio/x-musepack"
       },
@@ -154,8 +154,8 @@
           "dsf",
           "dff"
         ],
-        "name": "DSD Audio",
-        "description": "Berkas audio DSF atau DFF",
+        "name": "DSF file",
+        "description": "DSF file",
         "role": "Viewer",
         "mimeType": "audio/x-dsf"
       },
@@ -164,8 +164,8 @@
           "mid",
           "midi"
         ],
-        "name": "MIDI",
-        "description": "Berkas MIDI",
+        "name": "MIDI file",
+        "description": "MIDI file",
         "role": "Viewer",
         "mimeType": "audio/midi"
       },
@@ -174,8 +174,8 @@
           "webm",
           "weba"
         ],
-        "name": "WebM Audio",
-        "description": "Berkas audio WebM",
+        "name": "WebM file",
+        "description": "WebM file",
         "role": "Viewer",
         "mimeType": "audio/webm"
       },
@@ -183,8 +183,8 @@
         "ext": [
           "mka"
         ],
-        "name": "Matroska Audio",
-        "description": "Berkas audio Matroska",
+        "name": "MKA file",
+        "description": "MKA file",
         "role": "Viewer",
         "mimeType": "audio/x-matroska"
       },
@@ -192,8 +192,8 @@
         "ext": [
           "caf"
         ],
-        "name": "Core Audio Format",
-        "description": "Berkas audio CAF",
+        "name": "CAF file",
+        "description": "CAF file",
         "role": "Viewer",
         "mimeType": "audio/x-caf"
       },
@@ -202,8 +202,8 @@
           "au",
           "snd"
         ],
-        "name": "Sun Audio",
-        "description": "Berkas audio AU atau SND",
+        "name": "AU file",
+        "description": "AU file",
         "role": "Viewer",
         "mimeType": "audio/basic"
       },
@@ -211,8 +211,8 @@
         "ext": [
           "ac3"
         ],
-        "name": "AC-3 Audio",
-        "description": "Berkas audio AC-3",
+        "name": "AC3 file",
+        "description": "AC3 file",
         "role": "Viewer",
         "mimeType": "audio/ac3"
       },
@@ -220,8 +220,8 @@
         "ext": [
           "dts"
         ],
-        "name": "DTS Audio",
-        "description": "Berkas audio DTS",
+        "name": "DTS file",
+        "description": "DTS file",
         "role": "Viewer",
         "mimeType": "audio/vnd.dts"
       },
@@ -229,8 +229,8 @@
         "ext": [
           "amr"
         ],
-        "name": "AMR Audio",
-        "description": "Berkas audio AMR",
+        "name": "AMR file",
+        "description": "AMR file",
         "role": "Viewer",
         "mimeType": "audio/amr"
       },
@@ -239,8 +239,8 @@
           "3gp",
           "3g2"
         ],
-        "name": "3GPP Audio",
-        "description": "Berkas audio 3GP atau 3G2",
+        "name": "3GP file",
+        "description": "3GP file",
         "role": "Viewer",
         "mimeType": "audio/3gpp"
       },
@@ -248,8 +248,8 @@
         "ext": [
           "tta"
         ],
-        "name": "True Audio",
-        "description": "Berkas audio TTA",
+        "name": "TTA file",
+        "description": "TTA file",
         "role": "Viewer",
         "mimeType": "audio/x-tta"
       },
@@ -257,8 +257,8 @@
         "ext": [
           "tak"
         ],
-        "name": "TAK Audio",
-        "description": "Berkas audio TAK",
+        "name": "TAK file",
+        "description": "TAK file",
         "role": "Viewer",
         "mimeType": "audio/x-tak"
       },
@@ -267,8 +267,8 @@
           "ofr",
           "ofs"
         ],
-        "name": "OptimFROG Audio",
-        "description": "Berkas audio OptimFROG",
+        "name": "OFR file",
+        "description": "OFR file",
         "role": "Viewer",
         "mimeType": "audio/x-ofr"
       },
@@ -277,8 +277,8 @@
           "ra",
           "rm"
         ],
-        "name": "RealAudio",
-        "description": "Berkas audio RealAudio",
+        "name": "RA file",
+        "description": "RA file",
         "role": "Viewer",
         "mimeType": "audio/vnd.rn-realaudio"
       },
@@ -286,8 +286,8 @@
         "ext": [
           "voc"
         ],
-        "name": "Creative Voice",
-        "description": "Berkas audio VOC",
+        "name": "VOC file",
+        "description": "VOC file",
         "role": "Viewer",
         "mimeType": "audio/x-voc"
       },
@@ -298,8 +298,8 @@
           "s3m",
           "it"
         ],
-        "name": "Tracker Module",
-        "description": "Berkas modul musik MOD, XM, S3M, atau IT",
+        "name": "MOD file",
+        "description": "MOD file",
         "role": "Viewer",
         "mimeType": "audio/x-mod"
       }

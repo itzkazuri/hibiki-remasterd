@@ -2,7 +2,7 @@
 pkgname=hibiki
 pkgver=1.0.0
 pkgrel=1
-pkgdesc='Pemutar musik lokal dan YouTube Music'
+pkgdesc='Local music player with YouTube Music'
 arch=('x86_64' 'aarch64')
 url='https://github.com/itzkazuri/hibiki-remasterd'
 license=('MIT')

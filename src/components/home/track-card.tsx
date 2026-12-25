@@ -7,6 +7,7 @@ import { TrackMenu } from "@/components/music/track-menu";
 import { usePlayerStore } from "@/lib/player-store";
 import { cn } from "@/lib/m3e/cn";
 import { formatDuration, type Track } from "@/lib/media";
+import { displayAlbum, displayArtist } from "@/lib/track-display";
 
 type TrackCardProps = {
   track: Track;
@@ -26,6 +27,10 @@ export function TrackCard({ track, queue, inPlaylistId }: TrackCardProps) {
 
   const isCurrent = currentId === track.id;
   const showPause = isCurrent && isPlaying;
+  const artist = displayArtist(track.artist);
+  const album = displayAlbum(track.album);
+  const duration = formatDuration(track.duration);
+  const albumLine = `${album} • ${duration}`;
 
   function handlePlay() {
     if (isCurrent) {
@@ -76,11 +81,14 @@ export function TrackCard({ track, queue, inPlaylistId }: TrackCardProps) {
         <p className="truncate text-title-medium" title={track.title}>
           {track.title}
         </p>
-        <p className="truncate text-body-medium text-on-surface-variant" title={track.artist}>
-          {track.artist}
+        <p className="truncate text-body-medium text-on-surface-variant" title={artist}>
+          {artist}
         </p>
-        <p className="mt-1 truncate text-label-medium text-on-surface-variant" title={track.album}>
-          {track.album} • {formatDuration(track.duration)}
+        <p
+          className="mt-1 truncate text-label-medium text-on-surface-variant"
+          title={albumLine}
+        >
+          {albumLine}
         </p>
       </div>
     </Card>

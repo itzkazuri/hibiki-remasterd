@@ -182,7 +182,7 @@ impl AudioServer {
             .unwrap_or(false);
         if !exists {
             return Err(AppError::NotFound(
-                "Lagu tidak ditemukan di pustaka saat ini.".into(),
+                "Track not found in the current library.".into(),
             ));
         }
         Ok(format!(
@@ -196,11 +196,11 @@ impl AudioServer {
         let source = self
             .tracks
             .lock()
-            .map_err(|_| AppError::InvalidInput("Registry stream audio rusak.".into()))?
+            .map_err(|_| AppError::InvalidInput("Audio stream registry is corrupted.".into()))?
             .get(track_id)
             .cloned()
             .ok_or_else(|| {
-                AppError::NotFound("Lagu tidak ditemukan di pustaka saat ini.".into())
+                AppError::NotFound("Track not found in the current library.".into())
             })?;
         Ok(match source {
             AudioSource::File { path, .. } => PlaybackSource::Local {

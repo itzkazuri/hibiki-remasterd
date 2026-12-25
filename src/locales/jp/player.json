@@ -56,7 +56,7 @@
     "lineTitle": "クリックしてこの部分へ移動",
     "unavailableTitle": "歌詞はありません",
     "unavailableDescription": "この曲の LRCLIB 歌詞データは空です。",
-    "footerSynced": "同期歌詞 • 行をクリックして移動",
+    "footerSynced": "同期歌詞 • 単語ごとにハイライト • 行をクリックして移動",
     "footerPlain": "プレーン歌詞",
     "footerSource": "出典：LRCLIB",
     "closeSearch": "検索を閉じる"

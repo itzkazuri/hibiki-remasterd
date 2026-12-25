@@ -19,7 +19,7 @@ impl Storage {
     pub fn set_setting(&self, key: &str, value: &str) -> AppResult<()> {
         let key = key.trim();
         if key.is_empty() {
-            return Err(AppError::InvalidInput("Kunci pengaturan kosong.".into()));
+            return Err(AppError::InvalidInput("Setting key is empty.".into()));
         }
         let conn = self.db()?;
         conn.execute(

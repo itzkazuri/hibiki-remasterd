@@ -9,10 +9,14 @@ import { setupMediaSession, suppressWebKitMpris, updateMediaSession } from "./me
 import { syncNativeAudioSettings } from "./native-audio";
 import {
   loadTrack,
-  pickRandomIndex,
   resolveLocalCover,
   startPlayback,
 } from "./playback";
+import {
+  resolveNextQueueMove,
+  resolvePreviousQueueMove,
+  shuffleOrderFrom,
+} from "./queue";
 import { persistPreferences } from "./preferences";
 import {
   clearResumePosition,
@@ -40,6 +44,8 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   muted: false,
   shuffle: false,
   repeat: "off",
+  shuffleOrder: [],
+  shufflePosition: -1,
   cover: null,
   error: null,
   errorDetail: null,
@@ -61,11 +67,8 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       const parsedVolume = savedVolume === null ? Number.NaN : Number(savedVolume);
       const volume = Number.isFinite(parsedVolume) ? clamp(parsedVolume, 0, 1) : get().volume;
       const shuffle = savedShuffle === null ? get().shuffle : savedShuffle === "true";
-      const repeat: RepeatMode = shuffle
-        ? "off"
-        : savedRepeat === "all" || savedRepeat === "one"
-          ? savedRepeat
-          : "off";
+      const repeat: RepeatMode =
+        savedRepeat === "all" || savedRepeat === "one" ? savedRepeat : "off";
       set({ volume, shuffle, repeat });
       if (runtime.audio) runtime.audio.volume = volume;
       if (runtime.midiPlayer) runtime.midiPlayer.setVolume(volume);
@@ -89,6 +92,8 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
             current: track,
             queue: [track],
             index: 0,
+            shuffleOrder: shuffle ? [0] : [],
+            shufflePosition: shuffle ? 0 : -1,
             currentTime: getResumePosition(track.id, track.duration),
             duration: track.duration,
             isPlaying: false,
@@ -118,15 +123,22 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
       nextQueue = [...nextQueue, track];
       nextIndex = nextQueue.length - 1;
     }
+    const shuffleOrder = existing.shuffle
+      ? shuffleOrderFrom(nextQueue.length, nextIndex)
+      : [];
+    const navigation = {
+      shuffleOrder,
+      shufflePosition: shuffleOrder.length > 0 ? 0 : -1,
+    };
 
     if (existing.current?.id === track.id) {
-      set({ queue: nextQueue, index: nextIndex });
+      set({ queue: nextQueue, index: nextIndex, ...navigation });
       if (!existing.isPlaying) existing.togglePlay();
       return;
     }
 
     if (existing.current) rememberCurrentPosition();
-    loadTrack(track, nextIndex, nextQueue);
+    loadTrack(track, nextIndex, nextQueue, navigation);
   },
 
   togglePlay: () => {
@@ -210,21 +222,12 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     if (!state.current || state.queue.length === 0) return;
 
     rememberCurrentPosition();
-    let nextIndex: number;
-    if (state.shuffle) {
-      nextIndex = pickRandomIndex(state.queue.length, state.index);
-    } else {
-      nextIndex = state.index + 1;
-      if (nextIndex >= state.queue.length) {
-        if (state.repeat === "all") {
-          nextIndex = 0;
-        } else {
-          // Manual "next" on the last track restarts the queue from the top.
-          nextIndex = 0;
-        }
-      }
-    }
-    loadTrack(state.queue[nextIndex], nextIndex, state.queue);
+    const move = resolveNextQueueMove(state, { manual: true });
+    if (move.kind === "stop") return;
+    loadTrack(state.queue[move.index], move.index, state.queue, {
+      shuffleOrder: move.shuffleOrder,
+      shufflePosition: move.shufflePosition,
+    });
   },
 
   previous: () => {
@@ -258,16 +261,12 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     }
 
     rememberCurrentPosition();
-    let prevIndex: number;
-    if (state.shuffle) {
-      prevIndex = pickRandomIndex(state.queue.length, state.index);
-    } else {
-      prevIndex = state.index - 1;
-      if (prevIndex < 0) {
-        prevIndex = state.repeat === "all" ? state.queue.length - 1 : 0;
-      }
-    }
-    loadTrack(state.queue[prevIndex], prevIndex, state.queue);
+    const move = resolvePreviousQueueMove(state);
+    if (move.kind === "stop") return;
+    loadTrack(state.queue[move.index], move.index, state.queue, {
+      shuffleOrder: move.shuffleOrder,
+      shufflePosition: move.shufflePosition,
+    });
   },
 
   seek: (seconds) => {
@@ -321,27 +320,37 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   },
 
   setShuffle: (shuffle) => {
-    set(shuffle ? { shuffle: true, repeat: "off" } : { shuffle: false });
-    persistPreferences();
-  },
-
-  toggleShuffle: () => {
-    set((state) => {
-      const nextShuffle = !state.shuffle;
-      return nextShuffle ? { shuffle: true, repeat: "off" } : { shuffle: false };
+    const state = get();
+    if (!shuffle) {
+      set({ shuffle: false, shuffleOrder: [], shufflePosition: -1 });
+      persistPreferences();
+      return;
+    }
+    const order =
+      state.current && state.queue.length > 0 && state.index >= 0
+        ? shuffleOrderFrom(state.queue.length, state.index)
+        : [];
+    set({
+      shuffle: true,
+      shuffleOrder: order,
+      shufflePosition: order.length > 0 ? 0 : -1,
     });
     persistPreferences();
   },
 
+  toggleShuffle: () => {
+    get().setShuffle(!get().shuffle);
+  },
+
   setRepeat: (repeat) => {
-    set(repeat !== "off" ? { repeat, shuffle: false } : { repeat: "off" });
+    set({ repeat });
     persistPreferences();
   },
 
   cycleRepeat: () => {
     const order: RepeatMode[] = ["off", "all", "one"];
     const next = order[(order.indexOf(get().repeat) + 1) % order.length];
-    set(next !== "off" ? { repeat: next, shuffle: false } : { repeat: "off" });
+    set({ repeat: next });
     persistPreferences();
   },
 }));

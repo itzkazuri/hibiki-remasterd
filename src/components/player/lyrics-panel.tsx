@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/m3e/button";
 import { Icon } from "@/components/m3e/icon";
@@ -7,6 +7,187 @@ import { cn } from "@/lib/m3e/cn";
 import { useLyricsStore } from "@/lib/lyrics-store";
 import { usePlayerStore } from "@/lib/player-store";
 import { formatDuration } from "@/lib/media";
+import { displayArtist, displayTrackMeta } from "@/lib/track-display";
+import type { LyricsLine } from "@/lib/lyrics-core";
+import { resolveLineWords } from "@/lib/lyrics-karaoke";
+
+/** Smoothly interpolates coarse player-clock updates for karaoke highlighting. */
+function useSmoothCurrentTime(active: boolean) {
+  const currentTime = usePlayerStore((state) => state.currentTime);
+  const isPlaying = usePlayerStore((state) => state.isPlaying);
+  const loading = usePlayerStore((state) => state.loading);
+  const trackId = usePlayerStore((state) => state.current?.id ?? null);
+  const [smoothTime, setSmoothTime] = useState(currentTime);
+  const anchorRef = useRef({ time: currentTime, at: performance.now() });
+
+  useEffect(() => {
+    anchorRef.current = { time: currentTime, at: performance.now() };
+    if (active) setSmoothTime(currentTime);
+  }, [active, currentTime, isPlaying, loading, trackId]);
+
+  useEffect(() => {
+    if (!active || !isPlaying || loading) return;
+    let frame = 0;
+    let lastPaint = 0;
+    const step = (now: number) => {
+      const anchor = anchorRef.current;
+      const state = usePlayerStore.getState();
+      let next = anchor.time + Math.min(1, Math.max(0, (now - anchor.at) / 1000));
+      if (state.duration > 0) next = Math.min(next, state.duration);
+      if (now - lastPaint >= 30) {
+        lastPaint = now;
+        setSmoothTime(next);
+      }
+      frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(frame);
+  }, [active, isPlaying, loading, trackId]);
+
+  return smoothTime;
+}
+
+type SyncedLyricLineProps = {
+  index: number;
+  line: LyricsLine;
+  nextTime: number | undefined;
+  duration: number;
+  active: boolean;
+  past: boolean;
+  activeTime: number | undefined;
+  lineTitle: string;
+  onSeek: (time: number) => void;
+  registerLine: (index: number, node: HTMLButtonElement | null) => void;
+};
+
+const SyncedLyricLine = memo(function SyncedLyricLine({
+  index,
+  line,
+  nextTime,
+  duration,
+  active,
+  past,
+  activeTime,
+  lineTitle,
+  onSeek,
+  registerLine,
+}: SyncedLyricLineProps) {
+  const words = useMemo(
+    () => resolveLineWords(line, nextTime, duration),
+    [line, nextTime, duration],
+  );
+  const wordsMatchLine =
+    words.length > 0 && words.map((word) => word.text).join("") === line.text;
+  const setRef = useCallback(
+    (node: HTMLButtonElement | null) => registerLine(index, node),
+    [index, registerLine],
+  );
+
+  return (
+    <button
+      ref={setRef}
+      type="button"
+      onClick={() => onSeek(line.time)}
+      aria-current={active ? "true" : undefined}
+      title={lineTitle}
+      className={cn(
+        "rounded-xl px-3 py-2 text-left text-title-medium leading-snug transition-colors outline-none hover:bg-on-surface/8 focus-visible:ring-2 focus-visible:ring-primary",
+        active
+          ? "bg-primary/12"
+          : past
+            ? "text-on-surface-variant/60"
+            : "text-on-surface-variant",
+      )}
+    >
+      {active && wordsMatchLine ? (
+        words.map((word, wordIndex) => {
+          const span = Math.max(0.05, word.end - word.start);
+          const progress =
+            activeTime === undefined
+              ? 0
+              : Math.max(0, Math.min(1, (activeTime - word.start) / span));
+          const done = progress >= 1;
+          const current = progress > 0 && progress < 1;
+          const fill = Math.round(progress * 1000) / 10;
+          return (
+            <span
+              key={`${word.start}-${wordIndex}`}
+              className={cn(
+                done
+                  ? "text-primary"
+                  : current
+                    ? ""
+                    : "text-on-surface-variant/65",
+              )}
+              style={
+                current
+                  ? {
+                      backgroundImage: `linear-gradient(90deg, var(--md-sys-color-primary) ${fill}%, color-mix(in srgb, var(--md-sys-color-on-surface-variant) 65%, transparent) ${fill}%)`,
+                      WebkitBackgroundClip: "text",
+                      backgroundClip: "text",
+                      color: "transparent",
+                    }
+                  : undefined
+              }
+            >
+              {word.text}
+            </span>
+          );
+        })
+      ) : (
+        <span className={active ? "text-primary" : undefined}>{line.text}</span>
+      )}
+    </button>
+  );
+});
+
+function SyncedLyricsList({ synced, open }: { synced: LyricsLine[]; open: boolean }) {
+  const { t } = useTranslation("player");
+  const duration = usePlayerStore((state) => state.duration);
+  const seek = usePlayerStore((state) => state.seek);
+  const smoothTime = useSmoothCurrentTime(open);
+
+  const activeIndex = useMemo(() => {
+    let index = -1;
+    for (let i = 0; i < synced.length; i += 1) {
+      if (synced[i].time <= smoothTime + 0.08) index = i;
+      else break;
+    }
+    return index;
+  }, [synced, smoothTime]);
+
+  const lineRefs = useRef(new Map<number, HTMLButtonElement>());
+  useEffect(() => {
+    if (!open || activeIndex < 0) return;
+    lineRefs.current.get(activeIndex)?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [open, activeIndex, synced]);
+
+  const registerLine = useCallback((index: number, node: HTMLButtonElement | null) => {
+    if (node) lineRefs.current.set(index, node);
+    else lineRefs.current.delete(index);
+  }, []);
+  const lineTitle = t("lyrics.lineTitle");
+
+  return (
+    <div className="flex flex-col gap-0.5 pb-[35%]">
+      {synced.map((line, index) => (
+        <SyncedLyricLine
+          key={`${line.time}-${index}`}
+          index={index}
+          line={line}
+          nextTime={synced[index + 1]?.time}
+          duration={duration}
+          active={index === activeIndex}
+          past={index < activeIndex}
+          activeTime={index === activeIndex ? smoothTime : undefined}
+          lineTitle={lineTitle}
+          onSeek={seek}
+          registerLine={registerLine}
+        />
+      ))}
+    </div>
+  );
+}
 
 /** Right-side lyrics drawer; stays above the player bar so transport keeps working. */
 export function LyricsPanel() {
@@ -28,8 +209,6 @@ export function LyricsPanel() {
   const backToCandidates = useLyricsStore((state) => state.backToCandidates);
 
   const current = usePlayerStore((state) => state.current);
-  const currentTime = usePlayerStore((state) => state.currentTime);
-  const seek = usePlayerStore((state) => state.seek);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const focusSearchOnOpenRef = useRef(false);
 
@@ -64,22 +243,6 @@ export function LyricsPanel() {
   }, [searchOpen]);
 
   const synced = result?.synced ?? [];
-  const activeIndex = useMemo(() => {
-    if (!result || result.instrumental || synced.length === 0) return -1;
-    let index = -1;
-    for (let i = 0; i < synced.length; i += 1) {
-      if (synced[i].time <= currentTime + 0.2) index = i;
-      else break;
-    }
-    return index;
-  }, [result, synced, currentTime]);
-
-  const lineRefs = useRef(new Map<number, HTMLButtonElement>());
-  useEffect(() => {
-    if (!open || activeIndex < 0) return;
-    lineRefs.current.get(activeIndex)?.scrollIntoView({ block: "center", behavior: "smooth" });
-  }, [open, activeIndex, result]);
-
   const plainLines = useMemo(
     () => (result?.plain ? result.plain.replace(/\r\n/g, "\n") : ""),
     [result],
@@ -105,8 +268,11 @@ export function LyricsPanel() {
             {current ? current.title : t("lyrics.noTrack")}
           </h2>
           {current && (
-            <p className="truncate text-body-medium text-on-surface-variant" title={current.artist}>
-              {current.artist}
+            <p
+              className="truncate text-body-medium text-on-surface-variant"
+              title={displayArtist(current.artist)}
+            >
+              {displayArtist(current.artist)}
             </p>
           )}
         </div>
@@ -238,9 +404,10 @@ export function LyricsPanel() {
                       candidate.synced[0]?.text ??
                       (candidate.plain ?? "").split(/\r?\n/)[0] ??
                       "";
-                    const subtitle = [candidate.artistName, candidate.albumName]
-                      .filter(Boolean)
-                      .join(" • ");
+                    const subtitle = displayTrackMeta(
+                      candidate.artistName,
+                      candidate.albumName,
+                    );
                     return (
                       <li key={`${candidate.recordId ?? "result"}-${index}`}>
                         <button
@@ -257,7 +424,7 @@ export function LyricsPanel() {
                                 className="truncate text-body-small text-on-surface-variant"
                                 title={subtitle}
                               >
-                                {subtitle || t("lyrics.unknownArtist")}
+                                {subtitle}
                               </p>
                             </div>
                             <span className="shrink-0 text-label-small text-on-surface-variant tabular-nums">
@@ -326,34 +493,7 @@ export function LyricsPanel() {
                     </p>
                   </div>
                 ) : hasSynced ? (
-                  <div className="flex flex-col gap-0.5 pb-[35%]">
-                    {synced.map((line, index) => {
-                      const active = index === activeIndex;
-                      return (
-                        <button
-                          key={`${line.time}-${index}`}
-                          ref={(node) => {
-                            if (node) lineRefs.current.set(index, node);
-                            else lineRefs.current.delete(index);
-                          }}
-                          type="button"
-                          onClick={() => seek(line.time)}
-                          aria-current={active ? "true" : undefined}
-                          title={t("lyrics.lineTitle")}
-                          className={cn(
-                            "rounded-xl px-3 py-2 text-left text-title-medium leading-snug transition-colors outline-none hover:bg-on-surface/8 focus-visible:ring-2 focus-visible:ring-primary",
-                            active
-                              ? "bg-primary/12 text-primary"
-                              : index < activeIndex
-                                ? "text-on-surface-variant/60"
-                                : "text-on-surface-variant",
-                          )}
-                        >
-                          {line.text}
-                        </button>
-                      );
-                    })}
-                  </div>
+                  <SyncedLyricsList synced={synced} open={open} />
                 ) : hasAnyLyrics ? (
                   <p className="whitespace-pre-line px-1 pb-8 text-body-large leading-relaxed text-on-surface-variant">
                     {plainLines}

@@ -332,14 +332,14 @@ impl ProducerState {
                 }
                 Err(SymphoniaError::IoError(error)) => {
                     self.shared
-                        .set_error(format!("Gagal membaca audio: {error}"));
+                        .set_error(format!("Failed to read audio: {error}"));
                     return;
                 }
                 Err(SymphoniaError::DecodeError(_)) => continue,
                 Err(SymphoniaError::ResetRequired) => {
                     let Some(track) = self.session.format.default_track() else {
                         self.shared
-                            .set_error("Track audio berubah dan tidak dapat dibaca.".into());
+                            .set_error("The audio track changed and could not be read.".into());
                         return;
                     };
                     match symphonia::default::get_codecs()
@@ -348,7 +348,7 @@ impl ProducerState {
                         Ok(decoder) => self.session.decoder = decoder,
                         Err(error) => {
                             self.shared
-                                .set_error(format!("Gagal memuat ulang decoder: {error}"));
+                                .set_error(format!("Failed to reload decoder: {error}"));
                             return;
                         }
                     }
@@ -356,7 +356,7 @@ impl ProducerState {
                 }
                 Err(error) => {
                     self.shared
-                        .set_error(format!("Demuxer audio gagal: {error}"));
+                        .set_error(format!("Audio demuxer failed: {error}"));
                     return;
                 }
             };
@@ -374,7 +374,7 @@ impl ProducerState {
                     }
                     Err(error) => {
                         self.shared
-                            .set_error(format!("Gagal mendekode audio: {error}"));
+                            .set_error(format!("Failed to decode audio: {error}"));
                         return;
                     }
                 };

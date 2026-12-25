@@ -112,17 +112,17 @@ pub fn ffmpeg_download_supported() -> bool {
 
 fn download_ffmpeg_blocking(app: tauri::AppHandle, accepted_license: bool) -> Result<String, String> {
     if !accepted_license {
-        return Err("Persetujuan lisensi FFmpeg diperlukan.".into());
+        return Err("FFmpeg license acceptance is required.".into());
     }
     if !cfg!(target_os = "windows") {
         return Err(
-            "Unduhan otomatis FFmpeg hanya tersedia di Windows. Di Linux, pasang melalui package manager distro.".into(),
+            "Automatic FFmpeg download is only available on Windows. On Linux, install it with your distribution's package manager.".into(),
         );
     }
 
     let directory = crate::paths::managed_ffmpeg_dir()
-        .ok_or("Direktori data lokal tidak tersedia.")?;
-    fs::create_dir_all(&directory).map_err(|e| format!("Gagal membuat folder Hibiki: {e}"))?;
+        .ok_or("Local data directory is unavailable.")?;
+    fs::create_dir_all(&directory).map_err(|e| format!("Failed to create the Hibiki folder: {e}"))?;
 
     let agent = ureq::AgentBuilder::new()
         .timeout_connect(Duration::from_secs(20))
@@ -135,10 +135,10 @@ fn download_ffmpeg_blocking(app: tauri::AppHandle, accepted_license: bool) -> Re
         .call()
         .map_err(|e| match e {
             ureq::Error::Status(code, _) => {
-                format!("Gagal mengunduh FFmpeg (HTTP {code}). Periksa koneksi internet lalu coba lagi.")
+                format!("Failed to download FFmpeg (HTTP {code}). Check your internet connection and try again.")
             }
             ureq::Error::Transport(err) => {
-                format!("Gagal mengunduh FFmpeg: {err}. Periksa koneksi internet atau dukungan TLS sistem.")
+                format!("Failed to download FFmpeg: {err}. Check your internet connection or system TLS support.")
             }
         })?;
 
@@ -150,7 +150,7 @@ fn download_ffmpeg_blocking(app: tauri::AppHandle, accepted_license: bool) -> Re
     let archive_temp = directory.join("ffmpeg-download.zip.tmp");
     let _archive_guard = TempFileGuard(archive_temp.clone());
     let mut archive_file = fs::File::create(&archive_temp)
-        .map_err(|e| format!("Gagal menyiapkan file unduhan sementara: {e}"))?;
+        .map_err(|e| format!("Failed to prepare the temporary download file: {e}"))?;
 
     let mut reader = response.into_reader().take(MAX_FFMPEG_ARCHIVE_BYTES + 1);
     let mut downloaded = 0u64;
@@ -159,17 +159,17 @@ fn download_ffmpeg_blocking(app: tauri::AppHandle, accepted_license: bool) -> Re
     loop {
         let count = reader
             .read(&mut chunk)
-            .map_err(|error| format!("Gagal membaca unduhan FFmpeg: {error}"))?;
+            .map_err(|error| format!("Failed to read the FFmpeg download: {error}"))?;
         if count == 0 {
             break;
         }
         downloaded = downloaded.saturating_add(count as u64);
         if downloaded > MAX_FFMPEG_ARCHIVE_BYTES {
-            return Err("Ukuran arsip FFmpeg melebihi batas yang diizinkan.".into());
+            return Err("The FFmpeg archive exceeds the allowed size limit.".into());
         }
         archive_file
             .write_all(&chunk[..count])
-            .map_err(|error| format!("Gagal menulis file unduhan FFmpeg: {error}"))?;
+            .map_err(|error| format!("Failed to write the FFmpeg download file: {error}"))?;
         let percent = if total == 0 {
             0
         } else {
@@ -189,13 +189,13 @@ fn download_ffmpeg_blocking(app: tauri::AppHandle, accepted_license: bool) -> Re
     }
     archive_file
         .flush()
-        .map_err(|error| format!("Gagal menyelesaikan file unduhan FFmpeg: {error}"))?;
+        .map_err(|error| format!("Failed to finish the FFmpeg download file: {error}"))?;
     drop(archive_file);
 
     let file = fs::File::open(&archive_temp)
-        .map_err(|e| format!("Gagal membuka arsip FFmpeg: {e}"))?;
+        .map_err(|e| format!("Failed to open the FFmpeg archive: {e}"))?;
     let mut archive =
-        zip::ZipArchive::new(file).map_err(|e| format!("Arsip FFmpeg tidak valid: {e}"))?;
+        zip::ZipArchive::new(file).map_err(|e| format!("Invalid FFmpeg archive: {e}"))?;
 
     let binary_index = (0..archive.len())
         .find(|&index| {
@@ -204,7 +204,7 @@ fn download_ffmpeg_blocking(app: tauri::AppHandle, accepted_license: bool) -> Re
                 .map(|entry| entry.is_file() && is_ffmpeg_archive_binary(entry.name()))
                 .unwrap_or(false)
         })
-        .ok_or("ffmpeg.exe tidak ditemukan di arsip.")?;
+        .ok_or("ffmpeg.exe was not found in the archive.")?;
 
     let target = directory.join("ffmpeg.exe");
     let temp = directory.join("ffmpeg.exe.download");
@@ -212,28 +212,28 @@ fn download_ffmpeg_blocking(app: tauri::AppHandle, accepted_license: bool) -> Re
     {
         let mut binary = archive
             .by_index(binary_index)
-            .map_err(|e| format!("Gagal membaca ffmpeg.exe dari arsip: {e}"))?;
+            .map_err(|e| format!("Failed to read ffmpeg.exe from the archive: {e}"))?;
         let mut output =
-            fs::File::create(&temp).map_err(|e| format!("Gagal membuat ffmpeg.exe: {e}"))?;
+            fs::File::create(&temp).map_err(|e| format!("Failed to create ffmpeg.exe: {e}"))?;
         io::copy(&mut binary, &mut output)
-            .map_err(|error| format!("Gagal mengekstrak ffmpeg.exe: {error}"))?;
+            .map_err(|error| format!("Failed to extract ffmpeg.exe: {error}"))?;
         output
             .flush()
-            .map_err(|error| format!("Gagal menyimpan ffmpeg.exe: {error}"))?;
+            .map_err(|error| format!("Failed to save ffmpeg.exe: {error}"))?;
     }
 
     if fs::metadata(&temp)
-        .map_err(|e| format!("Gagal memeriksa ffmpeg.exe: {e}"))?
+        .map_err(|e| format!("Failed to verify ffmpeg.exe: {e}"))?
         .len()
         < MIN_FFMPEG_BINARY_BYTES
     {
-        return Err("Ukuran ffmpeg.exe hasil unduhan tidak valid.".into());
+        return Err("The downloaded ffmpeg.exe has an invalid size.".into());
     }
 
     if target.exists() {
         let _ = fs::remove_file(&target);
     }
-    fs::rename(&temp, &target).map_err(|e| format!("Gagal memasang ffmpeg.exe: {e}"))?;
+    fs::rename(&temp, &target).map_err(|e| format!("Failed to install ffmpeg.exe: {e}"))?;
 
     let license_index = (0..archive.len()).find(|&index| {
         archive
@@ -268,7 +268,7 @@ pub async fn download_ffmpeg(
 ) -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(move || download_ffmpeg_blocking(app, accepted_license))
         .await
-        .map_err(|e| format!("Proses unduhan FFmpeg gagal: {e}"))?
+        .map_err(|e| format!("FFmpeg download task failed: {e}"))?
 }
 
 #[tauri::command]
@@ -358,7 +358,7 @@ pub fn ffmpeg_settings_info() -> FfmpegSettingsInfo {
 pub fn require_ffmpeg() -> AppResult<PathBuf> {
     locate_ffmpeg().ok_or_else(|| {
         AppError::NotFound(
-            "FFmpeg belum ditemukan. Pasang dari Pengaturan Hibiki di Windows atau gunakan package manager distro di Linux.".to_string(),
+            "FFmpeg was not found. Install it from Hibiki Settings on Windows or use your distribution's package manager on Linux.".to_string(),
         )
     })
 }

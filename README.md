@@ -25,7 +25,7 @@ All library data, playlists, history, and settings are stored locally (SQLite + 
 ### Local music library
 - Scans one or more music folders and reads titles, artists, albums, artwork, and durations.
 - Home dashboard with library summary, last played track, albums, and artists.
-- Library and Music views with search, filters, virtualized lists/grids, and album/artist navigation.
+- Music view with search, filters, virtualized lists/grids, and album/artist navigation.
 - Opens audio files from the file manager and forwards them to the running Hibiki window.
 
 ### Audio player
@@ -40,8 +40,10 @@ All library data, playlists, history, and settings are stored locally (SQLite + 
 - Fallback search appears only when lyrics are not found yet or via the **“Not this song's lyrics?”** prompt.
 - Automatic candidate detection: the user picks the right result and the choice is saved per track.
 - Click a synced lyric line to jump to that part of the song.
+- Word-by-word karaoke highlight follows enhanced LRC word timestamps when present and smoothly interpolates timing for line-synced lyrics.
 
 ### YouTube Music (unofficial)
+- Automatically builds a Home feed from the user's IP-based region: regional trending charts, YouTube Music recommendations, new releases, trending songs, new music videos, and mood/genre categories.
 - Search songs, browse Home, mood categories, album details, and playlists.
 - Audio streaming through Hibiki's local proxy.
 - Offline downloads via `yt-dlp` + FFmpeg, including metadata and artwork.

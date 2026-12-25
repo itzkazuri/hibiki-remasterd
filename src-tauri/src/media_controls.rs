@@ -716,7 +716,10 @@ impl MediaControls {
                 service: Some(service),
             },
             Err(error) => {
-                eprintln!("hibiki: MPRIS media controls unavailable: {error}");
+                crate::logging::warn(
+                    "media-controls",
+                    format!("MPRIS media controls unavailable: {error}"),
+                );
                 Self { service: None }
             }
         }
@@ -731,7 +734,10 @@ impl MediaControls {
     pub fn update(&self, update: MediaUpdate) {
         if let Some(service) = &self.service {
             if let Err(error) = service.apply(update) {
-                eprintln!("hibiki: failed to update MPRIS state: {error}");
+                crate::logging::warn(
+                    "media-controls",
+                    format!("Failed to update MPRIS state: {error}"),
+                );
             }
         }
     }
@@ -829,14 +835,14 @@ mod tests {
 
         snapshot.has_track = true;
         snapshot.track_id = format!("{TRACK_ID_PREFIX}1");
-        snapshot.title = "Lagu".into();
-        snapshot.artist = "Artis".into();
+        snapshot.title = "Song".into();
+        snapshot.artist = "Artist".into();
         snapshot.album = "Album".into();
         snapshot.duration = 200.0;
         let metadata = snapshot.metadata();
         assert_eq!(
             metadata.get("xesam:title").and_then(|value| String::try_from(value.clone()).ok()),
-            Some("Lagu".to_string())
+            Some("Song".to_string())
         );
         assert_eq!(
             metadata.get("mpris:length").and_then(|value| i64::try_from(value.clone()).ok()),

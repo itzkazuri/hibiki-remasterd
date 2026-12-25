@@ -32,9 +32,28 @@ pub fn cache_dir_name() -> &'static str {
     }
 }
 
-/// Root directory for Hibiki's own cache files (sidecar, artwork, logs).
+/// Root directory for Hibiki's own cache files (sidecar, artwork).
 pub fn cache_root() -> Option<PathBuf> {
     dirs::cache_dir().map(|base| base.join(cache_dir_name()))
+}
+
+/// Directory for English application logs (`hibiki.log`, `ytpmusic.log`).
+///
+/// Release builds mirror Tauri's default `app_log_dir()` so Rust, the sidecar,
+/// and diagnostics all report the same folder. Development builds keep logs in
+/// the isolated `hibiki-dev` cache sandbox.
+pub fn log_dir() -> Option<PathBuf> {
+    if is_dev() {
+        return dirs::cache_dir().map(|base| base.join(DEV_DIR_NAME).join("logs"));
+    }
+    #[cfg(target_os = "macos")]
+    {
+        dirs::home_dir().map(|home| home.join("Library/Logs").join(APP_IDENTIFIER))
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        dirs::data_local_dir().map(|base| base.join(APP_IDENTIFIER).join("logs"))
+    }
 }
 
 /// Root directory where the platform webview stores its profile data.
@@ -70,7 +89,7 @@ pub fn dev_directories_override() -> Option<AppDirectoriesOverride> {
     let data = dirs::data_dir()?.join(DEV_DIR_NAME);
     let local_data = dirs::data_local_dir()?.join(DEV_DIR_NAME);
     let cache = dirs::cache_dir()?.join(DEV_DIR_NAME);
-    let log = cache.join("logs");
+    let log = log_dir().unwrap_or_else(|| cache.join("logs"));
 
     Some(AppDirectoriesOverride::Directories(
         AppDirectoryOverrides {

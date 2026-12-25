@@ -11,9 +11,9 @@ from typing import Any
 from . import runtime
 from .constants import MAX_REQUEST_BYTES
 from .download import _handle_download_song, _handle_list_downloads
+from .feed import _handle_get_home
 from .metadata import (
     _handle_get_album,
-    _handle_get_home,
     _handle_get_mood_categories,
     _handle_get_mood_playlists,
     _handle_get_playlist,
@@ -45,7 +45,7 @@ def _read_request_line(stream: Any) -> str | None:
     if not raw:
         return None
     if len(raw) > MAX_REQUEST_BYTES:
-        raise ValueError("Permintaan sidecar terlalu besar.")
+        raise ValueError("Sidecar request is too large.")
     if isinstance(raw, bytes):
         return raw.decode("utf-8", "replace")
     return str(raw)
@@ -66,14 +66,14 @@ def _handle_line(line: str) -> dict[str, Any]:
     try:
         req = json.loads(line)
         if not isinstance(req, dict):
-            raise ValueError("Format permintaan sidecar tidak valid.")
+            raise ValueError("Invalid sidecar request format.")
         parsed_id = req.get("id")
         if parsed_id is not None and (
             not isinstance(parsed_id, int)
             or isinstance(parsed_id, bool)
             or parsed_id < 0
         ):
-            raise ValueError("ID permintaan sidecar tidak valid.")
+            raise ValueError("Invalid sidecar request ID.")
         req_id = parsed_id
 
         token = req.get("token")
@@ -87,7 +87,7 @@ def _handle_line(line: str) -> dict[str, Any]:
                 "result": None,
                 "error": {
                     "code": "UNAUTHORIZED",
-                    "message": "Sidecar tidak terautentikasi.",
+                    "message": "Sidecar is not authenticated.",
                 },
             }
 
@@ -98,7 +98,7 @@ def _handle_line(line: str) -> dict[str, Any]:
                 "result": None,
                 "error": {
                     "code": "UNKNOWN_METHOD",
-                    "message": f"Method tidak dikenal: {str(method)[:64]}",
+                    "message": f"Unknown method: {str(method)[:64]}",
                 },
             }
         raw_params = req.get("params")
@@ -107,7 +107,7 @@ def _handle_line(line: str) -> dict[str, Any]:
         elif isinstance(raw_params, dict):
             params = raw_params
         else:
-            raise ValueError("Parameter permintaan sidecar harus berupa objek.")
+            raise ValueError("Sidecar request parameters must be an object.")
         result = METHODS[method](params)
         return {"id": req_id, "result": result, "error": None}
     except ValueError as exc:
@@ -117,7 +117,10 @@ def _handle_line(line: str) -> dict[str, Any]:
             "error": {"code": "INVALID_REQUEST", "message": str(exc)},
         }
     except Exception as exc:  # noqa: BLE001
-        runtime._log(f"error in request {req_id}: {type(exc).__name__}: {exc}")
+        runtime._log(
+            f"request {req_id} failed: {type(exc).__name__}: {exc}\n"
+            f"{traceback.format_exc()}"
+        )
         return {
             "id": req_id,
             "result": None,
@@ -128,14 +131,14 @@ def _handle_line(line: str) -> dict[str, Any]:
 def main() -> None:
     stdin, stdout = _protocol_streams()
     if stdin is None or stdout is None:
-        runtime._log("stdin/stdout tidak tersedia; sidecar tidak dapat berjalan")
+        runtime._log("stdin/stdout unavailable; sidecar cannot run")
         return
     runtime._log("started")
     while True:
         try:
             raw_line = _read_request_line(stdin)
         except (OSError, ValueError) as exc:
-            runtime._log(f"gagal membaca stdin: {exc}")
+            runtime._log(f"failed to read stdin: {exc}")
             break
         if raw_line is None:
             break
@@ -146,7 +149,7 @@ def main() -> None:
         try:
             _write_response(stdout, resp)
         except (OSError, ValueError) as exc:
-            runtime._log(f"gagal menulis respons: {exc}")
+            runtime._log(f"failed to write response: {exc}")
             break
     runtime._log("stopped")
 

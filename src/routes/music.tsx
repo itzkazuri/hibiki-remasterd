@@ -27,6 +27,7 @@ import { PlaylistNameDialog } from "@/components/playlist/playlist-name-dialog";
 import { useLibraryStore } from "@/lib/library-store";
 import { usePlayerStore } from "@/lib/player-store";
 import { usePlaylistStore, type Playlist } from "@/lib/playlist-store";
+import { useLibraryLayout } from "@/lib/use-library-layout";
 import { formatTotalDuration, type Track } from "@/lib/media";
 import { groupAlbums, groupArtists, sortGroups } from "@/lib/music-groups";
 import {
@@ -46,7 +47,6 @@ type NameDialogState =
   | null;
 
 type BrowseMode = "songs" | "albums" | "artists";
-type TrackLayout = "grid" | "list";
 type CollectionSelection = { kind: "album" | "artist"; key: string } | null;
 
 const SORT_FIELDS = [
@@ -89,7 +89,7 @@ export function MusicPage() {
   const [order, setOrder] = useState<TrackSortOrder>("az");
   const [sortField, setSortField] = useState<TrackSortField>("title");
   const [browse, setBrowse] = useState<BrowseMode>(search.tab ?? "songs");
-  const [layout, setLayout] = useState<TrackLayout>("grid");
+  const [layout, setLayout] = useLibraryLayout();
   const [selection, setSelection] = useState<CollectionSelection>(null);
   const appliedSearchRef = useRef<string | null>(null);
 

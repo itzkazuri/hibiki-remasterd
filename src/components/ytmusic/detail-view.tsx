@@ -3,6 +3,7 @@ import { Button } from "@/components/m3e/button";
 import { Icon } from "@/components/m3e/icon";
 import { cn } from "@/lib/m3e/cn";
 import { isYtPlayable, type YtDetail, type YtMusicItem } from "@/lib/ytmusic";
+import { displayArtist } from "@/lib/track-display";
 import {
   DownloadButton,
   type YtDownloadProps,
@@ -63,9 +64,9 @@ export function DetailView({
           <h2 className="text-headline-large-emphasized text-on-surface">
             {detail.title}
           </h2>
-          {detail.subtitle && (
-            <p className="text-body-large text-on-surface-variant">{detail.subtitle}</p>
-          )}
+          <p className="text-body-large text-on-surface-variant">
+            {detail.subtitle?.trim() || displayArtist("")}
+          </p>
           <p className="text-body-small text-on-surface-variant">{t("detail.trackCount", { count: playableCount })}</p>
           <div className="mt-2 flex flex-wrap gap-2">
             <Button disabled={playableCount === 0} onClick={onPlayAll}>
@@ -128,7 +129,7 @@ export function DetailView({
                       {item.title}
                     </span>
                     <span className="block truncate text-body-small text-on-surface-variant">
-                      {item.artists || detail.subtitle || "YouTube Music"}
+                      {item.artists?.trim() || detail.subtitle?.trim() || displayArtist("")}
                     </span>
                   </span>
                   {item.duration && (

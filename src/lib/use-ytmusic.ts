@@ -5,6 +5,8 @@ import { useLibraryStore } from "@/lib/library-store";
 import { usePlayerStore } from "@/lib/player-store";
 import { sortYtMoods, ytErrorText } from "@/lib/ytmusic-display";
 import { translate } from "@/lib/i18n";
+import { logError } from "@/lib/logger";
+import { displayAlbum, displayArtist } from "@/lib/track-display";
 import {
   downloadYtSong,
   getYtAlbum,
@@ -62,11 +64,15 @@ export function useYtMusic() {
     try {
       const [home, categories] = await Promise.all([
         getYtMusicHome(8),
-        getYtMoodCategories().catch(() => ({ moods: [], genres: [] })),
+        getYtMoodCategories().catch((err) => {
+          logError("web:ytmusic", err, "Failed to load YouTube Music moods");
+          return { moods: [], genres: [] };
+        }),
       ]);
       setSections(home);
       setMoods(sortYtMoods(categories.moods));
     } catch (err) {
+      logError("web:ytmusic", err, "Failed to load the YouTube Music home page");
       setError(ytErrorText(err));
     } finally {
       setLoading(false);
@@ -89,8 +95,9 @@ export function useYtMusic() {
         }
         setDownloaded((previous) => ({ ...restored, ...previous }));
       })
-      .catch(() => {
+      .catch((err) => {
         // The downloaded badges are best-effort; downloading still works.
+        logError("web:ytmusic", err, "Failed to list YouTube Music downloads");
       });
     return () => {
       active = false;
@@ -147,6 +154,7 @@ export function useYtMusic() {
       );
       setSearchResults(items);
     } catch (err) {
+      logError("web:ytmusic", err, `Failed to search YouTube Music for '${q}'`);
       setError(ytErrorText(err));
     } finally {
       setLoading(false);
@@ -178,6 +186,11 @@ export function useYtMusic() {
       const items = await getYtMoodPlaylists(mood.params);
       setMoodPlaylists(items.slice(0, 24));
     } catch (err) {
+      logError(
+        "web:ytmusic",
+        err,
+        `Failed to load YouTube Music mood '${mood.title}'`,
+      );
       setError(ytErrorText(err));
     } finally {
       setLoading(false);
@@ -222,6 +235,11 @@ export function useYtMusic() {
         items: res.items,
       });
     } catch (err) {
+      logError(
+        "web:ytmusic",
+        err,
+        `Failed to open YouTube Music playlist '${item.playlistId}'`,
+      );
       setError(ytErrorText(err));
     } finally {
       setDetailLoading(false);
@@ -243,6 +261,11 @@ export function useYtMusic() {
         items: res.items,
       });
     } catch (err) {
+      logError(
+        "web:ytmusic",
+        err,
+        `Failed to open YouTube Music album '${item.browseId}'`,
+      );
       setError(ytErrorText(err));
     } finally {
       setDetailLoading(false);
@@ -271,8 +294,9 @@ export function useYtMusic() {
       }
       const dir = await invoke<string | null>("default_music_dir");
       if (dir) await store.addFolders([dir]);
-    } catch {
+    } catch (err) {
       // The download itself succeeded; refreshing the library is best-effort.
+      logError("web:library", err, "Failed to refresh the library after a download");
     }
   }, []);
 
@@ -298,13 +322,14 @@ export function useYtMusic() {
         kind: "success",
         text: translate("youtube:download.success", {
           title: res.title,
-          artist: res.artist,
-          album: res.album,
+          artist: displayArtist(res.artist),
+          album: displayAlbum(res.album),
           path: res.path,
         }),
       });
       void refreshLibrary();
     } catch (err) {
+      logError("web:ytmusic", err, `Failed to download YouTube Music video '${videoId}'`);
       const text = ytErrorText(err);
       const ffmpegRelated = /ffmpeg/i.test(text);
       setNotice({ kind: "error", text, ...(ffmpegRelated ? { action: "ffmpeg-settings" as const } : {}) });

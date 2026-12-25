@@ -8,6 +8,7 @@ import { cn } from "@/lib/m3e/cn";
 import { formatDuration, trackArt, trackIcon } from "@/lib/media";
 import { useLyricsStore } from "@/lib/lyrics-store";
 import { usePlayerStore } from "@/lib/player-store";
+import { displayAlbum, displayTrackMeta } from "@/lib/track-display";
 
 export function PlayerBar() {
   const { t } = useTranslation(["player", "common"]);
@@ -51,6 +52,7 @@ export function PlayerBar() {
       : repeat === "all"
         ? t("bar.repeatAll")
         : t("bar.repeatOne");
+  const currentMeta = current ? displayTrackMeta(current.artist, current.album) : "";
 
   return (
     <section
@@ -69,7 +71,7 @@ export function PlayerBar() {
             {cover ? (
               <img
                 src={cover}
-                alt={t("bar.coverAlt", { album: current?.album ?? "" })}
+                alt={t("bar.coverAlt", { album: displayAlbum(current?.album) })}
                 className="size-full object-cover"
               />
             ) : (
@@ -84,11 +86,9 @@ export function PlayerBar() {
                 </p>
                 <p
                   className="truncate text-body-medium text-on-surface-variant"
-                  title={`${current.artist} • ${current.album}`}
+                  title={currentMeta}
                 >
-                  {current.artist}
-                  <span className="mx-1 opacity-60">•</span>
-                  {current.album}
+                  {currentMeta}
                 </p>
                 <p className="hidden truncate text-label-medium text-on-surface-variant/80 lg:block">
                   {queue.length > 1

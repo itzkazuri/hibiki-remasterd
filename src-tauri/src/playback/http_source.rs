@@ -57,7 +57,7 @@ fn remote_request(remote: &RemoteSource, range: Option<&str>) -> Result<ureq::Re
             }
             Err(ureq::Error::Status(_, response)) => return Ok(response),
             Err(ureq::Error::Transport(error)) => {
-                return Err(format!("Gagal mengambil stream: {error}"));
+                return Err(format!("Failed to fetch stream: {error}"));
             }
         }
     }
@@ -75,7 +75,7 @@ fn parse_content_range_total(header: &str) -> Option<u64> {
 impl HttpRangeSource {
     pub(super) fn open(remote: RemoteSource) -> Result<Self, String> {
         if !remote.url.starts_with("https://") {
-            return Err("URL stream tidak valid.".into());
+            return Err("Invalid stream URL.".into());
         }
         let range = format!("bytes=0-{}", REMOTE_BLOCK_BYTES - 1);
         let response = remote_request(&remote, Some(&range))?;
@@ -89,7 +89,7 @@ impl HttpRangeSource {
                         .header("content-length")
                         .and_then(|value| value.parse::<u64>().ok())
                 })
-                .ok_or_else(|| "Stream audio tidak memiliki ukuran yang diketahui.".to_string())?;
+                .ok_or_else(|| "Audio stream does not have a known size.".to_string())?;
             let mut source = Self {
                 remote,
                 pos: 0,
@@ -103,7 +103,7 @@ impl HttpRangeSource {
             let mut initial = Vec::new();
             reader
                 .read_to_end(&mut initial)
-                .map_err(|error| format!("Gagal membaca stream: {error}"))?;
+                .map_err(|error| format!("Failed to read stream: {error}"))?;
             if let HttpBody::Range {
                 cache_start, cache, ..
             } = &mut source.body
@@ -121,7 +121,7 @@ impl HttpRangeSource {
                 },
             })
         } else {
-            Err(format!("Stream audio menjawab HTTP {status}."))
+            Err(format!("Audio stream returned HTTP {status}."))
         }
     }
 
@@ -131,7 +131,7 @@ impl HttpRangeSource {
         if response.status() != 206 {
             return Err(io::Error::new(
                 io::ErrorKind::Other,
-                format!("Range stream gagal (HTTP {}).", response.status()),
+                format!("Stream range request failed (HTTP {}).", response.status()),
             ));
         }
         let expected = (end_inclusive - start + 1) as usize;
@@ -143,7 +143,7 @@ impl HttpRangeSource {
         if data.is_empty() && expected > 0 {
             return Err(io::Error::new(
                 io::ErrorKind::UnexpectedEof,
-                "Stream audio berakhir lebih awal.",
+                "Audio stream ended early.",
             ));
         }
         if let HttpBody::Range {
@@ -213,7 +213,7 @@ impl Seek for HttpRangeSource {
         match &mut self.body {
             HttpBody::Sequential { .. } => Err(io::Error::new(
                 io::ErrorKind::Unsupported,
-                "Stream ini tidak mendukung seek.",
+                "This stream does not support seeking.",
             )),
             HttpBody::Range {
                 len,
@@ -229,7 +229,7 @@ impl Seek for HttpRangeSource {
                 if target < 0 {
                     return Err(io::Error::new(
                         io::ErrorKind::InvalidInput,
-                        "Seek ke posisi negatif.",
+                        "Seek to a negative position.",
                     ));
                 }
                 self.pos = target as u64;

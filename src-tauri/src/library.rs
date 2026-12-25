@@ -86,7 +86,7 @@ fn fallback_title(path: &Path) -> String {
     path.file_stem()
         .and_then(|stem| stem.to_str())
         .filter(|stem| !stem.is_empty())
-        .unwrap_or("Tanpa judul")
+        .unwrap_or("Untitled")
         .to_string()
 }
 
@@ -155,9 +155,9 @@ fn read_track(path: &Path) -> Option<Track> {
             let title =
                 non_empty(tag.and_then(|t| t.title())).unwrap_or_else(|| fallback_title(path));
             let artist = non_empty(tag.and_then(|t| t.artist()))
-                .unwrap_or_else(|| "Artis tidak diketahui".into());
+                .unwrap_or_default();
             let album =
-                non_empty(tag.and_then(|t| t.album())).unwrap_or_else(|| "Tanpa album".into());
+                non_empty(tag.and_then(|t| t.album())).unwrap_or_default();
             (title, artist, album, duration)
         }
         None => {
@@ -168,8 +168,8 @@ fn read_track(path: &Path) -> Option<Track> {
             }
             (
                 fallback_title(path),
-                "Artis tidak diketahui".into(),
-                "Tanpa album".into(),
+                String::new(),
+                String::new(),
                 0,
             )
         }
@@ -203,7 +203,7 @@ pub(crate) fn track_from_path(path: &Path) -> Option<Track> {
 fn scan_folder(root: &Path) -> AppResult<Vec<Track>> {
     if !root.is_dir() {
         return Err(AppError::NotFound(format!(
-            "Folder tidak ditemukan: {}",
+            "Folder not found: {}",
             root.display()
         )));
     }
@@ -272,7 +272,7 @@ fn scan_folders(roots: &[String]) -> (Vec<Track>, Vec<String>) {
 }
 
 fn join_error(error: impl std::fmt::Display) -> AppError {
-    AppError::InvalidInput(format!("Pemindaian folder musik gagal: {error}"))
+    AppError::InvalidInput(format!("Failed to scan music folders: {error}"))
 }
 
 #[tauri::command]
@@ -424,8 +424,8 @@ mod tests {
         let tracks = scan_folder(&dir).unwrap();
         assert_eq!(tracks.len(), 1);
         assert_eq!(tracks[0].title, "My Song");
-        assert_eq!(tracks[0].artist, "Artis tidak diketahui");
-        assert_eq!(tracks[0].album, "Tanpa album");
+        assert!(tracks[0].artist.is_empty());
+        assert!(tracks[0].album.is_empty());
         assert_eq!(tracks[0].duration, 2);
         assert_eq!(tracks[0].id.len(), 64);
 

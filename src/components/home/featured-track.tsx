@@ -6,6 +6,7 @@ import { SeekSlider } from "@/components/player/seek-slider";
 import { cn } from "@/lib/m3e/cn";
 import { formatDuration, type Track } from "@/lib/media";
 import { usePlayerStore } from "@/lib/player-store";
+import { displayAlbum, displayArtist } from "@/lib/track-display";
 
 function shuffledCopy(queue: Track[]) {
   const items = [...queue];
@@ -40,6 +41,8 @@ export function FeaturedTrack({
   const shownDuration = isCurrent && duration > 0 ? duration : track.duration;
   const shownTime = isCurrent ? currentTime : 0;
   const shownLabel = label ?? t("home:featured.continueListening");
+  const artist = displayArtist(track.artist);
+  const album = displayAlbum(track.album);
 
   function handlePlay() {
     if (isCurrent) {
@@ -80,11 +83,11 @@ export function FeaturedTrack({
           />
 
           <div className="min-w-0 flex-1">
-            <p className="truncate text-label-large opacity-80">{track.album}</p>
+            <p className="truncate text-label-large opacity-80">{album}</p>
             <h2 className="mt-1 line-clamp-2 text-headline-large-emphasized sm:text-display-small-emphasized">
               {track.title}
             </h2>
-            <p className="mt-1 truncate text-title-medium opacity-80">{track.artist}</p>
+            <p className="mt-1 truncate text-title-medium opacity-80">{artist}</p>
 
             <div className="mt-5 flex flex-wrap items-center gap-3">
               <Button

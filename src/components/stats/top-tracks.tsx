@@ -8,6 +8,7 @@ import {
   type ListeningTrackStat,
 } from "@/lib/listening-stats";
 import type { Track } from "@/lib/media";
+import { displayTrackMeta } from "@/lib/track-display";
 
 export function TopTracks({
   items,
@@ -31,6 +32,7 @@ export function TopTracks({
   return (
     <ol className="flex flex-col gap-1">
       {items.map((item, index) => {
+        const meta = displayTrackMeta(item.artist, item.album);
         const libraryTrack = trackByPath.get(item.path);
         const coverTrack: Track = libraryTrack ?? {
           id: item.path,
@@ -82,11 +84,8 @@ export function TopTracks({
               >
                 {item.title}
               </p>
-              <p
-                className="truncate text-body-small text-on-surface-variant"
-                title={`${item.artist} • ${item.album}`}
-              >
-                {item.artist} • {item.album}
+              <p className="truncate text-body-small text-on-surface-variant" title={meta}>
+                {meta}
               </p>
             </div>
             <div className="shrink-0 text-right">

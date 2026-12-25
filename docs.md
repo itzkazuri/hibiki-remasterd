@@ -58,6 +58,14 @@ yt = YTMusic()
 results = yt.search("Hatsune Miku", filter="songs", limit=10)
 ```
 
+For region-aware browsing, resolve the country code from YouTube's own IP-based
+response (`https://music.youtube.com/sw.js_data`, value `yt.sw.adr` → `id`),
+pass it as `YTMusic(location=country)`, and use it for `get_charts(country)`.
+Hibiki builds its automatic Home feed from the regional trending chart playlist
+(`get_charts` + `get_playlist`), `get_home()`, and `get_explore()` (new
+releases, trending tracks, and new music videos), deduplicating items across
+sections. No third-party IP lookup service is needed.
+
 For authenticated user-library operations, initialize the client using
 the authentication method documented by the installed `ytmusicapi`
 version.

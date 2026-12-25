@@ -80,7 +80,7 @@ impl Storage {
     fn db(&self) -> AppResult<MutexGuard<'_, Connection>> {
         self.conn
             .lock()
-            .map_err(|_| AppError::InvalidInput("Penyimpanan data sedang tidak tersedia.".into()))
+            .map_err(|_| AppError::InvalidInput("Data storage is currently unavailable.".into()))
     }
 
     pub fn path(&self) -> &str {

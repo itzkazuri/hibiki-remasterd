@@ -267,6 +267,11 @@
     "openFfmpegLicense": "Lihat lisensi FFmpeg",
     "ffmpegLicenseTitle": "Lisensi FFmpeg",
     "ffmpegLicenseDescription": "GNU General Public License versi 3, digunakan oleh build FFmpeg yang diunduh Hibiki di Windows.",
+    "bugReportTitle": "Laporan bug & log",
+    "bugReportDescription": "Laporkan crash dan masalah lain melalui GitHub Issues",
+    "bugReportHint": "Hibiki menulis log diagnostik berbahasa Inggris untuk aplikasi desktop, antarmuka web, dan sidecar Python. Formulir issue GitHub dapat menyertakan detail lingkungan dan log terbaru secara otomatis.",
+    "reportBug": "Laporkan bug di GitHub",
+    "openLogFolder": "Buka folder log",
     "close": "Tutup"
   }
 }

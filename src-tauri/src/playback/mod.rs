@@ -24,11 +24,11 @@ use player::{
 };
 
 fn audio_unavailable(detail: impl std::fmt::Display) -> AppError {
-    AppError::InvalidInput(format!("Audio tidak tersedia: {detail}"))
+    AppError::InvalidInput(format!("Audio unavailable: {detail}"))
 }
 
 fn format_unavailable(detail: impl std::fmt::Display) -> AppError {
-    AppError::InvalidInput(format!("Format audio tidak didukung: {detail}"))
+    AppError::InvalidInput(format!("Audio format not supported: {detail}"))
 }
 
 pub(super) fn f32_to_bits(value: f32) -> u32 {
@@ -150,10 +150,10 @@ impl Engine {
         let sample_rate = decoded.sample_rate;
         let duration = decoded.duration;
         if channels == 0 || sample_rate == 0 {
-            return Err(format_unavailable("sample rate atau kanal tidak valid"));
+            return Err(format_unavailable("invalid sample rate or channel count"));
         }
         if channels > u16::MAX as usize {
-            return Err(format_unavailable("jumlah kanal tidak valid"));
+            return Err(format_unavailable("invalid channel count"));
         }
         let channels_u16 = channels as u16;
         self.ensure_sink()?;
@@ -181,7 +181,7 @@ impl Engine {
 
         ProducerState::new(decoded, command_rx, tx, Arc::clone(&shared))
             .spawn(start_position)
-            .map_err(|error| AppError::InvalidInput(format!("Gagal memulai decoder: {error}")))?;
+            .map_err(|error| AppError::InvalidInput(format!("Failed to start decoder: {error}")))?;
 
         self.session = Some(Session {
             track_id: track_id.to_string(),
@@ -388,7 +388,7 @@ pub async fn playback_play(
     let server = audio.inner().clone();
     tauri::async_runtime::spawn_blocking(move || playback.play(&server, &track_id, position))
         .await
-        .map_err(|error| AppError::InvalidInput(format!("Playback gagal: {error}")))?
+        .map_err(|error| AppError::InvalidInput(format!("Playback failed: {error}")))?
 }
 
 #[tauri::command]

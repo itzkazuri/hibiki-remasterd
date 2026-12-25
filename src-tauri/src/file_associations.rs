@@ -100,7 +100,7 @@ Type=Application\n\
 Version=1.0\n\
 Name=Hibiki\n\
 GenericName=Music Player\n\
-Comment=Pemutar musik lokal dan YouTube Music\n\
+Comment=Local music player with YouTube Music\n\
 Exec={} %F\n\
 Icon=hibiki\n\
 Terminal=false\n\
@@ -189,7 +189,7 @@ mod linux {
     pub fn register() -> AppResult<FileAssociationStatus> {
         let executable = executable_path()?;
         let data_dir = dirs::data_dir().ok_or_else(|| {
-            AppError::NotFound("Folder data pengguna tidak dapat ditemukan.".into())
+            AppError::NotFound("The user data folder could not be found.".into())
         })?;
         let applications_dir = data_dir.join("applications");
         fs::create_dir_all(&applications_dir)?;
@@ -218,10 +218,10 @@ mod linux {
         {
             Ok(status) if status.success() => None,
             Ok(status) => Some(format!(
-                "Entri aplikasi terdaftar, tetapi xdg-mime keluar dengan status {status}. Pilih Hibiki secara manual di pengaturan aplikasi default."
+                "The application entry is registered, but xdg-mime exited with status {status}. Select Hibiki manually in your default applications settings."
             )),
             Err(error) => Some(format!(
-                "Entri aplikasi terdaftar, tetapi xdg-mime tidak dapat dijalankan: {error}. Pilih Hibiki secara manual di pengaturan aplikasi default."
+                "The application entry is registered, but xdg-mime could not be run: {error}. Select Hibiki manually in your default applications settings."
             )),
         };
 
@@ -260,7 +260,7 @@ pub fn register_audio_file_associations() -> AppResult<FileAssociationStatus> {
     #[cfg(not(target_os = "linux"))]
     {
         Err(AppError::InvalidInput(
-            "Pendaftaran asosiasi file otomatis tersedia di Linux. Di Windows, gunakan installer Hibiki.".into(),
+            "Automatic file association registration is available on Linux. On Windows, use the Hibiki installer.".into(),
         ))
     }
 }
@@ -285,7 +285,7 @@ pub fn open_file_association_settings() -> AppResult<()> {
     #[cfg(not(target_os = "windows"))]
     {
         Err(AppError::InvalidInput(
-            "Pengaturan aplikasi default Windows hanya tersedia di Windows.".into(),
+            "Windows default app settings are only available on Windows.".into(),
         ))
     }
 }

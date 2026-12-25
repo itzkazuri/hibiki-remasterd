@@ -15,6 +15,7 @@ use serde_json::{json, Value};
 
 use crate::error::{AppError, AppResult};
 use crate::ffmpeg;
+use crate::logging;
 use crate::stream::{AudioServer, RemoteSource};
 
 /// Compiled Python sidecar embedded into the app executable by `build.rs`.
@@ -32,7 +33,7 @@ const SIDECAR_IDLE_CHECK_INTERVAL: Duration = Duration::from_secs(30);
 fn generate_sidecar_token() -> AppResult<String> {
     let mut bytes = [0u8; 32];
     getrandom::fill(&mut bytes)
-        .map_err(|err| AppError::InvalidInput(format!("Gagal membuat token sidecar: {err}")))?;
+        .map_err(|err| AppError::InvalidInput(format!("Failed to create sidecar token: {err}")))?;
     Ok(bytes.iter().map(|byte| format!("{byte:02x}")).collect())
 }
 
@@ -73,6 +74,12 @@ impl CallFailure {
             Self::Rpc(err) | Self::Transport(err) => err,
         }
     }
+
+    fn message(&self) -> String {
+        match self {
+            Self::Rpc(err) | Self::Transport(err) => err.to_string(),
+        }
+    }
 }
 
 impl SidecarProcess {
@@ -106,14 +113,14 @@ impl SidecarProcess {
             match self.child.try_wait() {
                 Ok(Some(status)) => {
                     return match status.code() {
-                        Some(code) => format!("kode keluar {code}"),
-                        None => "dihentikan oleh sistem".to_string(),
+                        Some(code) => format!("exit code {code}"),
+                        None => "terminated by the system".to_string(),
                     };
                 }
                 Ok(None) if Instant::now() < deadline => {
                     thread::sleep(Duration::from_millis(25));
                 }
-                _ => return "status tidak diketahui".to_string(),
+                _ => return "unknown status".to_string(),
             }
         }
     }
@@ -132,12 +139,17 @@ impl SidecarProcess {
             "params": params,
         });
         let line = serde_json::to_string(&req).map_err(|e| {
+            logging::error("sidecar", format!("Failed to serialize RPC request: {e}"));
             CallFailure::Transport(AppError::InvalidInput(format!(
-                "Gagal serialisasi RPC: {e}"
+                "Failed to serialize RPC: {e}"
             )))
         })?;
 
         if let Err(err) = writeln!(self.stdin, "{line}").and_then(|_| self.stdin.flush()) {
+            logging::error(
+                "sidecar",
+                format!("Failed to send RPC method '{method}' to sidecar: {err}"),
+            );
             return Err(CallFailure::Transport(AppError::Io(err)));
         }
 
@@ -145,8 +157,15 @@ impl SidecarProcess {
         loop {
             let remaining = deadline.saturating_duration_since(Instant::now());
             if remaining.is_zero() {
+                logging::error(
+                    "sidecar",
+                    format!(
+                        "RPC method '{method}' timed out after {} seconds.",
+                        timeout.as_secs()
+                    ),
+                );
                 return Err(CallFailure::Transport(AppError::InvalidInput(format!(
-                    "Python sidecar tidak merespons dalam {} detik.",
+                    "Python sidecar did not respond within {} seconds.",
                     timeout.as_secs()
                 ))));
             }
@@ -167,21 +186,40 @@ impl SidecarProcess {
                         }
                     }
                     if let Some(err) = resp.error {
+                        logging::warn(
+                            "sidecar",
+                            format!("RPC method '{method}' returned an error: {}", err.message),
+                        );
                         return Err(CallFailure::Rpc(AppError::InvalidInput(err.message)));
                     }
                     return Ok(resp.result.unwrap_or(Value::Null));
                 }
                 Err(RecvTimeoutError::Timeout) => {
+                    logging::error(
+                        "sidecar",
+                        format!(
+                            "RPC method '{method}' timed out after {} seconds.",
+                            timeout.as_secs()
+                        ),
+                    );
                     return Err(CallFailure::Transport(AppError::InvalidInput(format!(
-                        "Python sidecar tidak merespons dalam {} detik.",
+                        "Python sidecar did not respond within {} seconds.",
                         timeout.as_secs()
                     ))));
                 }
                 Err(RecvTimeoutError::Disconnected) => {
                     let status = self.exit_description();
                     let stderr = self.stderr_summary();
+                    logging::error(
+                        "sidecar",
+                        format!(
+                            "Sidecar connection closed while running '{method}' ({status}).{}{}",
+                            if stderr.is_empty() { "" } else { " Recent stderr: " },
+                            stderr
+                        ),
+                    );
                     let mut message =
-                        format!("Python sidecar menutup koneksi tanpa respons ({status}).");
+                        format!("Python sidecar closed the connection without responding ({status}).");
                     if !stderr.is_empty() {
                         message.push_str(&format!(" Log: {stderr}"));
                     }
@@ -350,7 +388,7 @@ impl YtMusicService {
         let script = services_dir.join("ytmusic_sidecar.py");
         if !script.is_file() {
             return Err(AppError::NotFound(
-                "Berkas services/ytmusic_sidecar.py tidak ditemukan.".to_string(),
+                "File services/ytmusic_sidecar.py was not found.".to_string(),
             ));
         }
         #[cfg(target_os = "windows")]
@@ -365,13 +403,13 @@ impl YtMusicService {
         // Never fall back to a Python interpreter resolved from PATH; only the
         // project's locked virtualenv may run the development sidecar script.
         Err(AppError::NotFound(
-            "Python sidecar .venv tidak ditemukan. Jalankan `uv sync --project services --extra build`.".to_string(),
+            "Python sidecar .venv was not found. Run `uv sync --project services --extra build`.".to_string(),
         ))
     }
 
     fn extract_embedded_sidecar(&self) -> AppResult<PathBuf> {
         let cache_dir = crate::paths::cache_root().ok_or_else(|| {
-            AppError::NotFound("Folder cache aplikasi tidak ditemukan.".to_string())
+            AppError::NotFound("Application cache folder was not found.".to_string())
         })?;
         let sidecar_root = cache_dir.join("sidecar");
         std::fs::create_dir_all(&sidecar_root)?;
@@ -403,6 +441,7 @@ impl YtMusicService {
             .unwrap_or(false)
             && file_matches_blake3(&path, digest);
         if !already_present {
+            logging::info("sidecar", format!("Extracting embedded sidecar to {}", path.display()));
             let tmp_path = hash_dir.join(format!("{file_name}.tmp-{}", std::process::id()));
             std::fs::write(&tmp_path, EMBEDDED_SIDECAR)?;
             #[cfg(unix)]
@@ -448,14 +487,14 @@ impl YtMusicService {
         } else {
             #[cfg(not(debug_assertions))]
             return Err(AppError::NotFound(
-                "Python sidecar tertanam tidak tersedia; build release ditolak menjalankan sidecar eksternal.".to_string(),
+                "Embedded Python sidecar is unavailable; release builds refuse to run an external sidecar.".to_string(),
             ));
 
             #[cfg(debug_assertions)]
             {
                 let services_dir = self.resolve_services_dir().ok_or_else(|| {
                     AppError::NotFound(
-                        "Folder services/ytmusic_sidecar.py tidak ditemukan.".to_string(),
+                        "Services folder for ytmusic_sidecar.py was not found.".to_string(),
                     )
                 })?;
                 self.resolve_sidecar(&services_dir)?
@@ -485,6 +524,11 @@ impl YtMusicService {
         if let Some(cache_root) = crate::paths::cache_root() {
             cmd.env("HIBIKI_CACHE_ROOT", cache_root);
         }
+        if let Some(log_dir) = logging::log_dir() {
+            cmd.env("HIBIKI_LOG_DIR", log_dir);
+        }
+
+        logging::info("sidecar", format!("Starting Python sidecar: {}", program.display()));
 
         #[cfg(target_os = "windows")]
         {
@@ -494,24 +538,28 @@ impl YtMusicService {
         }
 
         let mut child = cmd.spawn().map_err(|e| {
+            logging::error(
+                "sidecar",
+                format!("Failed to start Python sidecar ({}): {e}", program.display()),
+            );
             AppError::NotFound(format!(
-                "Gagal menjalankan Python sidecar ({}): {e}",
+                "Failed to start Python sidecar ({}): {e}",
                 program.display()
             ))
         })?;
 
-        let stdin = child
-            .stdin
-            .take()
-            .ok_or_else(|| AppError::InvalidInput("Sidecar stdin tidak tersedia.".to_string()))?;
-        let stdout = child
-            .stdout
-            .take()
-            .ok_or_else(|| AppError::InvalidInput("Sidecar stdout tidak tersedia.".to_string()))?;
-        let stderr = child
-            .stderr
-            .take()
-            .ok_or_else(|| AppError::InvalidInput("Sidecar stderr tidak tersedia.".to_string()))?;
+        let stdin = child.stdin.take().ok_or_else(|| {
+            logging::error("sidecar", "Sidecar stdin is unavailable.");
+            AppError::InvalidInput("Sidecar stdin is unavailable.".to_string())
+        })?;
+        let stdout = child.stdout.take().ok_or_else(|| {
+            logging::error("sidecar", "Sidecar stdout is unavailable.");
+            AppError::InvalidInput("Sidecar stdout is unavailable.".to_string())
+        })?;
+        let stderr = child.stderr.take().ok_or_else(|| {
+            logging::error("sidecar", "Sidecar stderr is unavailable.");
+            AppError::InvalidInput("Sidecar stderr is unavailable.".to_string())
+        })?;
 
         let (tx, lines) = mpsc::channel::<String>();
         thread::Builder::new()
@@ -534,12 +582,13 @@ impl YtMusicService {
                 }
             })
             .map_err(|e| {
-                AppError::InvalidInput(format!("Gagal memulai pembaca sidecar: {e}"))
+                logging::error("sidecar", format!("Failed to start sidecar reader thread: {e}"));
+                AppError::InvalidInput(format!("Failed to start sidecar reader: {e}"))
             })?;
 
         let stderr_tail = Arc::new(Mutex::new(VecDeque::<String>::new()));
         let stderr_sink = Arc::clone(&stderr_tail);
-        let _ = thread::Builder::new()
+        let stderr_thread = thread::Builder::new()
             .name("ytpmusic-stderr".to_string())
             .spawn(move || {
                 let mut reader = BufReader::new(stderr);
@@ -553,6 +602,7 @@ impl YtMusicService {
                             if line.is_empty() {
                                 continue;
                             }
+                            logging::info("sidecar", &line);
                             if let Ok(mut guard) = stderr_sink.lock() {
                                 if guard.len() >= 40 {
                                     guard.pop_front();
@@ -564,6 +614,12 @@ impl YtMusicService {
                     }
                 }
             });
+        if let Err(error) = stderr_thread {
+            logging::warn(
+                "sidecar",
+                format!("Failed to start sidecar stderr reader thread: {error}"),
+            );
+        }
 
         Ok(SidecarProcess {
             child,
@@ -577,7 +633,9 @@ impl YtMusicService {
 
     fn discard_process(&self) {
         if let Ok(mut guard) = self.process.lock() {
-            *guard = None;
+            if guard.take().is_some() {
+                logging::info("sidecar", "Discarding Python sidecar process.");
+            }
         }
     }
 
@@ -590,18 +648,30 @@ impl YtMusicService {
                 // (common on Windows after an update/antivirus scan): restart
                 // once and retry. Downloads are not retried to avoid duplicates.
                 if method == "download_song" {
-                    return Err(first.into_error());
+                    let error = first.into_error();
+                    logging::error(
+                        "sidecar",
+                        format!("Download request failed without retry: {error}"),
+                    );
+                    return Err(error);
                 }
+                logging::warn(
+                    "sidecar",
+                    format!(
+                        "Sidecar call '{method}' failed ({}); restarting once.",
+                        first.message()
+                    ),
+                );
                 self.discard_process();
-                self.call_once(method, params)
-                    .map_err(CallFailure::into_error)
+                self.call_once(method, params).map_err(CallFailure::into_error)
             }
         }
     }
 
     fn call_once(&self, method: &str, params: Value) -> Result<Value, CallFailure> {
         let mut guard = self.process.lock().map_err(|_| {
-            CallFailure::Transport(AppError::InvalidInput("Sidecar lock rusak.".to_string()))
+            logging::error("sidecar", "Sidecar process lock is poisoned.");
+            CallFailure::Transport(AppError::InvalidInput("Sidecar lock is poisoned.".to_string()))
         })?;
 
         let needs_spawn = match guard.as_mut() {
@@ -609,16 +679,25 @@ impl YtMusicService {
             None => true,
         };
         if needs_spawn {
+            if guard.is_some() {
+                logging::warn("sidecar", "Python sidecar is no longer running; restarting.");
+            }
             *guard = None;
-            let mut proc = self.spawn_sidecar().map_err(CallFailure::Transport)?;
-            if let Err(failure) =
-                proc.request(0, "ping", json!({}), SIDECAR_START_TIMEOUT)
-            {
+            let mut proc = self.spawn_sidecar().map_err(|error| {
+                logging::error("sidecar", format!("Failed to spawn Python sidecar: {error}"));
+                CallFailure::Transport(error)
+            })?;
+            if let Err(failure) = proc.request(0, "ping", json!({}), SIDECAR_START_TIMEOUT) {
+                let error = failure.into_error();
+                logging::error(
+                    "sidecar",
+                    format!("Python sidecar failed its startup ping: {error}"),
+                );
                 return Err(CallFailure::Transport(AppError::InvalidInput(format!(
-                    "Python sidecar gagal start: {}",
-                    failure.into_error()
+                    "Python sidecar failed to start: {error}"
                 ))));
             }
+            logging::info("sidecar", "Python sidecar is ready.");
             *guard = Some(proc);
             self.ensure_reaper_running();
         }
@@ -673,6 +752,7 @@ fn reap_idle_sidecar(process: Weak<Mutex<Option<SidecarProcess>>>) {
             .as_ref()
             .is_some_and(|sidecar| sidecar.last_used.elapsed() >= SIDECAR_IDLE_TIMEOUT)
         {
+            logging::info("sidecar", "Stopping idle Python sidecar process.");
             *guard = None;
         }
     }
@@ -756,10 +836,10 @@ pub async fn ytmusic_stream_url(
 ) -> AppResult<YtStreamResult> {
     let val = state.call("get_stream", json!({ "videoId": video_id }))?;
     let info: YtStreamInfo = serde_json::from_value(val)
-        .map_err(|e| AppError::InvalidInput(format!("Format stream YouTube Music tidak valid: {e}")))?;
+        .map_err(|e| AppError::InvalidInput(format!("Invalid YouTube Music stream format: {e}")))?;
     if !is_googlevideo_url(&info.url) {
         return Err(AppError::InvalidInput(
-            "URL audio YouTube Music tidak valid.".to_string(),
+            "Invalid YouTube Music audio URL.".to_string(),
         ));
     }
     let headers = info
@@ -816,6 +896,7 @@ pub async fn ytmusic_download_song(
     state: tauri::State<'_, YtMusicService>,
     video_id: String,
 ) -> AppResult<YtDownloadResult> {
+    logging::info("ytmusic", format!("Starting download for video {video_id}."));
     let ffmpeg_path = ffmpeg::require_ffmpeg()?;
     let directory = download_root();
     std::fs::create_dir_all(&directory)?;
@@ -828,8 +909,17 @@ pub async fn ytmusic_download_song(
             "ffmpegPath": ffmpeg_path.to_string_lossy(),
         }),
     )?;
-    serde_json::from_value(val)
-        .map_err(|e| AppError::InvalidInput(format!("Format hasil unduhan tidak valid: {e}")))
+    let result: YtDownloadResult = serde_json::from_value(val)
+        .map_err(|e| AppError::InvalidInput(format!("Invalid download result format: {e}")))?;
+    logging::info(
+        "ytmusic",
+        format!(
+            "Download {} for video {video_id}: {}",
+            if result.duplicate { "already existed" } else { "completed" },
+            result.path
+        ),
+    );
+    Ok(result)
 }
 
 /// Lists songs already downloaded from YouTube Music so the UI can restore
@@ -846,7 +936,7 @@ pub async fn ytmusic_list_downloads(
     )?;
     let songs = val.get("songs").cloned().unwrap_or_else(|| json!([]));
     serde_json::from_value(songs)
-        .map_err(|e| AppError::InvalidInput(format!("Format daftar unduhan tidak valid: {e}")))
+        .map_err(|e| AppError::InvalidInput(format!("Invalid download list format: {e}")))
 }
 
 #[cfg(test)]

@@ -267,6 +267,11 @@
     "openFfmpegLicense": "FFmpeg ライセンスを見る",
     "ffmpegLicenseTitle": "FFmpeg ライセンス",
     "ffmpegLicenseDescription": "Hibiki が Windows でダウンロードする FFmpeg ビルドに使用される GNU General Public License バージョン 3 です。",
+    "bugReportTitle": "不具合報告とログ",
+    "bugReportDescription": "GitHub Issues からクラッシュやその他の問題を報告",
+    "bugReportHint": "Hibiki はデスクトップアプリ、Web インターフェース、Python サイドカーの英語診断ログを保存します。GitHub の Issue フォームには環境情報と最近のログを自動で含められます。",
+    "reportBug": "GitHub で不具合を報告",
+    "openLogFolder": "ログフォルダを開く",
     "close": "閉じる"
   }
 }

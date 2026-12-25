@@ -9,6 +9,20 @@ use super::{now_millis, Storage};
 
 const LISTENING_COLUMNS: &str = "track_path, title, artist, album, duration, source, video_id, thumbnail, play_count, listened_seconds, last_played_at";
 
+/// Older builds stored hard-coded fallback labels in the stats table for
+/// tracks without tags. Treat those as missing metadata so the UI can hide
+/// them or apply localized labels instead of repeating stale placeholders.
+fn clear_legacy_fallback(value: String, fallbacks: &[&str]) -> String {
+    if fallbacks
+        .iter()
+        .any(|fallback| fallback.eq_ignore_ascii_case(value.trim()))
+    {
+        String::new()
+    } else {
+        value
+    }
+}
+
 fn row_to_listening_stat(row: &rusqlite::Row<'_>) -> rusqlite::Result<ListeningTrackStat> {
     let path: String = row.get(0)?;
     let source: String = row.get(5)?;
@@ -22,12 +36,33 @@ fn row_to_listening_stat(row: &rusqlite::Row<'_>) -> rusqlite::Result<ListeningT
     } else {
         blake3::hash(path.as_bytes()).to_hex().to_string()
     };
+    let title: String = row.get(1)?;
+    let artist: String = row.get(2)?;
+    let album: String = row.get(3)?;
     Ok(ListeningTrackStat {
         id,
         path,
-        title: row.get(1)?,
-        artist: row.get(2)?,
-        album: row.get(3)?,
+        title: clear_legacy_fallback(title, &["Tanpa judul", "Untitled"]),
+        artist: clear_legacy_fallback(
+            artist,
+            &[
+                "Artis tidak diketahui",
+                "Unknown artist",
+                "Unknown Artist",
+                "アーティスト不明",
+            ],
+        ),
+        album: clear_legacy_fallback(
+            album,
+            &[
+                "Tanpa album",
+                "No album",
+                "Unknown album",
+                "Album tidak diketahui",
+                "アルバムなし",
+                "アルバム不明",
+            ],
+        ),
         duration: row.get(4)?,
         source,
         video_id,
@@ -53,14 +88,14 @@ impl Storage {
     ) -> AppResult<()> {
         let path = path.trim();
         if path.is_empty() {
-            return Err(AppError::InvalidInput("Path lagu kosong.".into()));
+            return Err(AppError::InvalidInput("Track path is empty.".into()));
         }
         let clean_title = title.trim();
         let clean_artist = artist.trim();
         let clean_album = album.trim();
-        let title = if clean_title.is_empty() { "Tanpa judul" } else { clean_title };
-        let artist = if clean_artist.is_empty() { "Artis tidak diketahui" } else { clean_artist };
-        let album = if clean_album.is_empty() { "Tanpa album" } else { clean_album };
+        let title = if clean_title.is_empty() { "Untitled" } else { clean_title };
+        let artist = clean_artist;
+        let album = clean_album;
         let source = if source == "youtube" { "youtube" } else { "local" };
         let video_id = video_id.map(str::trim).filter(|value| !value.is_empty());
         let thumbnail = thumbnail.map(str::trim).filter(|value| !value.is_empty());
@@ -105,11 +140,11 @@ impl Storage {
     pub fn add_listening_time(&self, path: &str, seconds: f64) -> AppResult<()> {
         let path = path.trim();
         if path.is_empty() {
-            return Err(AppError::InvalidInput("Path lagu kosong.".into()));
+            return Err(AppError::InvalidInput("Track path is empty.".into()));
         }
         if !seconds.is_finite() || seconds <= 0.0 || seconds > 86_400.0 {
             return Err(AppError::InvalidInput(
-                "Durasi mendengarkan tidak valid.".into(),
+                "Invalid listening duration.".into(),
             ));
         }
         let conn = self.db()?;

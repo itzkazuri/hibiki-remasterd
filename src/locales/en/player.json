@@ -58,7 +58,7 @@
     "lineTitle": "Click to jump to this part",
     "unavailableTitle": "Lyrics unavailable",
     "unavailableDescription": "LRCLIB lyric data is empty for this song.",
-    "footerSynced": "Synced lyrics • click a line to jump",
+    "footerSynced": "Synced lyrics • word-by-word highlight • click a line to jump",
     "footerPlain": "Plain lyrics",
     "footerSource": "Source: LRCLIB",
     "closeSearch": "Close search"

@@ -2,14 +2,21 @@
   "global": {
     "title": "Oops, terjadi kesalahan",
     "description": "Terjadi kesalahan yang tidak terduga. Kamu bisa menyalin detail teknis untuk membantu mencari penyebabnya.",
+    "reportHint": "Log disimpan dalam bahasa Inggris. Laporkan di GitHub membuka formulir issue dengan detail diagnostik dan log terbaru yang sudah terisi.",
     "copy": "Salin detail",
+    "copied": "Detail diagnostik disalin.",
+    "openLogFolder": "Buka folder log",
+    "logFolderFailed": "Tidak dapat membuka folder log dari build ini.",
+    "reportOnGithub": "Laporkan di GitHub",
+    "retry": "Coba lagi",
+    "reload": "Muat ulang aplikasi",
     "dismiss": "Tutup"
   },
   "pages": {
     "notFoundTitle": "Halaman tidak ditemukan",
     "notFoundDescription": "Halaman yang kamu buka tidak ada atau mungkin sudah dipindahkan.",
     "fatalTitle": "Aplikasi mengalami kesalahan tak terduga",
-    "fatalDescription": "Terjadi masalah saat membuka halaman ini. Kembali ke beranda lalu coba lagi.",
+    "fatalDescription": "Terjadi masalah saat membuka halaman ini. Coba kembali ke beranda, salin diagnostik, atau laporkan masalahnya di GitHub.",
     "home": "Ke beranda",
     "retry": "Pulihkan ke beranda"
   },

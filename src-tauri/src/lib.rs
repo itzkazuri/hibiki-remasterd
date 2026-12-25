@@ -4,6 +4,7 @@ mod error;
 mod ffmpeg;
 mod file_associations;
 mod library;
+mod logging;
 mod lyrics_cache;
 mod media_controls;
 mod opened_files;
@@ -56,8 +57,52 @@ fn open_devtools(webview: tauri::WebviewWindow) {
     let _ = webview;
 }
 
+fn setup_app(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
+    cache_cleanup::start_periodic_cleanup();
+    #[cfg(target_os = "windows")]
+    if let Some(window) = app.get_webview_window("main") {
+        windows_chrome::configure(&window);
+    }
+    let data_dir = app.path().app_data_dir()?;
+    logging::info(
+        "startup",
+        format!("Preparing application data directory: {}", data_dir.display()),
+    );
+    fs::create_dir_all(&data_dir)?;
+    let storage = Storage::open(&data_dir.join("hibiki.db"))?;
+    let lyrics_cache = LyricsCache::open(&data_dir.join("lyrics-cache.json"))?;
+    let audio_server = AudioServer::start()?;
+    let playback = playback::PlaybackState::new();
+    let media_controls = MediaControls::start(app.handle().clone());
+    desktop_theme::start_desktop_theme_watcher(app.handle().clone());
+    let ytmusic = YtMusicService::new(app.path().resource_dir().ok());
+    app.manage(storage);
+    app.manage(lyrics_cache);
+    app.manage(audio_server);
+    app.manage(playback);
+    app.manage(media_controls);
+    app.manage(ytmusic);
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    logging::init(paths::log_dir());
+    logging::install_panic_hook();
+    logging::info(
+        "app",
+        format!(
+            "Starting Hibiki {} ({} {}, {} build)",
+            env!("CARGO_PKG_VERSION"),
+            std::env::consts::OS,
+            std::env::consts::ARCH,
+            if cfg!(debug_assertions) { "debug" } else { "release" }
+        ),
+    );
+    if let Some(dir) = logging::log_dir() {
+        logging::info("app", format!("Log directory: {}", dir.display()));
+    }
+
     // Remove cached rendered images before the webview initializes so cache
     // files are not locked by WebKitGTK/WebView2 during cleanup.
     cache_cleanup::clear_on_startup();
@@ -105,33 +150,25 @@ pub fn run() {
                 event,
                 tauri::WindowEvent::CloseRequested { .. } | tauri::WindowEvent::Destroyed
             ) {
+                if matches!(event, tauri::WindowEvent::CloseRequested { .. }) {
+                    logging::info("window", "Main window close requested.");
+                }
                 if let Some(playback) = window.try_state::<playback::PlaybackState>() {
                     playback.shutdown();
                 }
             }
         })
         .setup(|app| {
-            cache_cleanup::start_periodic_cleanup();
-            #[cfg(target_os = "windows")]
-            if let Some(window) = app.get_webview_window("main") {
-                windows_chrome::configure(&window);
+            match setup_app(app) {
+                Ok(()) => {
+                    logging::info("app", "Application setup completed.");
+                    Ok(())
+                }
+                Err(error) => {
+                    logging::error("startup", format!("Application setup failed: {error}"));
+                    Err(error)
+                }
             }
-            let data_dir = app.path().app_data_dir()?;
-            fs::create_dir_all(&data_dir)?;
-            let storage = Storage::open(&data_dir.join("hibiki.db"))?;
-            let lyrics_cache = LyricsCache::open(&data_dir.join("lyrics-cache.json"))?;
-            let audio_server = AudioServer::start()?;
-            let playback = playback::PlaybackState::new();
-            let media_controls = MediaControls::start(app.handle().clone());
-            desktop_theme::start_desktop_theme_watcher(app.handle().clone());
-            let ytmusic = YtMusicService::new(app.path().resource_dir().ok());
-            app.manage(storage);
-            app.manage(lyrics_cache);
-            app.manage(audio_server);
-            app.manage(playback);
-            app.manage(media_controls);
-            app.manage(ytmusic);
-            Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             library::scan_music_folder,
@@ -171,6 +208,10 @@ pub fn run() {
             storage::storage_path,
             cache_cleanup::cache_usage,
             cache_cleanup::clear_app_cache,
+            logging::write_log,
+            logging::get_diagnostics,
+            logging::read_log_tail,
+            logging::open_log_folder,
             media_controls::update_media_controls,
             desktop_theme::detect_desktop_theme,
             ffmpeg::detect_ffmpeg,
@@ -194,6 +235,9 @@ pub fn run() {
             event,
             tauri::RunEvent::ExitRequested { .. } | tauri::RunEvent::Exit
         ) {
+            if matches!(event, tauri::RunEvent::Exit) {
+                logging::info("app", "Hibiki is exiting.");
+            }
             if let Some(playback) = app_handle.try_state::<playback::PlaybackState>() {
                 playback.shutdown();
             }

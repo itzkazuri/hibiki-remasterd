@@ -107,6 +107,8 @@
     "openAlbum": "Buka album {{name}}",
     "openArtist": "Buka artis {{name}}",
     "playAlbum": "Putar album {{name}}",
-    "playArtist": "Putar artis {{name}}"
+    "playArtist": "Putar artis {{name}}",
+    "unknownAlbum": "Album tidak diketahui",
+    "unknownArtist": "Artis tidak diketahui"
   }
 }

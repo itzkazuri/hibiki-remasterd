@@ -269,6 +269,11 @@
     "openFfmpegLicense": "View FFmpeg license",
     "ffmpegLicenseTitle": "FFmpeg license",
     "ffmpegLicenseDescription": "GNU General Public License version 3, used by the FFmpeg build downloaded by Hibiki on Windows.",
+    "bugReportTitle": "Bug reports & logs",
+    "bugReportDescription": "Report crashes and other problems through GitHub Issues",
+    "bugReportHint": "Hibiki writes English diagnostic logs for the desktop app, web interface, and Python sidecar. The GitHub issue form can include your environment details and recent logs automatically.",
+    "reportBug": "Report a bug on GitHub",
+    "openLogFolder": "Open log folder",
     "close": "Close"
   }
 }

@@ -8,7 +8,6 @@ import { cn } from "@/lib/m3e/cn";
 
 const mainNav = [
   { to: "/", labelKey: "nav.home", icon: "home" },
-  { to: "/library", labelKey: "nav.library", icon: "video_library" },
   { to: "/music", labelKey: "nav.music", icon: "library_music" },
   { to: "/youtube-music", labelKey: "nav.youtubeMusic", icon: "music_note" },
   { to: "/stats", labelKey: "nav.stats", icon: "bar_chart" },

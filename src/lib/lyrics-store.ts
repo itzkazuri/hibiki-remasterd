@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import type { Track } from "@/lib/media";
 import { requestLyrics, requestLyricsSearch } from "@/lib/lyrics-client";
+import { logger } from "@/lib/logger";
 import { buildLyricsQuery, type ParsedLyrics } from "@/lib/lyrics-core";
 import {
   getAppliedLyrics,
@@ -106,6 +107,12 @@ export const useLyricsStore = create<LyricsState>((set, get) => ({
       { force: options?.force },
     );
     if (seq !== requestSeq || get().trackId !== track.id) return;
+    if (outcome.kind === "error") {
+      logger.error(
+        "web:lyrics",
+        outcome.detail ?? `Lyrics lookup failed for track '${track.id}'.`,
+      );
+    }
 
     if (outcome.kind === "found") {
       set({
@@ -167,6 +174,12 @@ export const useLyricsStore = create<LyricsState>((set, get) => ({
 
     const outcome = await requestLyricsSearch(activeQuery);
     if (seq !== requestSeq || get().trackId !== trackId) return;
+    if (outcome.kind === "error") {
+      logger.error(
+        "web:lyrics",
+        outcome.detail ?? `Lyrics search failed for query '${activeQuery}'.`,
+      );
+    }
 
     if (outcome.kind === "candidates") {
       set({

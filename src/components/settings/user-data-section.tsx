@@ -54,8 +54,10 @@ export function UserDataSection() {
     };
   }, [desktop]);
 
-  const albumCount = new Set(tracks.map((track) => track.album)).size;
-  const artistCount = new Set(tracks.map((track) => track.artist)).size;
+  const nonEmptyCount = (values: string[]) =>
+    new Set(values.map((value) => value.trim()).filter(Boolean)).size;
+  const albumCount = nonEmptyCount(tracks.map((track) => track.album));
+  const artistCount = nonEmptyCount(tracks.map((track) => track.artist));
   const totalDuration = tracks.reduce((total, track) => total + track.duration, 0);
 
   return (

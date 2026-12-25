@@ -10,10 +10,19 @@ export type LyricsInput = {
   duration: number;
 };
 
+export type LyricsWord = {
+  /** Start time in seconds. */
+  time: number;
+  /** Word or phrase text, including spacing needed between chunks. */
+  text: string;
+};
+
 export type LyricsLine = {
   /** Start time in seconds. */
   time: number;
   text: string;
+  /** Enhanced-LRC word/phrase timing chunks when present. */
+  words?: LyricsWord[];
 };
 
 export type ParsedLyrics = {
@@ -33,7 +42,7 @@ export type LyricsOutcome =
   /** No confident match; every usable LRCLIB search hit so the user can pick. */
   | { kind: "candidates"; results: ParsedLyrics[] }
   | { kind: "not-found" }
-  | { kind: "error"; message: string; retryAfterSeconds?: number };
+  | { kind: "error"; message: string; detail?: string; retryAfterSeconds?: number };
 
 export type LyricsWorkerRequest =
   | {
@@ -73,9 +82,14 @@ const UNKNOWN_METADATA = new Set([
   "",
   "artis tidak diketahui",
   "tanpa album",
+  "album tidak diketahui",
+  "no album",
   "unknown",
   "unknown artist",
   "unknown album",
+  "アーティスト不明",
+  "アルバム不明",
+  "アルバムなし",
 ]);
 
 function knownValue(value: string | null | undefined) {
@@ -134,12 +148,78 @@ function normalizeForMatch(value: string) {
 const OFFSET_TAG = /\[offset:\s*([+-]?\d+)\s*\]/i;
 const META_LINE = /^\[(?:ti|ar|al|au|by|re|ve|length|lang):.*\]$/i;
 const TIME_TAG = /\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]/g;
-const WORD_TAG = /<\d{1,3}:\d{1,2}(?:[.:]\d{1,3})?>/g;
+const WORD_TAG = /<(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?>/g;
+
+function parseTimeParts(minutes: string, seconds: string, fraction?: string) {
+  const minuteValue = Number(minutes);
+  const secondValue = Number(seconds);
+  if (!Number.isFinite(minuteValue) || !Number.isFinite(secondValue) || secondValue >= 60) {
+    return null;
+  }
+  const fractionValue = fraction ? Number(fraction) / 10 ** fraction.length : 0;
+  return minuteValue * 60 + secondValue + fractionValue;
+}
+
+function parseLineBody(
+  body: string,
+  lineTime: number,
+  offsetSeconds: number,
+): { text: string; words?: LyricsWord[] } {
+  const chunks: LyricsWord[] = [];
+  let hasWordTags = false;
+  let anchor: number | null = null;
+  let cursor = 0;
+  WORD_TAG.lastIndex = 0;
+  let match: RegExpExecArray | null;
+
+  const pushChunk = (raw: string, time: number | null) => {
+    const normalized = raw.replace(/\s+/g, " ");
+    if (!normalized) return;
+    if (!normalized.trim()) {
+      if (chunks.length > 0) chunks[chunks.length - 1].text += normalized;
+      return;
+    }
+    chunks.push({ time: time ?? lineTime, text: normalized });
+  };
+
+  while ((match = WORD_TAG.exec(body)) !== null) {
+    const before = body.slice(cursor, match.index);
+    if (before) pushChunk(before, anchor);
+    const tagTime = parseTimeParts(match[1], match[2], match[3]);
+    if (tagTime !== null) {
+      anchor = Math.max(0, tagTime - offsetSeconds);
+      hasWordTags = true;
+    }
+    cursor = WORD_TAG.lastIndex;
+  }
+  const tail = body.slice(cursor);
+  if (tail) pushChunk(tail, anchor);
+  if (chunks.length === 0) return { text: "" };
+
+  chunks[0].text = chunks[0].text.replace(/^\s+/, "");
+  chunks[chunks.length - 1].text = chunks[chunks.length - 1].text.replace(/\s+$/, "");
+
+  const normalizedChunks: LyricsWord[] = [];
+  let previousEndsWithSpace = false;
+  for (const chunk of chunks) {
+    let text = chunk.text;
+    if (previousEndsWithSpace) text = text.replace(/^ +/, "");
+    if (!text) continue;
+    normalizedChunks.push({ time: chunk.time, text });
+    previousEndsWithSpace = text.endsWith(" ");
+  }
+  if (normalizedChunks.length === 0) return { text: "" };
+
+  const text = normalizedChunks.map((chunk) => chunk.text).join("").trim();
+  if (!text) return { text: "" };
+  if (!hasWordTags) return { text };
+  return { text, words: normalizedChunks };
+}
 
 /**
  * Parses LRC timestamped lyrics into sorted lines. Supports multiple
  * timestamps per line, `mm:ss.xx` / `mm:ss.xxx` fractions, `[offset:ms]`
- * and strips enhanced-LRC word tags.
+ * and enhanced-LRC word timestamps (`<mm:ss.xx>`).
  */
 export function parseLrc(lrc: string): LyricsLine[] {
   const offsetMatch = lrc.match(OFFSET_TAG);
@@ -155,23 +235,30 @@ export function parseLrc(lrc: string): LyricsLine[] {
     TIME_TAG.lastIndex = 0;
     let match: RegExpExecArray | null;
     while ((match = TIME_TAG.exec(line)) !== null) {
-      const seconds = Number(match[2]);
-      if (seconds >= 60) continue;
-      const minutes = Number(match[1]);
-      const fraction = match[3] ? Number(match[3]) / 10 ** match[3].length : 0;
-      times.push(minutes * 60 + seconds + fraction);
+      const parsed = parseTimeParts(match[1], match[2], match[3]);
+      if (parsed !== null) times.push(parsed);
     }
     if (times.length === 0) continue;
 
-    const text = line
-      .replace(TIME_TAG, " ")
-      .replace(WORD_TAG, "")
-      .replace(/\s+/g, " ")
-      .trim();
-    if (!text) continue;
+    TIME_TAG.lastIndex = 0;
+    const body = line.replace(TIME_TAG, " ").trim();
+    if (!body) continue;
 
-    for (const time of times) {
-      lines.push({ time: Math.max(0, time - offsetSeconds), text });
+    const baseTime = Math.max(0, times[0] - offsetSeconds);
+    const parsed = parseLineBody(body, baseTime, offsetSeconds);
+    if (!parsed.text) continue;
+
+    for (const rawTime of times) {
+      const time = Math.max(0, rawTime - offsetSeconds);
+      const shift = time - baseTime;
+      const entry: LyricsLine = { time, text: parsed.text };
+      if (parsed.words) {
+        entry.words = parsed.words.map((word) => ({
+          time: Math.max(0, word.time + shift),
+          text: word.text,
+        }));
+      }
+      lines.push(entry);
     }
   }
 
@@ -183,7 +270,7 @@ type HttpResult =
   | { status: "ok"; data: unknown }
   | { status: "not-found" }
   | { status: "rate-limited"; retryAfterSeconds: number }
-  | { status: "error"; message: string };
+  | { status: "error"; message: string; detail?: string };
 
 async function request(url: string): Promise<HttpResult> {
   const controller = new AbortController();
@@ -204,20 +291,33 @@ async function request(url: string): Promise<HttpResult> {
     }
     if (response.status === 400) return { status: "not-found" };
     if (!response.ok) {
-      return { status: "error", message: i18n.t("errors:lyrics.badStatus", { status: response.status }) };
+      return {
+        status: "error",
+        message: i18n.t("errors:lyrics.badStatus", { status: response.status }),
+        detail: `LRCLIB responded with HTTP status ${response.status}.`,
+      };
     }
     const contentType = response.headers.get("content-type") ?? "";
     if (!contentType.includes("json")) {
-      return { status: "error", message: i18n.t("errors:lyrics.invalidResponse") };
+      return {
+        status: "error",
+        message: i18n.t("errors:lyrics.invalidResponse"),
+        detail: `LRCLIB returned a non-JSON response (${contentType || "unknown content type"}).`,
+      };
     }
     return { status: "ok", data: await response.json() };
   } catch (error) {
     if ((error as { name?: string } | null)?.name === "AbortError") {
-      return { status: "error", message: i18n.t("errors:lyrics.timeout") };
+      return {
+        status: "error",
+        message: i18n.t("errors:lyrics.timeout"),
+        detail: `LRCLIB request timed out after ${REQUEST_TIMEOUT_MS} ms.`,
+      };
     }
     return {
       status: "error",
       message: i18n.t("errors:lyrics.connectionFailed"),
+      detail: `LRCLIB request failed: ${error instanceof Error ? error.message : String(error)}`,
     };
   } finally {
     clearTimeout(timeout);
@@ -228,6 +328,7 @@ function rateLimitOutcome(seconds: number): LyricsOutcome {
   return {
     kind: "error",
     message: i18n.t("errors:lyrics.rateLimited", { seconds }),
+    detail: `LRCLIB rate limited requests; retry after ${seconds} seconds.`,
     retryAfterSeconds: seconds,
   };
 }
@@ -369,7 +470,9 @@ export async function searchLyrics(query: string): Promise<LyricsOutcome> {
     `${LRCLIB_BASE_URL}/api/search?q=${encodeURIComponent(trimmed)}`,
   );
   if (result.status === "rate-limited") return rateLimitOutcome(result.retryAfterSeconds);
-  if (result.status === "error") return { kind: "error", message: result.message };
+  if (result.status === "error") {
+    return { kind: "error", message: result.message, detail: result.detail };
+  }
   if (result.status !== "ok" || !Array.isArray(result.data)) return { kind: "not-found" };
 
   const records = (result.data as LrclibRecord[]).filter(hasLyricsContent);
@@ -408,7 +511,7 @@ export async function lookupLyrics(input: LyricsInput): Promise<LyricsOutcome> {
         plainFallback = parsed;
       }
     } else if (result.status === "error") {
-      return { kind: "error", message: result.message };
+      return { kind: "error", message: result.message, detail: result.detail };
     }
   }
 
@@ -419,7 +522,7 @@ export async function lookupLyrics(input: LyricsInput): Promise<LyricsOutcome> {
   if (result.status === "rate-limited") return rateLimitOutcome(result.retryAfterSeconds);
   if (result.status === "error") {
     if (plainFallback) return { kind: "found", lyrics: plainFallback };
-    return { kind: "error", message: result.message };
+    return { kind: "error", message: result.message, detail: result.detail };
   }
   const records =
     result.status === "ok" && Array.isArray(result.data)
@@ -454,7 +557,11 @@ export async function lookupLyrics(input: LyricsInput): Promise<LyricsOutcome> {
     }
     if (keywordResult.status === "error") {
       if (plainFallback) return { kind: "found", lyrics: plainFallback };
-      return { kind: "error", message: keywordResult.message };
+      return {
+        kind: "error",
+        message: keywordResult.message,
+        detail: keywordResult.detail,
+      };
     }
     if (keywordResult.status === "ok" && Array.isArray(keywordResult.data)) {
       keywordRecords = (keywordResult.data as LrclibRecord[]).filter(hasLyricsContent);

@@ -109,7 +109,7 @@ def _save_download_index(directory: Path, entries: dict[str, dict[str, Any]]) ->
         )
         temp.replace(target)
     except OSError as exc:
-        _log(f"gagal menyimpan indeks unduhan: {exc}")
+        _log(f"failed to save download index: {exc}")
 
 
 def _download_entry_matches(
@@ -263,7 +263,7 @@ def _collect_song_metadata(yt: YTMusic, video_id: str) -> dict[str, Any]:
                 duration = float(track["duration_seconds"])
             track_thumb = _pick_thumbnail(track)
     except Exception as exc:  # noqa: BLE001 - metadata lookup falls back to get_song
-        _log(f"get_watch_playlist gagal untuk {video_id}: {type(exc).__name__}: {exc}")
+        _log(f"get_watch_playlist failed for {video_id}: {type(exc).__name__}: {exc}")
 
     try:
         song = yt.get_song(video_id)
@@ -279,7 +279,7 @@ def _collect_song_metadata(yt: YTMusic, video_id: str) -> dict[str, Any]:
                     pass
             video_thumb = _pick_thumbnail(details)
     except Exception as exc:  # noqa: BLE001 - download continues with partial metadata
-        _log(f"get_song gagal untuk {video_id}: {type(exc).__name__}: {exc}")
+        _log(f"get_song failed for {video_id}: {type(exc).__name__}: {exc}")
 
     return {
         "title": title,
@@ -341,14 +341,14 @@ def _run_ffmpeg(
         if proc.returncode == 0 and output.is_file() and output.stat().st_size > 0:
             return
         stderr_lines = [line.strip() for line in (proc.stderr or "").splitlines() if line.strip()]
-        last_error = stderr_lines[-1] if stderr_lines else f"kode keluar {proc.returncode}"
-        _log(f"ffmpeg gagal (cover={with_cover}): {last_error}")
+        last_error = stderr_lines[-1] if stderr_lines else f"exit code {proc.returncode}"
+        _log(f"ffmpeg failed (cover={with_cover}): {last_error}")
         if output.exists():
             try:
                 output.unlink()
             except OSError:
                 pass
-    raise ValueError(f"Gagal memproses audio dengan ffmpeg: {last_error[:200]}")
+    raise ValueError(f"Failed to process audio with ffmpeg: {last_error[:200]}")
 
 
 def _handle_download_song(params: dict[str, Any]) -> dict[str, Any]:
@@ -357,9 +357,9 @@ def _handle_download_song(params: dict[str, Any]) -> dict[str, Any]:
     try:
         out_dir.mkdir(parents=True, exist_ok=True)
     except OSError as exc:
-        raise ValueError(f"Tidak dapat membuat folder unduhan: {exc}") from exc
+        raise ValueError(f"Could not create the download folder: {exc}") from exc
     if not out_dir.is_dir():
-        raise ValueError("Folder tujuan unduhan tidak valid.")
+        raise ValueError("Invalid download destination folder.")
 
     # The index lets an already-downloaded video be detected instantly, even
     # before metadata/network or ffmpeg availability is checked.
@@ -367,13 +367,13 @@ def _handle_download_song(params: dict[str, Any]) -> dict[str, Any]:
     exact = entries.get(video_id)
     if exact is not None and str(exact.get("videoId") or video_id) == video_id:
         existing_path = Path(exact["path"])
-        _log(f"duplikat: {video_id} -> {existing_path.name}")
+        _log(f"duplicate: {video_id} -> {existing_path.name}")
         return {
             "path": str(existing_path),
             "fileName": existing_path.name,
             "title": str(exact.get("title") or video_id),
-            "artist": str(exact.get("artist") or "YouTube Music"),
-            "album": str(exact.get("album") or "YouTube Music"),
+            "artist": str(exact.get("artist") or ""),
+            "album": str(exact.get("album") or ""),
             "year": exact.get("year"),
             "duration": exact.get("duration"),
             "duplicate": True,
@@ -384,8 +384,8 @@ def _handle_download_song(params: dict[str, Any]) -> dict[str, Any]:
     yt = _build_client()
     raw_meta = _collect_song_metadata(yt, video_id)
     title = str(raw_meta.get("title") or "").strip() or video_id
-    artist = str(raw_meta.get("artist") or "").strip() or "YouTube Music"
-    album = str(raw_meta.get("album") or "").strip() or "YouTube Music"
+    artist = str(raw_meta.get("artist") or "").strip()
+    album = str(raw_meta.get("album") or "").strip()
     year = raw_meta.get("year")
     duration = raw_meta.get("duration")
     thumbnail = raw_meta.get("thumbnail")
@@ -412,7 +412,7 @@ def _handle_download_song(params: dict[str, Any]) -> dict[str, Any]:
         # next lookup is an instant index hit.
         _save_download_index(out_dir, entries)
         existing_path = Path(existing["path"])
-        _log(f"duplikat: {video_id} -> {existing_path.name}")
+        _log(f"duplicate: {video_id} -> {existing_path.name}")
         return {
             "path": str(existing_path),
             "fileName": existing_path.name,
@@ -460,15 +460,15 @@ def _handle_download_song(params: dict[str, Any]) -> dict[str, Any]:
             )
         except FileNotFoundError as exc:
             raise ValueError(
-                "yt-dlp tidak ditemukan. Pasang yt-dlp agar lagu bisa diunduh."
+                "yt-dlp was not found. Install yt-dlp so songs can be downloaded."
             ) from exc
         except subprocess.TimeoutExpired as exc:
-            raise ValueError("Waktu habis saat mengunduh lagu dari YouTube Music.") from exc
+            raise ValueError("Timed out while downloading the song from YouTube Music.") from exc
 
         if proc.returncode != 0:
             lines = [line.strip() for line in (proc.stderr or "").splitlines() if line.strip()]
-            last = lines[-1] if lines else "yt-dlp gagal mengunduh audio."
-            raise ValueError(f"Gagal mengunduh lagu: {last[:240]}")
+            last = lines[-1] if lines else "yt-dlp failed to download audio."
+            raise ValueError(f"Failed to download the song: {last[:240]}")
 
         source = tmp_dir / "source.m4a"
         if not source.is_file():
@@ -476,7 +476,7 @@ def _handle_download_song(params: dict[str, Any]) -> dict[str, Any]:
                 p for p in tmp_dir.iterdir() if p.is_file() and p.stem == "source"
             )
             if not candidates:
-                raise ValueError("yt-dlp tidak menghasilkan file audio.")
+                raise ValueError("yt-dlp did not produce an audio file.")
             source = candidates[0]
 
         cover_path: Path | None = None
@@ -487,9 +487,7 @@ def _handle_download_song(params: dict[str, Any]) -> dict[str, Any]:
             ):
                 cover_path = cover_file
 
-        filename_stem = (
-            f"{artist} - {title}" if artist != "YouTube Music" else title
-        )
+        filename_stem = f"{artist} - {title}" if artist else title
         final_path = _unique_output_path(out_dir, _sanitize_filename(filename_stem))
         _run_ffmpeg(
             source,
@@ -499,7 +497,7 @@ def _handle_download_song(params: dict[str, Any]) -> dict[str, Any]:
             video_id,
             ffmpeg_path,
         )
-        _log(f"terunduh: {video_id} -> {final_path.name}")
+        _log(f"downloaded: {video_id} -> {final_path.name}")
 
     entries = _load_download_index(out_dir)
     entries[video_id] = {

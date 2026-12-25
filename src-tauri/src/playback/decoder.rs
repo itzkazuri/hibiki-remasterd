@@ -103,7 +103,7 @@ impl DecodedSession {
             .map_err(format_unavailable)?;
         let format = probed.format;
         let track = format.default_track().ok_or_else(|| {
-            AppError::InvalidInput("Berkas audio tidak memiliki track yang dapat diputar.".into())
+            AppError::InvalidInput("Audio file has no playable tracks.".into())
         })?;
         let codec_params = track.codec_params.clone();
         let track_id = track.id;
@@ -150,7 +150,7 @@ pub(super) fn apply_seek(
                 track_id: Some(session.track_id),
             },
         )
-        .map_err(|error| format!("Seek gagal: {error}"))?;
+        .map_err(|error| format!("Failed to seek: {error}"))?;
     session.decoder.reset();
     let base_seconds = session
         .time_base

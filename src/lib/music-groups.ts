@@ -1,5 +1,6 @@
 import { intlLocale } from "@/lib/i18n";
 import type { Track } from "@/lib/media";
+import { displayAlbum, displayArtist } from "@/lib/track-display";
 import { normalizeText, type TrackSortOrder } from "@/lib/track-filter";
 
 export type AlbumGroup = {
@@ -32,10 +33,6 @@ function collator() {
   return value;
 }
 
-function trimmed(value: string, fallback: string) {
-  return value.trim() || fallback;
-}
-
 export function groupAlbums(tracks: Track[]): AlbumGroup[] {
   const groups = new Map<
     string,
@@ -48,8 +45,8 @@ export function groupAlbums(tracks: Track[]): AlbumGroup[] {
   >();
 
   for (const track of tracks) {
-    const album = trimmed(track.album, "Tanpa album");
-    const artist = trimmed(track.artist, "Tanpa artis");
+    const album = displayAlbum(track.album);
+    const artist = displayArtist(track.artist);
     const key = `${normalizeText(album)}\u0000${normalizeText(artist)}`;
     let group = groups.get(key);
     if (!group) {
@@ -83,8 +80,7 @@ export function groupArtists(tracks: Track[]): ArtistGroup[] {
   >();
 
   for (const track of tracks) {
-    const rawArtist = track.artist.trim();
-    const name = rawArtist || "Tanpa artis";
+    const name = displayArtist(track.artist);
     const key = normalizeText(name) || name.toLocaleLowerCase();
     let group = groups.get(key);
     if (!group) {
@@ -92,7 +88,7 @@ export function groupArtists(tracks: Track[]): ArtistGroup[] {
       groups.set(key, group);
     }
     group.tracks.push(track);
-    group.albums.add(normalizeText(track.album.trim() || "Tanpa album"));
+    group.albums.add(normalizeText(displayAlbum(track.album)));
     group.duration += Number.isFinite(track.duration) ? track.duration : 0;
   }
 

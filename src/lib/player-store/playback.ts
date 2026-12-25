@@ -1,6 +1,7 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { getCachedCover, loadCoverArt } from "@/lib/cover-cache";
 import { translate } from "@/lib/i18n";
+import { logError } from "@/lib/logger";
 import type { Track } from "@/lib/media";
 import { isMidiTrack } from "@/lib/midi-player";
 import { syncMediaControls } from "@/lib/media-controls";
@@ -10,6 +11,7 @@ import { clamp, mediaErrorMessage, SOURCE_UNAVAILABLE } from "./helpers";
 import { updateMediaSession, updatePositionState } from "./media-session";
 import { disposeMidiIfUnused, ensureMidiPlayer } from "./midi";
 import { ensureNativePolling, stopNativePlayback } from "./native-audio";
+import { resolveNextQueueMove } from "./queue";
 import { clearResumePosition } from "./resume";
 import { isNativeAudioActive, runtime, USE_NATIVE_AUDIO } from "./runtime";
 import {
@@ -137,6 +139,7 @@ export async function startPlayback(track: Track, startAt = 0) {
   } catch (error) {
     if (usePlayerStore.getState().current?.id !== track.id) return;
     const detail = error instanceof Error ? error.message : String(error);
+    logError("web:player", error, `Failed to load audio for track '${track.id}'`);
     if (track.source === "youtube") {
       usePlayerStore.setState({
         isPlaying: false,
@@ -173,6 +176,7 @@ export async function startPlayback(track: Track, startAt = 0) {
       handleStatsPlaying();
     } catch (error) {
       if (usePlayerStore.getState().current?.id !== track.id) return;
+      logError("web:player", error, `Failed to play MIDI track '${track.id}'`);
       usePlayerStore.setState({
         isPlaying: false,
         loading: false,
@@ -210,11 +214,12 @@ export async function startPlayback(track: Track, startAt = 0) {
     } catch (error) {
       if (usePlayerStore.getState().current?.id !== track.id) return;
       const detail = error instanceof Error ? error.message : String(error);
+      logError("web:player", error, `Native playback failed for track '${track.id}'`);
       runtime.nativePlaying = false;
       let message = mediaErrorMessage();
-      if (detail.includes("Audio tidak tersedia")) {
+      if (detail.includes("Audio unavailable")) {
         message = translate("errors:player.audioUnavailable");
-      } else if (detail.includes("tidak ditemukan di pustaka")) {
+      } else if (detail.includes("Track not found in the current library")) {
         message = translate(SOURCE_UNAVAILABLE);
       }
       usePlayerStore.setState({
@@ -231,6 +236,7 @@ export async function startPlayback(track: Track, startAt = 0) {
   try {
     element = ensureAudio();
   } catch (error) {
+    logError("web:player", error, `Failed to initialize the audio engine for track '${track.id}'`);
     usePlayerStore.setState({
       isPlaying: false,
       loading: false,
@@ -264,6 +270,7 @@ export async function startPlayback(track: Track, startAt = 0) {
         // AbortError is expected when the user switches tracks quickly.
         if (name === "AbortError") return;
         if (usePlayerStore.getState().current?.id !== track.id) return;
+        logError("web:player", error, `Audio playback failed for track '${track.id}'`);
         usePlayerStore.setState({
           isPlaying: false,
           loading: false,
@@ -273,6 +280,7 @@ export async function startPlayback(track: Track, startAt = 0) {
       });
     }
   } catch (error) {
+    logError("web:player", error, `Audio playback failed to start for track '${track.id}'`);
     usePlayerStore.setState({
       isPlaying: false,
       loading: false,
@@ -300,7 +308,17 @@ export function resolveLocalCover(track: Track, requestId: number): string | nul
   return null;
 }
 
-export function loadTrack(track: Track, index: number, queue: Track[]) {
+export type QueueNavigation = {
+  shuffleOrder: number[];
+  shufflePosition: number;
+};
+
+export function loadTrack(
+  track: Track,
+  index: number,
+  queue: Track[],
+  navigation: QueueNavigation,
+) {
   endStatsSession();
   runtime.coverRequestId += 1;
   const requestId = runtime.coverRequestId;
@@ -315,6 +333,8 @@ export function loadTrack(track: Track, index: number, queue: Track[]) {
     current: track,
     queue,
     index,
+    shuffleOrder: navigation.shuffleOrder,
+    shufflePosition: navigation.shufflePosition,
     currentTime: 0,
     duration: track.duration,
     cover,
@@ -328,15 +348,6 @@ export function loadTrack(track: Track, index: number, queue: Track[]) {
   syncMediaControls();
 
   startPlayback(track, 0);
-}
-
-export function pickRandomIndex(length: number, currentIndex: number) {
-  if (length <= 1) return currentIndex;
-  let next = currentIndex;
-  while (next === currentIndex) {
-    next = Math.floor(Math.random() * length);
-  }
-  return next;
 }
 
 export function handleTrackEnded() {
@@ -365,20 +376,14 @@ export function handleTrackEnded() {
     return;
   }
 
-  let nextIndex: number;
-  if (state.shuffle) {
-    nextIndex = pickRandomIndex(state.queue.length, state.index);
-  } else {
-    nextIndex = state.index + 1;
-    if (nextIndex >= state.queue.length) {
-      if (state.repeat === "all") {
-        nextIndex = 0;
-      } else {
-        usePlayerStore.setState({ isPlaying: false, loading: false });
-        return;
-      }
-    }
+  const move = resolveNextQueueMove(state, { manual: false });
+  if (move.kind === "stop") {
+    usePlayerStore.setState({ isPlaying: false, loading: false });
+    return;
   }
 
-  loadTrack(state.queue[nextIndex], nextIndex, state.queue);
+  loadTrack(state.queue[move.index], move.index, state.queue, {
+    shuffleOrder: move.shuffleOrder,
+    shufflePosition: move.shufflePosition,
+  });
 }

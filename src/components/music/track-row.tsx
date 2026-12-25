@@ -6,6 +6,7 @@ import { TrackMenu } from "@/components/music/track-menu";
 import { cn } from "@/lib/m3e/cn";
 import { formatDuration, type Track } from "@/lib/media";
 import { usePlayerStore } from "@/lib/player-store";
+import { displayTrackMeta } from "@/lib/track-display";
 
 /**
  * Compact song row shared by the Music page list view and the Home page.
@@ -31,6 +32,7 @@ export function TrackRow({
 
   const isCurrent = currentId === track.id;
   const showPause = isCurrent && isPlaying;
+  const meta = displayTrackMeta(track.artist, track.album);
 
   function handlePlay() {
     if (isCurrent) togglePlay();
@@ -67,13 +69,8 @@ export function TrackRow({
         <p className="truncate text-title-small" title={track.title}>
           {track.title}
         </p>
-        <p
-          className="truncate text-body-small text-on-surface-variant"
-          title={`${track.artist} • ${track.album}`}
-        >
-          {track.artist}
-          <span className="mx-1 opacity-60">•</span>
-          {track.album}
+        <p className="truncate text-body-small text-on-surface-variant" title={meta}>
+          {meta}
         </p>
       </div>
 

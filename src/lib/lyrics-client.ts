@@ -9,6 +9,7 @@ import {
 } from "@/lib/lyrics-core";
 import { getCachedLyrics, rememberCachedLyrics } from "@/lib/lyrics-cache";
 import i18n, { currentLanguage } from "@/lib/i18n";
+import { logError } from "@/lib/logger";
 
 type Pending = { resolve: (outcome: LyricsOutcome) => void };
 
@@ -29,7 +30,8 @@ function ensureWorker(): Worker | null {
     worker = new Worker(new URL("../workers/lyrics.worker.ts", import.meta.url), {
       type: "module",
     });
-  } catch {
+  } catch (error) {
+    logError("web:lyrics", error, "Failed to start the lyrics worker");
     return null;
   }
   worker.onmessage = (event: MessageEvent<LyricsWorkerResponse>) => {
@@ -38,13 +40,23 @@ function ensureWorker(): Worker | null {
     pending.delete(event.data.id);
     entry.resolve(event.data.outcome);
   };
-  worker.onerror = () => {
+  worker.onerror = (event) => {
+    logError(
+      "web:lyrics",
+      event.message || "Lyrics worker error event",
+      "Lyrics worker failed",
+    );
     const failed = worker;
     worker = null;
     failed?.terminate();
     settleAll(i18n.t("errors:lyrics.workerFailed"));
   };
   worker.onmessageerror = () => {
+    logError(
+      "web:lyrics",
+      new Error("Lyrics worker message could not be deserialized"),
+      "Lyrics worker message error",
+    );
     const failed = worker;
     worker = null;
     failed?.terminate();
@@ -62,10 +74,13 @@ function requestFromWorker(
 ): Promise<LyricsOutcome> {
   const activeWorker = ensureWorker();
   if (!activeWorker) {
-    return fallback().catch((error: unknown) => ({
-      kind: "error" as const,
-      message: i18n.t(fallbackMessageKey, { error: String(error) }),
-    }));
+    return fallback().catch((error: unknown) => {
+      logError("web:lyrics", error, "Lyrics fallback request failed");
+      return {
+        kind: "error" as const,
+        message: i18n.t(fallbackMessageKey, { error: String(error) }),
+      };
+    });
   }
 
   const id = ++nextId;
@@ -74,7 +89,8 @@ function requestFromWorker(
     const request = buildRequest(id);
     try {
       activeWorker.postMessage(request);
-    } catch {
+    } catch (error) {
+      logError("web:lyrics", error, "Failed to send a lyrics worker request");
       pending.delete(id);
       resolve({ kind: "error", message: i18n.t("errors:lyrics.requestFailed") });
     }

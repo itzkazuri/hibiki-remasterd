@@ -19,12 +19,6 @@ const homeRoute = createRoute({
   component: lazyRouteComponent(() => import("@/routes/home"), "HomePage"),
 });
 
-const libraryRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/library",
-  component: lazyRouteComponent(() => import("@/routes/library"), "LibraryPage"),
-});
-
 const musicRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/music",
@@ -80,7 +74,6 @@ const statsRoute = createRoute({
 
 const routeTree = rootRoute.addChildren([
   homeRoute,
-  libraryRoute,
   musicRoute,
   youtubeMusicRoute,
   statsRoute,

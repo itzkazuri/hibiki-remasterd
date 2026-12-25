@@ -75,10 +75,10 @@ from hibiki_sidecar.media import (
     _upgrade_thumbnail_url,
     _ytimg_fallback,
 )
+from hibiki_sidecar.feed import _handle_get_home
 from hibiki_sidecar.metadata import (
     _build_client,
     _handle_get_album,
-    _handle_get_home,
     _handle_get_mood_categories,
     _handle_get_mood_playlists,
     _handle_get_playlist,

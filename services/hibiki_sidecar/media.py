@@ -145,7 +145,7 @@ def _download_cover(url: str | None, dest: Path, fallback_url: str | None = None
                     stream=True,
                 )
             except requests.RequestException as exc:
-                _log(f"gagal mengunduh cover {current}: {exc}")
+                _log(f"failed to download cover {current}: {exc}")
                 break
             if resp.status_code in (301, 302, 303, 307, 308):
                 location = resp.headers.get("Location")

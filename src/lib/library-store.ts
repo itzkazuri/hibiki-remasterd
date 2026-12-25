@@ -3,6 +3,7 @@ import { translate } from "@/lib/i18n";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-dialog";
 import type { Track } from "@/lib/media";
+import { logError } from "@/lib/logger";
 import { getSetting, setSetting } from "@/lib/user-settings";
 
 const FOLDERS_SETTING = "music_folders";
@@ -109,6 +110,7 @@ export const useLibraryStore = create<LibraryState>((set, get) => {
       });
     } catch (error) {
       if (sequence !== scanSequence) return;
+      logError("web:library", error, `Failed to scan music folders: ${folders.join(", ")}`);
       set({ loading: false, scanned: true, error: String(error) });
     }
   }
@@ -133,6 +135,7 @@ export const useLibraryStore = create<LibraryState>((set, get) => {
         const folders = await loadFolders();
         await applyFolders(folders, { persist: folders.length > 0 });
       } catch (error) {
+        logError("web:library", error, "Failed to initialize the music library");
         set({ loading: false, scanned: true, error: String(error) });
       }
     },
@@ -167,6 +170,7 @@ export const useLibraryStore = create<LibraryState>((set, get) => {
         const paths = list.filter((value): value is string => typeof value === "string");
         if (paths.length > 0) await get().addFolders(paths);
       } catch (error) {
+        logError("web:library", error, "Failed to open the music folder picker");
         set({ error: String(error) });
       }
     },

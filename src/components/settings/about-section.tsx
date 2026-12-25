@@ -17,6 +17,7 @@ import { HibikiLogo } from "@/components/brand/hibiki-logo";
 import { Icon } from "@/components/m3e/icon";
 import { SettingsCard } from "@/components/settings/settings-card";
 import { APP_VERSION } from "@/lib/app-version";
+import { openLogFolder, reportOnGitHub } from "@/lib/logger";
 import gpl3License from "@/assets/licenses/GPL-3.0.txt?raw";
 
 const STACK = ["Tauri 2", "React 19", "Material 3 Expressive", "Rust", "SQLite"];
@@ -134,6 +135,31 @@ export function AboutSection() {
             <Icon name="info" size={20} />
             {t("about.openFfmpegLicense")}
           </Button>
+        </div>
+      </SettingsCard>
+
+      <SettingsCard
+        title={t("about.bugReportTitle")}
+        description={t("about.bugReportDescription")}
+        icon="bug_report"
+      >
+        <div className="flex flex-col items-start gap-3">
+          <p className="text-body-medium text-on-surface-variant">
+            {t("about.bugReportHint")}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="tonal"
+              onClick={() => void reportOnGitHub("Bug report")}
+            >
+              <Icon name="bug_report" size={20} />
+              {t("about.reportBug")}
+            </Button>
+            <Button variant="outlined" onClick={() => void openLogFolder()}>
+              <Icon name="folder_open" size={20} />
+              {t("about.openLogFolder")}
+            </Button>
+          </div>
         </div>
       </SettingsCard>
 

@@ -345,21 +345,21 @@ Function WebView2RequirementPage
     Abort
   ${EndIf}
 
-  !insertmacro MUI_HEADER_TEXT "Microsoft Edge WebView2 dibutuhkan" "Hibiki memerlukan WebView2 Runtime agar dapat berjalan."
+  !insertmacro MUI_HEADER_TEXT "Microsoft Edge WebView2 is required" "Hibiki needs the WebView2 Runtime to run."
   nsDialogs::Create 1018
   Pop $0
   ${If} $0 == error
     Abort
   ${EndIf}
 
-  ${NSD_CreateLabel} 0 0 100% 36u "Microsoft Edge WebView2 Runtime belum terpasang. Hibiki membutuhkan WebView2 agar dapat berjalan. Klik tombol di bawah untuk membuka halaman resmi WebView2, unduh dan pasang runtime-nya, lalu klik Periksa ulang."
+  ${NSD_CreateLabel} 0 0 100% 36u "Microsoft Edge WebView2 Runtime is not installed. Hibiki needs WebView2 to run. Click the button below to open the official WebView2 page, download and install the runtime, then click Check again."
   Pop $0
-  ${NSD_CreateLabel} 0 42u 100% 16u "Status: Microsoft Edge WebView2 belum terpasang."
+  ${NSD_CreateLabel} 0 42u 100% 16u "Status: Microsoft Edge WebView2 is not installed."
   Pop $WebView2StatusLabel
-  ${NSD_CreateButton} 0 62u 100% 16u "Buka halaman WebView2"
+  ${NSD_CreateButton} 0 62u 100% 16u "Open WebView2 page"
   Pop $0
   ${NSD_OnClick} $0 OpenWebView2Page
-  ${NSD_CreateButton} 0 82u 100% 16u "Periksa ulang status WebView2"
+  ${NSD_CreateButton} 0 82u 100% 16u "Check WebView2 status again"
   Pop $0
   ${NSD_OnClick} $0 RecheckWebView2
 
@@ -379,18 +379,18 @@ Function RecheckWebView2
   Pop $0
   Call DetectWebView2
   ${If} $WebView2Available == "1"
-    ${NSD_SetText} $WebView2StatusLabel "Status: Microsoft Edge WebView2 terdeteksi. Klik Lanjut untuk melanjutkan."
+    ${NSD_SetText} $WebView2StatusLabel "Status: Microsoft Edge WebView2 detected. Click Next to continue."
     GetDlgItem $0 $HWNDPARENT 1
     EnableWindow $0 1
   ${Else}
-    ${NSD_SetText} $WebView2StatusLabel "Status: Microsoft Edge WebView2 masih belum terdeteksi. Pastikan pemasangan selesai, lalu periksa ulang."
+    ${NSD_SetText} $WebView2StatusLabel "Status: Microsoft Edge WebView2 is still not detected. Make sure installation finished, then check again."
   ${EndIf}
 FunctionEnd
 
 Function WebView2RequirementPageLeave
   Call DetectWebView2
   ${If} $WebView2Available != "1"
-    MessageBox MB_ICONEXCLAMATION|MB_OK "Microsoft Edge WebView2 Runtime belum terpasang. Silakan pasang WebView2 dari halaman resmi Microsoft terlebih dahulu." /SD IDOK
+    MessageBox MB_ICONEXCLAMATION|MB_OK "Microsoft Edge WebView2 Runtime is not installed. Install WebView2 from the official Microsoft page first." /SD IDOK
     Abort
   ${EndIf}
 FunctionEnd
@@ -415,9 +415,9 @@ Function .onInit
   ; Windows 7/8.1 cannot run current WebView2 runtimes; tell the user and stop.
   ${IfNot} ${AtLeastWin10}
     ${If} ${Silent}
-      !insertmacro WriteErrorToConsole "Hibiki membutuhkan Windows 10 atau Windows 11. Windows 7/8.1 tidak didukung.$\r$\n"
+      !insertmacro WriteErrorToConsole "Hibiki requires Windows 10 or Windows 11. Windows 7/8.1 is not supported.$\r$\n"
     ${Else}
-      MessageBox MB_ICONSTOP|MB_OK "Hibiki membutuhkan Windows 10 atau Windows 11.$\r$\n$\r$\nWindows 7 dan Windows 8.1 tidak lagi didukung karena Microsoft Edge WebView2 tidak tersedia untuk versi tersebut. Silakan upgrade ke Windows 10 atau Windows 11 terlebih dahulu." /SD IDOK
+      MessageBox MB_ICONSTOP|MB_OK "Hibiki requires Windows 10 or Windows 11.$\r$\n$\r$\nWindows 7 and Windows 8.1 are no longer supported because Microsoft Edge WebView2 is not available for those versions. Please upgrade to Windows 10 or Windows 11 first." /SD IDOK
     ${EndIf}
     Abort
   ${EndIf}
@@ -427,9 +427,9 @@ Function .onInit
   ${OrIf} $PassiveMode = 1
     Call DetectWebView2
     ${If} $WebView2Available != "1"
-      !insertmacro WriteErrorToConsole "Microsoft Edge WebView2 Runtime belum terpasang. Pasang dari https://developer.microsoft.com/microsoft-edge/webview2/ lalu jalankan ulang installer.$\r$\n"
+      !insertmacro WriteErrorToConsole "Microsoft Edge WebView2 Runtime is not installed. Install it from https://developer.microsoft.com/microsoft-edge/webview2/ and run the installer again.$\r$\n"
       ${IfNot} ${Silent}
-        MessageBox MB_ICONSTOP|MB_OK "Microsoft Edge WebView2 Runtime belum terpasang.$\r$\n$\r$\nHibiki membutuhkan WebView2. Unduh dan pasang dari halaman resmi WebView2, lalu jalankan ulang installer:$\r$\nhttps://developer.microsoft.com/microsoft-edge/webview2/" /SD IDOK
+        MessageBox MB_ICONSTOP|MB_OK "Microsoft Edge WebView2 Runtime is not installed.$\r$\n$\r$\nHibiki requires WebView2. Download and install it from the official WebView2 page, then run the installer again:$\r$\nhttps://developer.microsoft.com/microsoft-edge/webview2/" /SD IDOK
       ${EndIf}
       Abort
     ${EndIf}

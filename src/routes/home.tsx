@@ -17,6 +17,7 @@ import { usePlayerStore } from "@/lib/player-store";
 import { useStatsStore } from "@/lib/stats-store";
 import { groupAlbums, groupArtists, sortGroups } from "@/lib/music-groups";
 import { matchesText } from "@/lib/track-filter";
+import { useLibraryLayout } from "@/lib/use-library-layout";
 
 function SectionHeader({
   title,
@@ -61,7 +62,7 @@ export function HomePage() {
   const { t } = useTranslation(["home", "music"]);
   const navigate = useNavigate();
   const [query, setQuery] = useState("");
-  const [trackLayout, setTrackLayout] = useState<"grid" | "list">("grid");
+  const [trackLayout, setTrackLayout] = useLibraryLayout();
   const folders = useLibraryStore((state) => state.folders);
   const tracks = useLibraryStore((state) => state.tracks);
   const loading = useLibraryStore((state) => state.loading);

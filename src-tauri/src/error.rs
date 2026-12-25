@@ -4,9 +4,9 @@ use serde::{Serialize, Serializer};
 /// the frontend can show it directly in an inline error banner.
 #[derive(Debug, thiserror::Error)]
 pub enum AppError {
-    #[error("Gagal mengakses data pengguna: {0}")]
+    #[error("Failed to access user data: {0}")]
     Database(#[from] rusqlite::Error),
-    #[error("Gagal mengakses berkas: {0}")]
+    #[error("Failed to access file: {0}")]
     Io(#[from] std::io::Error),
     #[error("{0}")]
     InvalidInput(String),
@@ -19,6 +19,7 @@ impl Serialize for AppError {
     where
         S: Serializer,
     {
+        crate::logging::warn("backend", format!("Request failed: {self}"));
         serializer.serialize_str(&self.to_string())
     }
 }

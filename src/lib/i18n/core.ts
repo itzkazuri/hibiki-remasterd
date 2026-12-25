@@ -75,7 +75,6 @@ export function baseI18nOptions(language: AppLanguage) {
     ns: [
       "common",
       "home",
-      "library",
       "music",
       "youtube",
       "player",

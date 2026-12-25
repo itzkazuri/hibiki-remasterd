@@ -1,6 +1,10 @@
 import type { Track } from "@/lib/media";
 import type { YtMusicItem } from "./types";
 
+function cleanMetadata(value: string | null | undefined): string {
+  return (value ?? "").trim();
+}
+
 export function isYtPlayable(item: YtMusicItem): boolean {
   return Boolean(item.videoId);
 }
@@ -23,8 +27,8 @@ export function ytItemToTrack(item: YtMusicItem): Track {
     id: `ytmusic:${videoId}`,
     path: `https://music.youtube.com/watch?v=${videoId}`,
     title: item.title,
-    artist: item.artists || "YouTube Music",
-    album: item.album || "YouTube Music",
+    artist: cleanMetadata(item.artists),
+    album: cleanMetadata(item.album),
     duration: seconds,
     source: "youtube",
     videoId,

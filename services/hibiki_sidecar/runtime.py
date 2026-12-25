@@ -176,7 +176,7 @@ def _ensure_auth_token(raw_token: str | None) -> str:
     global AUTH_TOKEN
     token = raw_token.strip().lower() if isinstance(raw_token, str) else ""
     if not AUTH_TOKEN_RE.fullmatch(token):
-        _log("menolak start: token autentikasi sidecar tidak tersedia atau tidak valid")
+        _log("startup rejected: sidecar authentication token is missing or invalid")
         raise SystemExit(2)
     AUTH_TOKEN = token
     return token
@@ -198,8 +198,8 @@ def _enforce_launch_security() -> None:
             or launcher_name.startswith("hibiki_lib")
         ):
             _log(
-                "menolak start: proses induk tidak diizinkan "
-                f"({launcher_name or 'tidak diketahui'})"
+                "startup rejected: parent process is not allowed "
+                f"({launcher_name or 'unknown'})"
             )
             raise SystemExit(2)
 
@@ -218,9 +218,13 @@ def _log_path() -> Path | None:
     """Best-effort log file so startup failures survive a missing stderr.
 
     GUI apps on Windows launch this sidecar without a console, so `sys.stderr`
-    can be `None`. Logging to a file keeps those failures diagnosable.
+    can be `None`. Logging to a file keeps those failures diagnosable. The
+    desktop app passes `HIBIKI_LOG_DIR` so all components share one log folder.
     """
     try:
+        log_dir = os.environ.get("HIBIKI_LOG_DIR")
+        if log_dir:
+            return Path(log_dir) / "ytpmusic.log"
         override = os.environ.get("HIBIKI_CACHE_ROOT")
         if override:
             return Path(override) / "logs" / "ytpmusic.log"
@@ -249,7 +253,9 @@ def _log(msg: str) -> None:
         if path.is_file() and path.stat().st_size > MAX_LOG_BYTES:
             path.replace(path.with_suffix(".log.old"))
         with path.open("a", encoding="utf-8", errors="replace") as handle:
-            handle.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {line}\n")
+            handle.write(
+                f"{time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())} {line}\n"
+            )
     except Exception:  # noqa: BLE001 - logging must never crash the sidecar
         pass
 
@@ -259,8 +265,8 @@ def _configure_stdio() -> None:
 
     Windows pipes default to the ANSI code page, which raises
     `UnicodeEncodeError` as soon as a response contains Japanese text. That
-    killed the sidecar mid-response and surfaced in the app as "sidecar
-    menutup koneksi tanpa respons".
+    killed the sidecar mid-response and surfaced in the app as "the sidecar
+    closed the connection without responding".
     """
     for stream, errors in (
         (sys.stdin, "replace"),

@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { translate } from "@/lib/i18n";
+import { logError } from "@/lib/logger";
 
 export type Playlist = {
   id: string;
@@ -27,6 +28,11 @@ type PlaylistState = {
 
 const desktopOnly = () => translate("errors:playlist.desktopOnly");
 
+function fail(context: string, error: unknown): string {
+  logError("web:playlist", error, context);
+  return String(error);
+}
+
 export const usePlaylistStore = create<PlaylistState>((set, get) => ({
   playlists: [],
   loading: false,
@@ -44,7 +50,11 @@ export const usePlaylistStore = create<PlaylistState>((set, get) => ({
       const playlists = await invoke<Playlist[]>("list_playlists");
       set({ playlists, loading: false, loaded: true });
     } catch (error) {
-      set({ loading: false, loaded: true, error: String(error) });
+      set({
+        loading: false,
+        loaded: true,
+        error: fail("Failed to load playlists", error),
+      });
     }
   },
 
@@ -59,7 +69,7 @@ export const usePlaylistStore = create<PlaylistState>((set, get) => ({
       set((state) => ({ playlists: [...state.playlists, playlist] }));
       return playlist;
     } catch (error) {
-      set({ error: String(error) });
+      set({ error: fail(`Failed to create playlist '${name}'`, error) });
       return null;
     }
   },
@@ -77,7 +87,9 @@ export const usePlaylistStore = create<PlaylistState>((set, get) => ({
       }));
       return playlist;
     } catch (error) {
-      set({ error: String(error) });
+      set({
+        error: fail(`Failed to rename playlist '${playlistId}' to '${name}'`, error),
+      });
       return null;
     }
   },
@@ -93,7 +105,7 @@ export const usePlaylistStore = create<PlaylistState>((set, get) => ({
       set((state) => ({ playlists: state.playlists.filter((item) => item.id !== playlistId) }));
       return true;
     } catch (error) {
-      set({ error: String(error) });
+      set({ error: fail(`Failed to delete playlist '${playlistId}'`, error) });
       return false;
     }
   },
@@ -114,7 +126,9 @@ export const usePlaylistStore = create<PlaylistState>((set, get) => ({
       }));
       return true;
     } catch (error) {
-      set({ error: String(error) });
+      set({
+        error: fail(`Failed to add a track to playlist '${playlistId}'`, error),
+      });
       return false;
     }
   },
@@ -135,7 +149,9 @@ export const usePlaylistStore = create<PlaylistState>((set, get) => ({
       }));
       return true;
     } catch (error) {
-      set({ error: String(error) });
+      set({
+        error: fail(`Failed to remove a track from playlist '${playlistId}'`, error),
+      });
       return false;
     }
   },
@@ -151,7 +167,7 @@ export const usePlaylistStore = create<PlaylistState>((set, get) => ({
       set({ playlists: [] });
       return true;
     } catch (error) {
-      set({ error: String(error) });
+      set({ error: fail("Failed to clear all playlists", error) });
       return false;
     }
   },

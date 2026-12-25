@@ -113,6 +113,8 @@
     "openAlbum": "Open album {{name}}",
     "openArtist": "Open artist {{name}}",
     "playAlbum": "Play album {{name}}",
-    "playArtist": "Play artist {{name}}"
+    "playArtist": "Play artist {{name}}",
+    "unknownAlbum": "Unknown album",
+    "unknownArtist": "Unknown artist"
   }
 }

@@ -25,7 +25,7 @@ Semua data pustaka, playlist, riwayat, dan pengaturan disimpan secara lokal di p
 ### Pustaka musik lokal
 - Memindai satu atau beberapa folder musik dan membaca judul, artis, album, sampul, serta durasi.
 - Beranda dengan ringkasan pustaka, lagu terakhir diputar, album, dan artis.
-- Tampilan Pustaka dan Musik dengan pencarian, filter, daftar/grid virtual, serta navigasi album/artis.
+- Tampilan Musik dengan pencarian, filter, daftar/grid virtual, serta navigasi album/artis.
 - Membuka berkas audio dari file manager dan meneruskannya ke jendela Hibiki yang sedang berjalan.
 
 ### Pemutar audio
@@ -40,8 +40,10 @@ Semua data pustaka, playlist, riwayat, dan pengaturan disimpan secara lokal di p
 - Pencarian cadangan muncul hanya saat lirik belum ditemukan atau lewat prompt **“Bukan lirik lagu ini?”**.
 - Deteksi kandidat otomatis: pengguna memilih hasil yang benar, lalu pilihan disimpan per lagu.
 - Klik baris lirik tersinkron untuk melompat ke bagian lagu tersebut.
+- Sorotan karaoke kata per kata mengikuti timestamp kata LRC enhanced bila tersedia dan menginterpolasi waktu secara halus untuk lirik tersinkron per baris.
 
 ### YouTube Music (tidak resmi)
+- Beranda otomatis mengikuti wilayah berbasis IP: tangga lagu trending setempat, rekomendasi YouTube Music, rilis baru, lagu trending, video musik baru, serta kategori suasana hati dan genre.
 - Pencarian lagu, beranda, kategori suasana hati (mood), detail album, dan playlist.
 - Streaming audio melalui proxy lokal Hibiki.
 - Unduhan offline dengan `yt-dlp` + FFmpeg, lengkap dengan metadata dan sampul.

@@ -56,7 +56,7 @@ pkgs.stdenv.mkDerivation rec {
   '';
 
   meta = with lib; {
-    description = "Pemutar musik lokal dan YouTube Music";
+    description = "Local music player with YouTube Music";
     homepage = "https://github.com/itzkazuri/hibiki-remasterd";
     license = licenses.mit;
     platforms = [ "x86_64-linux" "aarch64-linux" ];

@@ -5,6 +5,7 @@ import {
   type YtSearchFilter,
 } from "@/lib/ytmusic";
 import { intlLocale, translate } from "@/lib/i18n";
+import { displayAlbum, displayArtist } from "@/lib/track-display";
 
 export const YT_MOOD_ORDER = [
   "Chill",
@@ -45,6 +46,9 @@ const SECTION_KEYS: Record<string, string> = {
   Recaps: "recaps",
   "Mixed for you": "mixedForYou",
   "Forgotten favorites": "forgottenFavorites",
+  "Trending on YouTube Music": "trendingOnYouTubeMusic",
+  "New music videos": "newMusicVideos",
+  "Top charts": "topCharts",
 };
 
 export const YT_SEARCH_FILTERS: {
@@ -131,22 +135,31 @@ export function formatYtViews(raw?: string | null): string | null {
 }
 
 export function ytRowSubtitle(item: YtMusicItem): string {
-  const parts = [item.artists, formatYtViews(item.views), item.album].filter(
-    (part): part is string => Boolean(part && part.trim()),
-  );
-  return parts.length > 0 ? parts.join(" • ") : ytTypeLabel(item);
+  const parts = [
+    displayArtist(item.artists),
+    formatYtViews(item.views),
+    displayAlbum(item.album),
+  ].filter((part): part is string => Boolean(part && part.trim()));
+  return parts.join(" • ");
 }
 
 export function ytCardSubtitle(item: YtMusicItem): string {
   const description = item.description?.trim();
   if (description) return description;
-  if (item.videoId)
+  if (item.videoId) {
     return translate("youtube:card.song", {
-      artist: item.artists || "YouTube Music",
+      artist: displayArtist(item.artists),
     });
-  return [ytTypeLabel(item), item.artists].filter(Boolean).join(" • ");
+  }
+  const type = ytTypeLabel(item);
+  if (item.browseId?.startsWith("MPRE") || item.resultType === "album") {
+    return `${type} • ${displayArtist(item.artists)}`;
+  }
+  return [type, item.artists?.trim()].filter(Boolean).join(" • ");
 }
 
 export function isYtCollectionLike(item: YtMusicItem): boolean {
-  return !isYtPlayable(item) || Boolean(item.playlistId) || Boolean(item.browseId);
+  // Playable entries stay song rows even when YouTube includes a context
+  // playlist or browse ID (for example explore trending tracks).
+  return !isYtPlayable(item);
 }

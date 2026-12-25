@@ -128,7 +128,7 @@ pub fn open_audio_files(
             return Ok(tracks);
         }
         return Err(AppError::InvalidInput(
-            "Tidak ada file audio yang dapat dibuka.".into(),
+            "No audio files could be opened.".into(),
         ));
     }
 

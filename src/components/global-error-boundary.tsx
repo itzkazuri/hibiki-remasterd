@@ -10,64 +10,121 @@ import {
   DialogTitle,
 } from "@/components/m3e/dialog"
 import { Button } from "@/components/m3e/button"
+import {
+  copyDiagnosticReport,
+  formatError,
+  logger,
+  openLogFolder,
+  reportOnGitHub,
+} from "@/lib/logger"
 
 type ErrorReport = { title: string; detail: string }
 
-function errorDetail(value: unknown): string {
-  if (value instanceof Error) return value.stack || value.message
-  if (typeof value === "string") return value
-  try { return JSON.stringify(value, null, 2) || String(value) } catch { return String(value) }
-}
-
 class ErrorBoundary extends React.Component<
-  { onError: (error: unknown) => void; children: React.ReactNode },
+  {
+    onError: (error: unknown, componentStack: string) => void
+    children: React.ReactNode
+  },
   { failed: boolean }
 > {
   state = { failed: false }
-  static getDerivedStateFromError() { return { failed: true } }
-  componentDidCatch(error: Error) { this.props.onError(error) }
-  render() { return this.state.failed ? null : this.props.children }
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+  componentDidCatch(error: Error, info: React.ErrorInfo) {
+    this.props.onError(error, info.componentStack ?? "")
+  }
+  render() {
+    return this.state.failed ? null : this.props.children
+  }
 }
 
 export function GlobalErrorBoundary({ children }: { children: React.ReactNode }) {
   const { t } = useTranslation("errors")
   const [report, setReport] = React.useState<ErrorReport | null>(null)
-  const reportError = React.useCallback((value: unknown, title = t("global.title")) => {
-    setReport({ title, detail: errorDetail(value) })
-  }, [t])
+  const [resetKey, setResetKey] = React.useState(0)
+  const [notice, setNotice] = React.useState<string | null>(null)
 
-  React.useEffect(() => {
-    const onError = (event: ErrorEvent) => reportError(event.error ?? event.message)
-    const onRejection = (event: PromiseRejectionEvent) => reportError(event.reason)
-    window.addEventListener("error", onError)
-    window.addEventListener("unhandledrejection", onRejection)
-    return () => {
-      window.removeEventListener("error", onError)
-      window.removeEventListener("unhandledrejection", onRejection)
-    }
-  }, [reportError])
+  const reportError = React.useCallback(
+    (value: unknown, componentStack = "") => {
+      const base = formatError(value)
+      const detail = componentStack
+        ? `${base}\nComponent stack:${componentStack}`
+        : base
+      logger.error("web:react", `Uncaught React render error: ${detail}`)
+      setNotice(null)
+      setReport({ title: t("global.title"), detail })
+    },
+    [t],
+  )
+
+  const recover = React.useCallback(() => {
+    setNotice(null)
+    setReport(null)
+    setResetKey((key) => key + 1)
+  }, [])
 
   const copyDetail = async () => {
     if (!report) return
-    try { await navigator.clipboard.writeText(report.detail) } catch { /* Clipboard may be unavailable. */ }
+    const copied = await copyDiagnosticReport(report.title, report.detail)
+    if (copied) setNotice(t("global.copied"))
   }
 
-  return <>
-    <ErrorBoundary onError={reportError}>{children}</ErrorBoundary>
-    <Dialog open={report !== null} onOpenChange={(open) => { if (!open) setReport(null) }}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{report?.title}</DialogTitle>
-          <DialogDescription>{t("global.description")}</DialogDescription>
-        </DialogHeader>
-        <DialogBody>
-          <pre className="max-h-64 overflow-auto rounded-lg bg-surface-container-low p-3 text-body-small whitespace-pre-wrap break-words text-on-surface">{report?.detail}</pre>
-        </DialogBody>
-        <DialogFooter>
-          <Button variant="text" onClick={() => void copyDetail()}>{t("global.copy")}</Button>
-          <Button onClick={() => setReport(null)}>{t("global.dismiss")}</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  </>
+  const openFolder = async () => {
+    const opened = await openLogFolder()
+    if (!opened) setNotice(t("global.logFolderFailed"))
+  }
+
+  return (
+    <>
+      <ErrorBoundary key={resetKey} onError={reportError}>
+        {children}
+      </ErrorBoundary>
+      <Dialog
+        open={report !== null}
+        onOpenChange={(open) => {
+          if (!open) recover()
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{report?.title}</DialogTitle>
+            <DialogDescription>
+              {t("global.description")} {t("global.reportHint")}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogBody className="flex flex-col gap-3">
+            <pre className="max-h-64 overflow-auto rounded-lg bg-surface-container-low p-3 text-body-small whitespace-pre-wrap break-words text-on-surface">
+              {report?.detail}
+            </pre>
+            {notice && (
+              <p className="text-body-small text-on-surface-variant">{notice}</p>
+            )}
+          </DialogBody>
+          <DialogFooter className="flex flex-wrap justify-end gap-2">
+            <Button variant="text" onClick={() => void copyDetail()}>
+              {t("global.copy")}
+            </Button>
+            <Button variant="text" onClick={() => void openFolder()}>
+              {t("global.openLogFolder")}
+            </Button>
+            <Button
+              variant="tonal"
+              onClick={() => {
+                if (report) void reportOnGitHub(report.title, report.detail)
+              }}
+            >
+              {t("global.reportOnGithub")}
+            </Button>
+            <Button variant="tonal" onClick={recover}>
+              {t("global.retry")}
+            </Button>
+            <Button onClick={() => window.location.reload()}>
+              {t("global.reload")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
+  )
 }

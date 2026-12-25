@@ -104,20 +104,20 @@ def _resolve_stream_url(video_id: str) -> dict[str, Any]:
         )
     except FileNotFoundError as exc:
         raise ValueError(
-            "yt-dlp tidak ditemukan. Pasang yt-dlp agar lagu YouTube Music bisa diputar."
+            "yt-dlp was not found. Install yt-dlp so YouTube Music songs can be played."
         ) from exc
     except subprocess.TimeoutExpired as exc:
-        raise ValueError("Waktu habis saat mengambil audio dari YouTube Music.") from exc
+        raise ValueError("Timed out while resolving audio from YouTube Music.") from exc
 
     if proc.returncode != 0:
         lines = [line.strip() for line in (proc.stderr or "").splitlines() if line.strip()]
-        last = lines[-1] if lines else "yt-dlp gagal mengekstrak audio."
-        raise ValueError(f"Tidak dapat memutar lagu ini: {last[:240]}")
+        last = lines[-1] if lines else "yt-dlp failed to extract audio."
+        raise ValueError(f"Cannot play this song: {last[:240]}")
 
     try:
         info = json.loads(proc.stdout)
     except json.JSONDecodeError as exc:
-        raise ValueError("Respons yt-dlp tidak dapat dibaca.") from exc
+        raise ValueError("Could not read the yt-dlp response.") from exc
 
     url = info.get("url") if isinstance(info, dict) else None
     if not isinstance(url, str) or not _is_googlevideo_url(url):
@@ -129,7 +129,8 @@ def _resolve_stream_url(video_id: str) -> dict[str, Any]:
                     url = candidate
                     break
     if not isinstance(url, str) or not _is_googlevideo_url(url):
-        raise ValueError("yt-dlp tidak mengembalikan URL audio yang valid.")
+        if not _is_googlevideo_url(url):
+            raise ValueError("yt-dlp did not return a valid audio URL.")
 
     raw_headers = info.get("http_headers") if isinstance(info, dict) else None
     headers: dict[str, str] = {}
@@ -164,7 +165,7 @@ def _resolve_stream_url(video_id: str) -> dict[str, Any]:
         "title": info.get("title") if isinstance(info, dict) else None,
     }
     warmed = _warm_stream_url(url, headers)
-    _log(f"stream {video_id}: {'siap' if warmed else 'warm-up tertunda'}")
+    _log(f"stream {video_id}: {'ready' if warmed else 'warm-up pending'}")
     _stream_cache[video_id] = (time.time(), result)
     _stream_cache.move_to_end(video_id)
     while len(_stream_cache) > MAX_STREAM_CACHE_ENTRIES:

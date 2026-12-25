@@ -13,12 +13,12 @@ fn clean_playlist_name(name: &str) -> AppResult<String> {
     let trimmed = name.trim();
     if trimmed.is_empty() {
         return Err(AppError::InvalidInput(
-            "Nama playlist tidak boleh kosong.".into(),
+            "Playlist name cannot be empty.".into(),
         ));
     }
     if trimmed.chars().count() > MAX_PLAYLIST_NAME_CHARS {
         return Err(AppError::InvalidInput(format!(
-            "Nama playlist maksimal {MAX_PLAYLIST_NAME_CHARS} karakter."
+            "Playlist name must be at most {MAX_PLAYLIST_NAME_CHARS} characters."
         )));
     }
     Ok(trimmed.to_string())
@@ -38,7 +38,7 @@ fn load_playlist(conn: &Connection, id: &str) -> AppResult<Playlist> {
             },
         )
         .optional()?
-        .ok_or_else(|| AppError::NotFound("Playlist tidak ditemukan.".into()))?;
+        .ok_or_else(|| AppError::NotFound("Playlist not found.".into()))?;
 
     let mut stmt = conn.prepare(
         "SELECT track_path FROM playlist_tracks
@@ -69,7 +69,7 @@ fn ensure_playlist_exists(conn: &Connection, id: &str) -> AppResult<()> {
     if exists {
         Ok(())
     } else {
-        Err(AppError::NotFound("Playlist tidak ditemukan.".into()))
+        Err(AppError::NotFound("Playlist not found.".into()))
     }
 }
 
@@ -116,7 +116,7 @@ impl Storage {
             params![name, id],
         )?;
         if updated == 0 {
-            return Err(AppError::NotFound("Playlist tidak ditemukan.".into()));
+            return Err(AppError::NotFound("Playlist not found.".into()));
         }
         load_playlist(&conn, id)
     }
@@ -125,7 +125,7 @@ impl Storage {
         let conn = self.db()?;
         let deleted = conn.execute("DELETE FROM playlists WHERE id = ?1", params![id])?;
         if deleted == 0 {
-            return Err(AppError::NotFound("Playlist tidak ditemukan.".into()));
+            return Err(AppError::NotFound("Playlist not found.".into()));
         }
         Ok(())
     }
@@ -133,7 +133,7 @@ impl Storage {
     pub fn add_track_to_playlist(&self, playlist_id: &str, track_path: &str) -> AppResult<Playlist> {
         let track_path = track_path.trim();
         if track_path.is_empty() {
-            return Err(AppError::InvalidInput("Path lagu kosong.".into()));
+            return Err(AppError::InvalidInput("Track path is empty.".into()));
         }
         let conn = self.db()?;
         ensure_playlist_exists(&conn, playlist_id)?;

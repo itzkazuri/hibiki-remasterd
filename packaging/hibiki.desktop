@@ -1,6 +1,6 @@
 [Desktop Entry]
 Categories=AudioVideo;Audio;Music;
-Comment=Pemutar musik lokal dan YouTube Music
+Comment=Local music player with YouTube Music
 Exec=hibiki %F
 StartupWMClass=hibiki
 Icon=hibiki
