@@ -14,6 +14,10 @@ export type PlayerState = {
   muted: boolean;
   shuffle: boolean;
   repeat: RepeatMode;
+  /** Seamless handover to the next song at the exact end of the current one. */
+  gapless: boolean;
+  /** Crossfade overlap in seconds; 0 disables crossfading. */
+  crossfade: number;
   /** Queue indices in the active shuffle cycle, starting with the played track. */
   shuffleOrder: number[];
   /** Position in `shuffleOrder` matching the current queue index. */
@@ -36,6 +40,8 @@ export type PlayerState = {
   toggleShuffle: () => void;
   setRepeat: (repeat: RepeatMode) => void;
   cycleRepeat: () => void;
+  setGapless: (gapless: boolean) => void;
+  setCrossfade: (seconds: number) => void;
 };
 
 export type NativePlaybackStatus = {
@@ -46,6 +52,7 @@ export type NativePlaybackStatus = {
   paused: boolean;
   ended: boolean;
   error: string | null;
+  revision: number;
 };
 
 export type EngineKind = "audio" | "midi";

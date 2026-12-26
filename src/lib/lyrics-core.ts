@@ -2,6 +2,8 @@
 // (so network/parsing work stays off the main thread) and by the main-thread
 // fallback used when workers are unavailable.
 import i18n from "@/lib/i18n/core";
+import { editDistanceWithin, maxSearchEditDistance } from "@/lib/search/fuzzy";
+import { foldSearchText } from "@/lib/search/normalize";
 
 export type LyricsInput = {
   title: string;
@@ -64,7 +66,7 @@ const LRCLIB_BASE_URL = "https://lrclib.net";
 // LRCLIB asks browser clients to identify themselves; User-Agent is forbidden
 // in browser fetch, so use the `Lrclib-Client` alternative header.
 const CLIENT_HEADER = "Lrclib-Client";
-const CLIENT_ID = "Hibiki v1.0.0";
+const CLIENT_ID = "Hibiki v1.1.0";
 const REQUEST_TIMEOUT_MS = 15_000;
 
 type LrclibRecord = {
@@ -137,12 +139,34 @@ export function buildLyricsQuery(input: Pick<LyricsInput, "title" | "artist">): 
 }
 
 function normalizeForMatch(value: string) {
-  return value
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLocaleLowerCase("id-ID")
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
-    .trim();
+  return foldSearchText(value);
+}
+
+/**
+ * Ranks how closely candidate metadata matches the local target:
+ * 2 = equivalent after folding separators, 1 = partial/fuzzy, 0 = no match.
+ */
+function matchRank(candidate: string, target: string) {
+  const left = normalizeForMatch(candidate);
+  const right = normalizeForMatch(target);
+  if (!left || !right) return 0;
+  const leftCompact = left.replaceAll(" ", "");
+  const rightCompact = right.replaceAll(" ", "");
+  if (left === right || leftCompact === rightCompact) return 2;
+  if (
+    left.includes(right) ||
+    right.includes(left) ||
+    leftCompact.includes(rightCompact) ||
+    rightCompact.includes(leftCompact)
+  ) {
+    return 1;
+  }
+  const limit = maxSearchEditDistance(leftCompact.length);
+  return limit > 0 &&
+    Math.abs(leftCompact.length - rightCompact.length) <= limit &&
+    editDistanceWithin(leftCompact, rightCompact, limit)
+    ? 1
+    : 0;
 }
 
 const OFFSET_TAG = /\[offset:\s*([+-]?\d+)\s*\]/i;
@@ -406,25 +430,12 @@ export function pickBestRecord(
   let bestPlain: { record: LrclibRecord; score: number } | null = null;
 
   for (const record of records) {
-    const recordTitle = normalizeForMatch(record.trackName ?? "");
-    if (!recordTitle) continue;
-    const titleMatch =
-      recordTitle === targetTitle
-        ? 2
-        : recordTitle.includes(targetTitle) || targetTitle.includes(recordTitle)
-          ? 1
-          : 0;
+    const titleMatch = matchRank(record.trackName ?? "", target.title);
     if (titleMatch === 0) continue;
 
     let artistMatch: number | null = null;
     if (targetArtist) {
-      const recordArtist = normalizeForMatch(record.artistName ?? "");
-      artistMatch =
-        recordArtist === targetArtist
-          ? 2
-          : recordArtist.includes(targetArtist) || targetArtist.includes(recordArtist)
-            ? 1
-            : 0;
+      artistMatch = matchRank(record.artistName ?? "", target.artist);
       if (artistMatch === 0) continue;
     }
     // A partial title match is only safe when the artist is known and exact,

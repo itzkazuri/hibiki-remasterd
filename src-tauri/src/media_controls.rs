@@ -15,12 +15,12 @@ use std::sync::{Arc, Mutex};
 #[cfg(target_os = "linux")]
 use std::time::Instant;
 
+#[cfg(target_os = "linux")]
+use base64::Engine;
 use serde::Deserialize;
 #[cfg(target_os = "linux")]
 use serde::Serialize;
 use tauri::AppHandle;
-#[cfg(target_os = "linux")]
-use base64::Engine;
 #[cfg(target_os = "linux")]
 use tauri::Emitter;
 #[cfg(target_os = "linux")]
@@ -201,11 +201,11 @@ impl Snapshot {
         if let Ok(path) = OwnedObjectPath::try_from(self.track_id.clone()) {
             map.insert("mpris:trackid".into(), owned(Value::from(path)));
         }
-        map.insert("mpris:length".into(), OwnedValue::from(to_micros(self.duration)));
         map.insert(
-            "xesam:title".into(),
-            owned(Value::from(self.title.clone())),
+            "mpris:length".into(),
+            OwnedValue::from(to_micros(self.duration)),
         );
+        map.insert("xesam:title".into(), owned(Value::from(self.title.clone())));
         map.insert(
             "xesam:artist".into(),
             owned(Value::from(vec![self.artist.clone()])),
@@ -214,7 +214,10 @@ impl Snapshot {
             map.insert("xesam:album".into(), owned(Value::from(self.album.clone())));
         }
         if !self.artwork.is_empty() {
-            map.insert("mpris:artUrl".into(), owned(Value::from(self.artwork.clone())));
+            map.insert(
+                "mpris:artUrl".into(),
+                owned(Value::from(self.artwork.clone())),
+            );
         }
         map
     }
@@ -233,7 +236,9 @@ fn cache_artwork(data_url: &str) -> Option<String> {
         "image/gif" => "gif",
         _ => return None,
     };
-    let bytes = base64::engine::general_purpose::STANDARD.decode(encoded).ok()?;
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(encoded)
+        .ok()?;
     if bytes.is_empty() || bytes.len() > 8 * 1024 * 1024 {
         return None;
     }
@@ -357,10 +362,9 @@ impl MediaPlayer2Player {
     }
 
     fn notify(&self, action: &'static str, position: Option<f64>) {
-        let _ = self.app.emit(
-            "media-control",
-            MediaControlEvent { action, position },
-        );
+        let _ = self
+            .app
+            .emit("media-control", MediaControlEvent { action, position });
     }
 }
 
@@ -747,7 +751,12 @@ impl MediaControls {
 }
 
 #[tauri::command]
-pub fn update_media_controls(controls: tauri::State<'_, MediaControls>, update: MediaUpdate) {
+pub fn update_media_controls(
+    controls: tauri::State<'_, MediaControls>,
+    presence: tauri::State<'_, crate::discord_presence::DiscordPresence>,
+    update: MediaUpdate,
+) {
+    presence.update(update.clone());
     controls.update(update);
 }
 
@@ -841,11 +850,15 @@ mod tests {
         snapshot.duration = 200.0;
         let metadata = snapshot.metadata();
         assert_eq!(
-            metadata.get("xesam:title").and_then(|value| String::try_from(value.clone()).ok()),
+            metadata
+                .get("xesam:title")
+                .and_then(|value| String::try_from(value.clone()).ok()),
             Some("Song".to_string())
         );
         assert_eq!(
-            metadata.get("mpris:length").and_then(|value| i64::try_from(value.clone()).ok()),
+            metadata
+                .get("mpris:length")
+                .and_then(|value| i64::try_from(value.clone()).ok()),
             Some(200_000_000)
         );
         assert_eq!(

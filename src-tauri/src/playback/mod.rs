@@ -8,6 +8,7 @@ mod decoder;
 mod http_source;
 mod player;
 
+use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -20,8 +21,11 @@ use crate::stream::AudioServer;
 
 use decoder::DecodedSession;
 use player::{
-    AudioChunk, CHANNEL_CAPACITY, DecodeCommand, PlaybackSource, ProducerState, SessionShared,
+    AudioChunk, CHANNEL_CAPACITY, DecodeCommand, NO_TRIGGER_FRAME, PlaybackSource, ProducerState,
+    SessionShared,
 };
+
+const MAX_CROSSFADE_SECS: f64 = 30.0;
 
 fn audio_unavailable(detail: impl std::fmt::Display) -> AppError {
     AppError::InvalidInput(format!("Audio unavailable: {detail}"))
@@ -47,6 +51,40 @@ pub(super) fn clamp_volume(value: f64) -> f32 {
     }
 }
 
+/// User-configurable track transition settings for the native deck.
+#[derive(Clone, Copy, Debug)]
+struct TransitionConfig {
+    gapless: bool,
+    crossfade_secs: f64,
+}
+
+impl Default for TransitionConfig {
+    fn default() -> Self {
+        Self {
+            gapless: true,
+            crossfade_secs: 0.0,
+        }
+    }
+}
+
+impl TransitionConfig {
+    fn new(gapless: bool, crossfade_secs: f64) -> Self {
+        let crossfade_secs = if crossfade_secs.is_finite() {
+            crossfade_secs.clamp(0.0, MAX_CROSSFADE_SECS)
+        } else {
+            0.0
+        };
+        Self {
+            gapless,
+            crossfade_secs,
+        }
+    }
+
+    fn enabled(&self) -> bool {
+        self.gapless || self.crossfade_secs > 0.0
+    }
+}
+
 struct Session {
     track_id: String,
     shared: Arc<SessionShared>,
@@ -60,6 +98,14 @@ impl Session {
         self.shared
             .stop
             .store(true, std::sync::atomic::Ordering::Release);
+    }
+
+    fn total_frames(&self) -> u64 {
+        if self.duration > 0.0 && self.sample_rate > 0 {
+            (self.duration * f64::from(self.sample_rate)).round() as u64
+        } else {
+            0
+        }
     }
 
     fn status(&self) -> (f64, f64, bool, bool, bool, Option<String>) {
@@ -85,11 +131,27 @@ impl Session {
 struct Engine {
     sink: Option<MixerDeviceSink>,
     session: Option<Session>,
+    /// Preloaded next deck waiting for (or already in) a transition.
+    queued: Option<Session>,
+    /// Previous decks still fading out after a crossfade started.
+    fading: Vec<Session>,
     volume: f32,
     muted: bool,
     /// Monotonic id for the latest play request so a slow open from an older
     /// request can be discarded instead of overriding the newer track.
     request_seq: u64,
+    /// Monotonic id for background preload opens.
+    preload_seq: u64,
+    preload_pending_target: Option<String>,
+    /// Incremented whenever the active track changes, including native
+    /// gapless/crossfade transitions (where repeat-one keeps the same track id).
+    revision: u64,
+    /// Newest frontend preload generation token. Older preload commands that
+    /// reach the engine late are discarded.
+    operation_token: u64,
+    /// Newest explicit play/stop token, independent from preload refreshes.
+    play_token: u64,
+    transition: TransitionConfig,
     /// Set during application shutdown so queued play requests cannot start
     /// audio again after the output device has been released.
     closed: bool,
@@ -106,8 +168,50 @@ impl Engine {
         Ok(())
     }
 
-    fn stop_current(&mut self) {
-        if let Some(session) = self.session.take() {
+    fn transition_enabled(&self) -> bool {
+        self.transition.enabled()
+    }
+
+    fn invalidate_preload(&mut self) {
+        self.preload_seq = self.preload_seq.wrapping_add(1);
+        self.preload_pending_target = None;
+    }
+
+    fn detach_next(&mut self) {
+        if let Some(session) = &self.session {
+            session.shared.set_next(None);
+            session
+                .shared
+                .trigger_frame
+                .store(NO_TRIGGER_FRAME, std::sync::atomic::Ordering::Release);
+            session
+                .shared
+                .fade_out_frames
+                .store(0, std::sync::atomic::Ordering::Release);
+            // Canceling a queued deck during a fade should let the active deck
+            // continue at full volume instead of finishing its fade into silence.
+            session.shared.reset_envelope();
+        }
+    }
+
+    fn drop_queued(&mut self) {
+        if let Some(queued) = self.queued.take() {
+            queued.stop();
+        }
+        self.detach_next();
+    }
+
+    fn clear_preload(&mut self) {
+        self.invalidate_preload();
+        self.drop_queued();
+    }
+
+    fn stop_all(&mut self) {
+        self.clear_preload();
+        if let Some(session) = &self.session {
+            session.stop();
+        }
+        for session in self.fading.drain(..) {
             session.stop();
         }
     }
@@ -121,8 +225,123 @@ impl Engine {
         })
     }
 
+    fn recompute_trigger(&mut self) {
+        use std::sync::atomic::Ordering;
+        let has_pending_next = self
+            .queued
+            .as_ref()
+            .is_some_and(|queued| !queued.shared.activated.load(Ordering::Acquire));
+        let Some(session) = &self.session else {
+            return;
+        };
+        if !has_pending_next {
+            session
+                .shared
+                .trigger_frame
+                .store(NO_TRIGGER_FRAME, Ordering::Release);
+            session.shared.fade_out_frames.store(0, Ordering::Release);
+            return;
+        }
+        let total_frames = session.total_frames();
+        let current_frame = session.shared.position_frames.load(Ordering::Acquire);
+        let planned_fade = (self.transition.crossfade_secs * f64::from(session.sample_rate))
+            .round()
+            .max(0.0) as u64;
+        if planned_fade > 0 && total_frames > 0 {
+            let remaining = total_frames.saturating_sub(current_frame);
+            let fade_frames = planned_fade.min(remaining);
+            if fade_frames > 0 {
+                let trigger = total_frames.saturating_sub(fade_frames).max(current_frame);
+                session
+                    .shared
+                    .trigger_frame
+                    .store(trigger, Ordering::Release);
+                session
+                    .shared
+                    .fade_out_frames
+                    .store(fade_frames, Ordering::Release);
+                return;
+            }
+        }
+        session
+            .shared
+            .trigger_frame
+            .store(NO_TRIGGER_FRAME, Ordering::Release);
+        session.shared.fade_out_frames.store(0, Ordering::Release);
+    }
+
+    fn promote_if_ready(&mut self) {
+        use std::sync::atomic::Ordering;
+        let ready = self
+            .queued
+            .as_ref()
+            .is_some_and(|queued| queued.shared.activated.load(Ordering::Acquire));
+        if !ready {
+            return;
+        }
+        let Some(next) = self.queued.take() else {
+            return;
+        };
+        if let Some(previous) = self.session.take() {
+            previous.shared.set_next(None);
+            if !previous.shared.ended.load(Ordering::Acquire) && previous.shared.error().is_none() {
+                // Crossfade started: let the old deck finish its fade-out.
+                self.fading.push(previous);
+            } else {
+                previous.stop();
+            }
+        }
+        next.shared.set_next(None);
+        next.shared
+            .trigger_frame
+            .store(NO_TRIGGER_FRAME, Ordering::Release);
+        next.shared.fade_out_frames.store(0, Ordering::Release);
+        self.session = Some(next);
+        self.revision = self.revision.wrapping_add(1);
+        self.recompute_trigger();
+    }
+
+    fn prune_fading(&mut self) {
+        use std::sync::atomic::Ordering;
+        let mut remaining = Vec::new();
+        for session in self.fading.drain(..) {
+            if session.shared.ended.load(Ordering::Acquire) || session.shared.error().is_some() {
+                session.stop();
+            } else {
+                remaining.push(session);
+            }
+        }
+        self.fading = remaining;
+    }
+
+    fn prune_failed_queued(&mut self) {
+        let failed = self.queued.as_ref().is_some_and(|queued| {
+            queued.shared.has_error.load(Ordering::Acquire)
+                || (queued.shared.ended.load(Ordering::Acquire)
+                    && !queued.shared.activated.load(Ordering::Acquire))
+        });
+        if failed {
+            self.drop_queued();
+        }
+    }
+
+    fn tick(&mut self) {
+        self.prune_failed_queued();
+        self.promote_if_ready();
+        self.prune_fading();
+    }
+
     fn resume(&mut self, position: Option<f64>) {
         use std::sync::atomic::Ordering;
+        self.tick();
+        for session in self
+            .session
+            .iter()
+            .chain(self.queued.iter())
+            .chain(self.fading.iter())
+        {
+            session.shared.paused.store(false, Ordering::Release);
+        }
         if let Some(position) = position {
             // Resuming a paused session usually passes back the exact pause
             // position; only seek when there is a meaningful difference so
@@ -156,9 +375,10 @@ impl Engine {
             return Err(format_unavailable("invalid channel count"));
         }
         let channels_u16 = channels as u16;
+        self.stop_all();
         self.ensure_sink()?;
 
-        let shared = Arc::new(SessionShared::new(self.volume, self.muted));
+        let shared = Arc::new(SessionShared::new(self.volume, self.muted, sample_rate));
         let (tx, rx) = std::sync::mpsc::sync_channel::<AudioChunk>(CHANNEL_CAPACITY);
         let (command_tx, command_rx) = std::sync::mpsc::channel::<DecodeCommand>();
         let start_position = position.unwrap_or(0.0).max(0.0);
@@ -190,18 +410,89 @@ impl Engine {
             duration,
             sample_rate,
         });
+        self.revision = self.revision.wrapping_add(1);
         Ok(self.status())
+    }
+
+    fn install_preloaded(&mut self, track_id: String, decoded: DecodedSession) -> AppResult<()> {
+        use std::sync::atomic::Ordering;
+
+        let channels = decoded.channels;
+        let sample_rate = decoded.sample_rate;
+        let duration = decoded.duration;
+        if channels == 0 || sample_rate == 0 {
+            return Err(format_unavailable("invalid sample rate or channel count"));
+        }
+        if channels > u16::MAX as usize {
+            return Err(format_unavailable("invalid channel count"));
+        }
+        self.ensure_sink()?;
+        if self.queued.is_some() {
+            self.drop_queued();
+        }
+
+        let shared = Arc::new(SessionShared::new_preloaded(
+            self.volume,
+            self.muted,
+            sample_rate,
+        ));
+        if let Some(active) = &self.session {
+            shared.paused.store(
+                active.shared.paused.load(Ordering::Acquire),
+                Ordering::Release,
+            );
+        }
+        let (tx, rx) = std::sync::mpsc::sync_channel::<AudioChunk>(CHANNEL_CAPACITY);
+        let (command_tx, command_rx) = std::sync::mpsc::channel::<DecodeCommand>();
+        let duration_opt = (duration > 0.0).then(|| Duration::from_secs_f64(duration));
+        let playback_source = PlaybackSource::new_preloaded(
+            Arc::clone(&shared),
+            rx,
+            channels as u16,
+            sample_rate,
+            duration_opt,
+        );
+        if let Some(sink) = &self.sink {
+            sink.mixer().add(playback_source);
+        }
+
+        ProducerState::new(decoded, command_rx, tx, Arc::clone(&shared))
+            .spawn(0.0)
+            .map_err(|error| AppError::InvalidInput(format!("Failed to start decoder: {error}")))?;
+
+        if let Some(active) = &self.session {
+            active.shared.set_next(Some(Arc::clone(&shared)));
+        }
+        self.queued = Some(Session {
+            track_id,
+            shared,
+            commands: command_tx,
+            duration,
+            sample_rate,
+        });
+        self.recompute_trigger();
+        Ok(())
     }
 
     fn pause(&mut self) {
         use std::sync::atomic::Ordering;
-        if let Some(session) = &self.session {
+        self.tick();
+        for session in self
+            .session
+            .iter()
+            .chain(self.queued.iter())
+            .chain(self.fading.iter())
+        {
             session.shared.paused.store(true, Ordering::Release);
         }
     }
 
     fn seek_inner(&mut self, seconds: f64) {
         use std::sync::atomic::Ordering;
+        self.tick();
+        for session in self.fading.drain(..) {
+            session.stop();
+        }
         let Some(session) = &self.session else {
             return;
         };
@@ -218,6 +509,7 @@ impl Engine {
         }
         let frame = (target * f64::from(session.sample_rate.max(1))).round() as u64;
         let epoch = session.shared.epoch.fetch_add(1, Ordering::AcqRel) + 1;
+        session.shared.reset_envelope();
         session
             .shared
             .position_frames
@@ -226,42 +518,48 @@ impl Engine {
             seconds: target,
             epoch,
         });
-    }
-
-    fn seek(&mut self, seconds: f64) {
-        self.seek_inner(seconds);
+        self.recompute_trigger();
     }
 
     fn set_volume(&mut self, volume: f64) {
         use std::sync::atomic::Ordering;
         self.volume = clamp_volume(volume);
-        if let Some(session) = &self.session {
-            session
-                .shared
-                .volume_bits
-                .store(f32_to_bits(self.volume), Ordering::Release);
+        let bits = f32_to_bits(self.volume);
+        for session in self
+            .session
+            .iter()
+            .chain(self.queued.iter())
+            .chain(self.fading.iter())
+        {
+            session.shared.volume_bits.store(bits, Ordering::Release);
         }
     }
 
     fn set_muted(&mut self, muted: bool) {
         use std::sync::atomic::Ordering;
         self.muted = muted;
-        if let Some(session) = &self.session {
+        for session in self
+            .session
+            .iter()
+            .chain(self.queued.iter())
+            .chain(self.fading.iter())
+        {
             session.shared.muted.store(muted, Ordering::Release);
         }
     }
 
-    fn stop(&mut self) {
-        self.stop_current();
+    fn set_transition(&mut self, config: TransitionConfig) {
+        self.transition = config;
+        if !self.transition_enabled() {
+            self.clear_preload();
+        } else {
+            self.recompute_trigger();
+        }
     }
 
-    fn shutdown(&mut self) {
-        self.closed = true;
+    fn stop(&mut self) {
         self.request_seq = self.request_seq.wrapping_add(1);
-        self.stop_current();
-        // Dropping the sink closes the OS output device immediately, so audio
-        // cannot outlive the window/process even if a decode thread is blocked.
-        self.sink = None;
+        self.stop_all();
     }
 
     fn status(&self) -> PlaybackStatus {
@@ -274,6 +572,7 @@ impl Engine {
                 paused: false,
                 ended: false,
                 error: None,
+                revision: self.revision,
             };
         };
         let (position, duration, playing, paused, ended, error) = session.status();
@@ -285,7 +584,39 @@ impl Engine {
             paused,
             ended,
             error,
+            revision: self.revision,
         }
+    }
+
+    /// Records a frontend preload operation token. Returns false when the
+    /// command is older than an operation that already reached the engine.
+    fn observe_operation(&mut self, token: u64) -> bool {
+        if token < self.operation_token {
+            return false;
+        }
+        self.operation_token = token;
+        true
+    }
+
+    /// Explicit play/stop operations use a separate sequence so stale preload
+    /// bookkeeping can never supersede transport controls in either direction.
+    fn observe_play(&mut self, play_token: u64) -> bool {
+        if play_token < self.play_token {
+            return false;
+        }
+        self.play_token = play_token;
+        true
+    }
+
+    fn shutdown(&mut self) {
+        self.closed = true;
+        self.request_seq = self.request_seq.wrapping_add(1);
+        self.operation_token = self.operation_token.wrapping_add(1);
+        self.play_token = self.play_token.wrapping_add(1);
+        self.stop_all();
+        // Dropping the sink closes the OS output device immediately, so audio
+        // cannot outlive the window/process even if a decode thread is blocked.
+        self.sink = None;
     }
 }
 
@@ -305,6 +636,7 @@ pub struct PlaybackStatus {
     pub paused: bool,
     pub ended: bool,
     pub error: Option<String>,
+    pub revision: u64,
 }
 
 #[derive(Clone)]
@@ -318,9 +650,17 @@ impl PlaybackState {
             inner: Arc::new(Mutex::new(Engine {
                 sink: None,
                 session: None,
+                queued: None,
+                fading: Vec::new(),
                 volume: 0.8,
                 muted: false,
                 request_seq: 0,
+                preload_seq: 0,
+                preload_pending_target: None,
+                revision: 0,
+                operation_token: 0,
+                play_token: 0,
+                transition: TransitionConfig::default(),
                 closed: false,
             })),
         }
@@ -337,17 +677,21 @@ impl PlaybackState {
         audio: &AudioServer,
         track_id: &str,
         position: Option<f64>,
+        token: u64,
+        play_token: u64,
     ) -> AppResult<PlaybackStatus> {
         let (seq, source) = {
             let mut engine = self.lock();
-            if engine.closed {
+            if engine.closed || !engine.observe_play(play_token) {
                 return Ok(engine.status());
             }
+            engine.operation_token = engine.operation_token.max(token);
+            engine.tick();
             if engine.same_active(track_id) {
                 engine.resume(position);
                 return Ok(engine.status());
             }
-            engine.stop_current();
+            engine.stop_all();
             let seq = engine.request_seq.wrapping_add(1);
             engine.request_seq = seq;
             let source = audio.resolve(track_id)?;
@@ -363,6 +707,69 @@ impl PlaybackState {
         }
         let decoded = prepared?;
         engine.install(track_id, position, decoded)
+    }
+
+    /// Opens and buffers the next track without blocking the engine lock, then
+    /// attaches it to the active deck for a gapless or crossfaded handover.
+    fn preload(&self, audio: &AudioServer, track_id: Option<String>, token: u64) -> AppResult<()> {
+        let Some(track_id) = track_id else {
+            let mut engine = self.lock();
+            if !engine.observe_operation(token) {
+                return Ok(());
+            }
+            engine.tick();
+            engine.clear_preload();
+            return Ok(());
+        };
+
+        let (seq, source) = {
+            let mut engine = self.lock();
+            if engine.closed || !engine.observe_operation(token) {
+                return Ok(());
+            }
+            engine.tick();
+            if !engine.transition_enabled() || engine.session.is_none() {
+                engine.clear_preload();
+                return Ok(());
+            }
+            if engine.queued.as_ref().is_some_and(|queued| {
+                queued.track_id == track_id
+                    && !queued.shared.has_error.load(Ordering::Acquire)
+                    && !(queued.shared.ended.load(Ordering::Acquire)
+                        && !queued.shared.activated.load(Ordering::Acquire))
+            }) {
+                engine.recompute_trigger();
+                return Ok(());
+            }
+            if engine.preload_pending_target.as_deref() == Some(track_id.as_str())
+                && engine.queued.is_none()
+            {
+                return Ok(());
+            }
+            engine.clear_preload();
+            engine.preload_seq = engine.preload_seq.wrapping_add(1);
+            let seq = engine.preload_seq;
+            engine.preload_pending_target = Some(track_id.clone());
+            match audio.resolve(&track_id) {
+                Ok(source) => (seq, source),
+                Err(error) => {
+                    engine.preload_pending_target = None;
+                    return Err(error);
+                }
+            }
+        };
+
+        let prepared = DecodedSession::open(source);
+        let mut engine = self.lock();
+        if engine.closed || engine.operation_token != token || engine.preload_seq != seq {
+            return Ok(());
+        }
+        engine.preload_pending_target = None;
+        if !engine.transition_enabled() || engine.session.is_none() {
+            return Ok(());
+        }
+        let decoded = prepared?;
+        engine.install_preloaded(track_id, decoded)
     }
 
     /// Stops playback and releases the audio device on window/app shutdown.
@@ -383,12 +790,16 @@ pub async fn playback_play(
     audio: State<'_, AudioServer>,
     track_id: String,
     position: Option<f64>,
+    token: u64,
+    play_token: u64,
 ) -> AppResult<PlaybackStatus> {
     let playback = state.inner().clone();
     let server = audio.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || playback.play(&server, &track_id, position))
-        .await
-        .map_err(|error| AppError::InvalidInput(format!("Playback failed: {error}")))?
+    tauri::async_runtime::spawn_blocking(move || {
+        playback.play(&server, &track_id, position, token, play_token)
+    })
+    .await
+    .map_err(|error| AppError::InvalidInput(format!("Playback failed: {error}")))?
 }
 
 #[tauri::command]
@@ -401,7 +812,7 @@ pub fn playback_pause(state: State<'_, PlaybackState>) -> PlaybackStatus {
 #[tauri::command]
 pub fn playback_seek(state: State<'_, PlaybackState>, position: f64) -> PlaybackStatus {
     let mut engine = state.lock();
-    engine.seek(position);
+    engine.seek_inner(position);
     engine.status()
 }
 
@@ -420,15 +831,49 @@ pub fn playback_set_muted(state: State<'_, PlaybackState>, muted: bool) -> Playb
 }
 
 #[tauri::command]
-pub fn playback_stop(state: State<'_, PlaybackState>) -> PlaybackStatus {
+pub fn playback_stop(
+    state: State<'_, PlaybackState>,
+    token: u64,
+    play_token: u64,
+) -> PlaybackStatus {
     let mut engine = state.lock();
-    engine.stop();
+    if engine.observe_play(play_token) {
+        engine.operation_token = engine.operation_token.max(token);
+        engine.tick();
+        engine.stop();
+    }
     engine.status()
 }
 
 #[tauri::command]
 pub fn playback_status(state: State<'_, PlaybackState>) -> PlaybackStatus {
-    let engine = state.lock();
+    let mut engine = state.lock();
+    engine.tick();
+    engine.status()
+}
+
+#[tauri::command]
+pub async fn playback_preload(
+    state: State<'_, PlaybackState>,
+    audio: State<'_, AudioServer>,
+    track_id: Option<String>,
+    token: u64,
+) -> AppResult<()> {
+    let playback = state.inner().clone();
+    let server = audio.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || playback.preload(&server, track_id, token))
+        .await
+        .map_err(|error| AppError::InvalidInput(format!("Preload failed: {error}")))?
+}
+
+#[tauri::command]
+pub fn playback_set_transition(
+    state: State<'_, PlaybackState>,
+    gapless: bool,
+    crossfade_secs: f64,
+) -> PlaybackStatus {
+    let mut engine = state.lock();
+    engine.set_transition(TransitionConfig::new(gapless, crossfade_secs));
     engine.status()
 }
 
@@ -446,6 +891,44 @@ mod tests {
         assert_eq!(clamp_volume(1.5), 1.0);
         assert_eq!(clamp_volume(-1.0), 0.0);
         assert_eq!(clamp_volume(f64::NAN), 0.0);
+    }
+
+    #[test]
+    fn clamps_transition_settings() {
+        let gapless = TransitionConfig::new(true, 4.5);
+        assert!(gapless.enabled());
+        assert_eq!(gapless.crossfade_secs, 4.5);
+
+        let clamped = TransitionConfig::new(false, 100.0);
+        assert!(clamped.enabled());
+        assert_eq!(clamped.crossfade_secs, MAX_CROSSFADE_SECS);
+
+        let disabled = TransitionConfig::new(false, f64::NAN);
+        assert!(!disabled.enabled());
+        assert_eq!(disabled.crossfade_secs, 0.0);
+
+        let gapless_only = TransitionConfig::new(true, 0.0);
+        assert!(gapless_only.enabled());
+    }
+
+    #[test]
+    fn keeps_transport_and_preload_tokens_independent() {
+        let state = PlaybackState::new();
+        let mut engine = state.lock();
+        assert!(engine.observe_operation(1));
+        assert!(engine.observe_play(1));
+        assert!(!engine.observe_operation(0));
+
+        // A preload refresh must not make an explicit stop stale...
+        assert!(engine.observe_operation(2));
+        assert!(engine.observe_play(1));
+        // ...while a newer play/stop rejects older transport operations.
+        assert!(!engine.observe_play(0));
+        assert!(engine.observe_play(2));
+
+        // Old preload commands are still rejected by the shared generation.
+        assert!(!engine.observe_operation(1));
+        assert!(engine.observe_operation(3));
     }
 
     fn write_tone_wav(name: &str) -> PathBuf {
@@ -500,7 +983,7 @@ mod tests {
         assert_eq!(decoded.sample_rate, 8_000);
         assert!((decoded.duration - 0.5).abs() < 0.02);
 
-        let shared = Arc::new(SessionShared::new(1.0, false));
+        let shared = Arc::new(SessionShared::new(1.0, false, 8_000));
         shared.paused.store(true, Ordering::Release);
         let (tx, rx) = std::sync::mpsc::sync_channel::<AudioChunk>(CHANNEL_CAPACITY);
         let (command_tx, command_rx) = std::sync::mpsc::channel();
@@ -551,7 +1034,10 @@ mod tests {
     fn decodes_youtube_music_stream() {
         let service = crate::ytmusic::YtMusicService::new(None);
         let val = service
-            .call("get_stream", serde_json::json!({ "videoId": "NG4N_cPaH0Y" }))
+            .call(
+                "get_stream",
+                serde_json::json!({ "videoId": "NG4N_cPaH0Y" }),
+            )
             .expect("resolve stream");
         let url = val["url"].as_str().expect("url");
         let content_type = val["contentType"].as_str().unwrap_or("").to_string();
@@ -594,7 +1080,7 @@ mod tests {
         assert!((target_frame as i64 - 2_000).abs() <= 8);
         assert!(start_frame <= target_frame);
 
-        let shared = Arc::new(SessionShared::new(1.0, false));
+        let shared = Arc::new(SessionShared::new(1.0, false, 8_000));
         let (tx, rx) = std::sync::mpsc::sync_channel::<AudioChunk>(CHANNEL_CAPACITY);
         let (command_tx, command_rx) = std::sync::mpsc::channel();
         ProducerState::new(decoded, command_rx, tx, Arc::clone(&shared))

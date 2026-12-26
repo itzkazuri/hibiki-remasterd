@@ -2,7 +2,20 @@ use std::env;
 use std::fs;
 use std::path::PathBuf;
 
+const DEFAULT_DISCORD_CLIENT_ID: &str = "1586177412331343935";
+
 fn main() {
+    // Discord application ID for Rich Presence. This is a public ID (no client
+    // secret is used for Discord IPC); override it at build time through
+    // HIBIKI_DISCORD_CLIENT_ID if needed.
+    println!("cargo:rerun-if-env-changed=HIBIKI_DISCORD_CLIENT_ID");
+    let discord_client_id = env::var("HIBIKI_DISCORD_CLIENT_ID")
+        .ok()
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+        .unwrap_or_else(|| DEFAULT_DISCORD_CLIENT_ID.to_string());
+    println!("cargo:rustc-env=HIBIKI_DISCORD_CLIENT_ID={discord_client_id}");
+
     let manifest_dir = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap());
     let out_dir = PathBuf::from(env::var("OUT_DIR").unwrap());
     let services_dir = manifest_dir

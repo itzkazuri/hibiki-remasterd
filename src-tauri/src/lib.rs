@@ -1,5 +1,7 @@
 mod cache_cleanup;
 mod desktop_theme;
+mod discord_artwork;
+mod discord_presence;
 mod error;
 mod ffmpeg;
 mod file_associations;
@@ -21,6 +23,7 @@ use std::path::Path;
 
 use tauri::Manager;
 
+use discord_presence::DiscordPresence;
 use lyrics_cache::LyricsCache;
 use media_controls::MediaControls;
 use storage::Storage;
@@ -66,13 +69,23 @@ fn setup_app(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let data_dir = app.path().app_data_dir()?;
     logging::info(
         "startup",
-        format!("Preparing application data directory: {}", data_dir.display()),
+        format!(
+            "Preparing application data directory: {}",
+            data_dir.display()
+        ),
     );
     fs::create_dir_all(&data_dir)?;
     let storage = Storage::open(&data_dir.join("hibiki.db"))?;
     let lyrics_cache = LyricsCache::open(&data_dir.join("lyrics-cache.json"))?;
     let audio_server = AudioServer::start()?;
     let playback = playback::PlaybackState::new();
+    let discord_enabled = storage
+        .get_setting(discord_presence::SETTING_KEY)
+        .ok()
+        .flatten()
+        .as_deref()
+        != Some("false");
+    let discord_presence = DiscordPresence::start(discord_enabled);
     let media_controls = MediaControls::start(app.handle().clone());
     desktop_theme::start_desktop_theme_watcher(app.handle().clone());
     let ytmusic = YtMusicService::new(app.path().resource_dir().ok());
@@ -80,6 +93,7 @@ fn setup_app(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(lyrics_cache);
     app.manage(audio_server);
     app.manage(playback);
+    app.manage(discord_presence);
     app.manage(media_controls);
     app.manage(ytmusic);
     Ok(())
@@ -96,7 +110,11 @@ pub fn run() {
             env!("CARGO_PKG_VERSION"),
             std::env::consts::OS,
             std::env::consts::ARCH,
-            if cfg!(debug_assertions) { "debug" } else { "release" }
+            if cfg!(debug_assertions) {
+                "debug"
+            } else {
+                "release"
+            }
         ),
     );
     if let Some(dir) = logging::log_dir() {
@@ -156,18 +174,19 @@ pub fn run() {
                 if let Some(playback) = window.try_state::<playback::PlaybackState>() {
                     playback.shutdown();
                 }
+                if let Some(presence) = window.try_state::<discord_presence::DiscordPresence>() {
+                    presence.shutdown();
+                }
             }
         })
-        .setup(|app| {
-            match setup_app(app) {
-                Ok(()) => {
-                    logging::info("app", "Application setup completed.");
-                    Ok(())
-                }
-                Err(error) => {
-                    logging::error("startup", format!("Application setup failed: {error}"));
-                    Err(error)
-                }
+        .setup(|app| match setup_app(app) {
+            Ok(()) => {
+                logging::info("app", "Application setup completed.");
+                Ok(())
+            }
+            Err(error) => {
+                logging::error("startup", format!("Application setup failed: {error}"));
+                Err(error)
             }
         })
         .invoke_handler(tauri::generate_handler![
@@ -191,6 +210,8 @@ pub fn run() {
             playback::playback_set_muted,
             playback::playback_stop,
             playback::playback_status,
+            playback::playback_preload,
+            playback::playback_set_transition,
             open_devtools,
             storage::get_setting,
             storage::set_setting,
@@ -212,6 +233,8 @@ pub fn run() {
             logging::get_diagnostics,
             logging::read_log_tail,
             logging::open_log_folder,
+            discord_presence::set_discord_presence_enabled,
+            discord_presence::discord_presence_info,
             media_controls::update_media_controls,
             desktop_theme::detect_desktop_theme,
             ffmpeg::detect_ffmpeg,
@@ -240,6 +263,9 @@ pub fn run() {
             }
             if let Some(playback) = app_handle.try_state::<playback::PlaybackState>() {
                 playback.shutdown();
+            }
+            if let Some(presence) = app_handle.try_state::<discord_presence::DiscordPresence>() {
+                presence.shutdown();
             }
         }
     });

@@ -9,6 +9,11 @@ on:
 permissions:
   contents: read
 
+env:
+  # Discord application ID for Rich Presence (Settings → Playback).
+  # Public application ID; no client secret is required.
+  HIBIKI_DISCORD_CLIENT_ID: "1586177412331343935"
+
 jobs:
   build:
     runs-on: ubuntu-24.04

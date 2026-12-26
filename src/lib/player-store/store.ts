@@ -8,6 +8,7 @@ import { clamp } from "./helpers";
 import { setupMediaSession, suppressWebKitMpris, updateMediaSession } from "./media-session";
 import { syncNativeAudioSettings } from "./native-audio";
 import {
+  handleNativeTrackTransition,
   loadTrack,
   resolveLocalCover,
   startPlayback,
@@ -30,6 +31,18 @@ import {
 import { isNativeAudioActive, runtime, USE_NATIVE_AUDIO } from "./runtime";
 import { installShutdownHooks } from "./shutdown";
 import { stopStatsClock } from "./stats-clock";
+import {
+  clampCrossfade,
+  CROSSFADE_SETTING,
+  DEFAULT_CROSSFADE,
+  DEFAULT_GAPLESS,
+  GAPLESS_SETTING,
+} from "./transitions-core";
+import {
+  setupNativeTransitions,
+  syncNativePreload,
+  syncNativeTransitionSettings,
+} from "./transitions";
 import type { NativePlaybackStatus, PlayerState, RepeatMode } from "./types";
 
 export const usePlayerStore = create<PlayerState>((set, get) => ({
@@ -44,6 +57,8 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
   muted: false,
   shuffle: false,
   repeat: "off",
+  gapless: DEFAULT_GAPLESS,
+  crossfade: DEFAULT_CROSSFADE,
   shuffleOrder: [],
   shufflePosition: -1,
   cover: null,
@@ -55,27 +70,40 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     if (get().initialized) return;
     set({ initialized: true });
     try {
-      const [savedVolume, savedShuffle, savedRepeat, lastPlayed, savedResumePositions] =
-        await Promise.all([
-          getSetting("player_volume"),
-          getSetting("player_shuffle"),
-          getSetting("player_repeat"),
-          fetchLastPlayedTrack(),
-          getSetting(RESUME_POSITIONS_SETTING),
-        ]);
+      const [
+        savedVolume,
+        savedShuffle,
+        savedRepeat,
+        lastPlayed,
+        savedResumePositions,
+        savedGapless,
+        savedCrossfade,
+      ] = await Promise.all([
+        getSetting("player_volume"),
+        getSetting("player_shuffle"),
+        getSetting("player_repeat"),
+        fetchLastPlayedTrack(),
+        getSetting(RESUME_POSITIONS_SETTING),
+        getSetting(GAPLESS_SETTING),
+        getSetting(CROSSFADE_SETTING),
+      ]);
       initializeResumePositions(savedResumePositions);
       const parsedVolume = savedVolume === null ? Number.NaN : Number(savedVolume);
       const volume = Number.isFinite(parsedVolume) ? clamp(parsedVolume, 0, 1) : get().volume;
       const shuffle = savedShuffle === null ? get().shuffle : savedShuffle === "true";
       const repeat: RepeatMode =
         savedRepeat === "all" || savedRepeat === "one" ? savedRepeat : "off";
-      set({ volume, shuffle, repeat });
+      const gapless = savedGapless === null ? DEFAULT_GAPLESS : savedGapless !== "false";
+      const parsedCrossfade = savedCrossfade === null ? DEFAULT_CROSSFADE : Number(savedCrossfade);
+      const crossfade = clampCrossfade(parsedCrossfade);
+      set({ volume, shuffle, repeat, gapless, crossfade });
       if (runtime.audio) runtime.audio.volume = volume;
       if (runtime.midiPlayer) runtime.midiPlayer.setVolume(volume);
       if (USE_NATIVE_AUDIO) {
         await Promise.all([
           invoke("playback_set_volume", { volume }).catch(() => undefined),
           invoke("playback_set_muted", { muted: get().muted }).catch(() => undefined),
+          syncNativeTransitionSettings(get()),
         ]);
       }
 
@@ -112,6 +140,7 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     setupMediaSession();
     suppressWebKitMpris();
     setupMediaControls(usePlayerStore);
+    setupNativeTransitions(usePlayerStore);
     syncMediaControls();
   },
 
@@ -173,7 +202,22 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
         void invoke<NativePlaybackStatus>("playback_pause")
           .then((status) => {
             const latest = usePlayerStore.getState();
-            if (latest.current?.id !== trackId || latest.isPlaying) return;
+            if (latest.isPlaying) return;
+            if (
+              status.trackId &&
+              status.trackId !== trackId &&
+              typeof status.revision === "number" &&
+              status.revision !== runtime.nativeRevision &&
+              handleNativeTrackTransition(status)
+            ) {
+              if (!Number.isFinite(status.position)) return;
+              const position = Math.max(0, status.position);
+              usePlayerStore.setState({ currentTime: position, isPlaying: false });
+              setResumePosition(status.trackId, position);
+              syncMediaControls();
+              return;
+            }
+            if (latest.current?.id !== trackId) return;
             if (!Number.isFinite(status.position)) return;
             usePlayerStore.setState({
               currentTime: Math.max(0, status.position),
@@ -352,5 +396,17 @@ export const usePlayerStore = create<PlayerState>((set, get) => ({
     const next = order[(order.indexOf(get().repeat) + 1) % order.length];
     set({ repeat: next });
     persistPreferences();
+  },
+
+  setGapless: (gapless) => {
+    set({ gapless });
+    persistPreferences();
+    void syncNativeTransitionSettings(get()).then(() => syncNativePreload(get(), true));
+  },
+
+  setCrossfade: (seconds) => {
+    set({ crossfade: clampCrossfade(seconds) });
+    persistPreferences();
+    void syncNativeTransitionSettings(get()).then(() => syncNativePreload(get(), true));
   },
 }));

@@ -13,7 +13,7 @@
     },
     "playback": {
       "label": "Playback",
-      "description": "Shuffle, repeat, volume"
+      "description": "Shuffle, repeat, gapless/crossfade, volume, Discord"
     },
     "data": {
       "label": "User data",
@@ -121,7 +121,24 @@
     "repeatOne": "One song",
     "volumeTitle": "Volume",
     "volumeDescription": "Volume is saved and restored when the app opens again",
-    "mediaSession": "Hibiki registers the playing song with the system <strong>Media Session</strong>, so play/pause, next, and previous buttons on media keys or compatible desktop panels also work."
+    "mediaSession": "Hibiki registers the playing song with the system <strong>Media Session</strong>, so play/pause, next, and previous buttons on media keys or compatible desktop panels also work.",
+    "transitionTitle": "Gapless playback & crossfade",
+    "transitionDescription": "Play consecutive songs without a gap or blend them into each other",
+    "gaplessLabel": "Gapless playback",
+    "gaplessHint": "The next song is prepared before the current one ends so playback continues without silence.",
+    "gaplessAria": "Gapless playback",
+    "crossfadeLabel": "Crossfade",
+    "crossfadeHint": "Overlap the end of the current song with the start of the next one. Set to 0 to turn crossfade off.",
+    "crossfadeAria": "Crossfade duration",
+    "crossfadeOff": "Off",
+    "crossfadeSeconds": "{{seconds}} s",
+    "discordTitle": "Discord Rich Presence",
+    "discordDescription": "Show the song and album art currently playing in Hibiki on your Discord profile",
+    "discordLabel": "Show activity in Discord",
+    "discordHint": "The Discord desktop app must be running. Activity updates automatically when the song or playback state changes.",
+    "discordAria": "Discord Rich Presence",
+    "discordNotConfigured": "This build does not include a Discord application ID, so activity cannot be shown.",
+    "discordError": "Could not update Discord Rich Presence: {{error}}"
   },
   "userData": {
     "folders": {

@@ -13,7 +13,7 @@
     },
     "playback": {
       "label": "Pemutaran",
-      "description": "Acak, ulangi, volume"
+      "description": "Acak, ulangi, gapless/crossfade, volume, Discord"
     },
     "data": {
       "label": "Data pengguna",
@@ -121,7 +121,24 @@
     "repeatOne": "Satu lagu",
     "volumeTitle": "Volume",
     "volumeDescription": "Volume disimpan dan dipulihkan saat aplikasi dibuka lagi",
-    "mediaSession": "Hibiki mendaftarkan lagu yang diputar ke <strong>Media Session</strong> sistem, sehingga tombol play/pause, berikutnya, dan sebelumnya di keyboard media atau panel desktop yang mendukungnya ikut berfungsi."
+    "mediaSession": "Hibiki mendaftarkan lagu yang diputar ke <strong>Media Session</strong> sistem, sehingga tombol play/pause, berikutnya, dan sebelumnya di keyboard media atau panel desktop yang mendukungnya ikut berfungsi.",
+    "transitionTitle": "Gapless playback & crossfade",
+    "transitionDescription": "Putar lagu berikutnya tanpa jeda atau campurkan akhir lagu dengan awal lagu berikutnya",
+    "gaplessLabel": "Pemutaran tanpa jeda (gapless)",
+    "gaplessHint": "Lagu berikutnya disiapkan sebelum lagu saat ini selesai agar pemutaran berlanjut tanpa hening.",
+    "gaplessAria": "Pemutaran tanpa jeda",
+    "crossfadeLabel": "Crossfade",
+    "crossfadeHint": "Tumpuk akhir lagu saat ini dengan awal lagu berikutnya. Atur ke 0 untuk mematikan crossfade.",
+    "crossfadeAria": "Durasi crossfade",
+    "crossfadeOff": "Mati",
+    "crossfadeSeconds": "{{seconds}} dtk",
+    "discordTitle": "Discord Rich Presence",
+    "discordDescription": "Tampilkan lagu dan sampul album yang sedang diputar di Hibiki pada profil Discord kamu",
+    "discordLabel": "Tampilkan aktivitas di Discord",
+    "discordHint": "Aplikasi desktop Discord harus sedang berjalan. Aktivitas diperbarui otomatis saat lagu atau status pemutaran berubah.",
+    "discordAria": "Discord Rich Presence",
+    "discordNotConfigured": "Build ini tidak menyertakan ID aplikasi Discord, jadi aktivitas tidak dapat ditampilkan.",
+    "discordError": "Tidak dapat memperbarui Discord Rich Presence: {{error}}"
   },
   "userData": {
     "folders": {

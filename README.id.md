@@ -6,7 +6,7 @@
 
 **Bahasa Indonesia** · [English](README.md) · [日本語](README.ja.md)
 
-**Rilis publik: v1.0.0**
+**Rilis publik: v1.1.0.0**
 
 ![Pratinjau Hibiki mode gelap di kiri dan mode terang di kanan](assets/preview.png)
 
@@ -25,12 +25,13 @@ Semua data pustaka, playlist, riwayat, dan pengaturan disimpan secara lokal di p
 ### Pustaka musik lokal
 - Memindai satu atau beberapa folder musik dan membaca judul, artis, album, sampul, serta durasi.
 - Beranda dengan ringkasan pustaka, lagu terakhir diputar, album, dan artis.
-- Tampilan Musik dengan pencarian, filter, daftar/grid virtual, serta navigasi album/artis.
+- Tampilan Musik dengan pencarian multibahasa (toleran diakritik, tanda baca, dan romanisasi), filter, daftar/grid virtual, serta navigasi album/artis.
 - Membuka berkas audio dari file manager dan meneruskannya ke jendela Hibiki yang sedang berjalan.
 
 ### Pemutar audio
 - Mesin audio native Rust (Rodio + Symphonia) dengan dukungan MP3, FLAC, AAC/M4A, ALAC, Vorbis, WAV, AIFF, CAF, dan MIDI.
 - Play/pause, seek, volume/mute, antrean, acak (shuffle), dan ulangi (off / semua / satu lagu).
+- **Gapless playback** dan **crossfade equal-power** (0–12 detik) native, dapat diatur di **Pengaturan → Pemutaran**.
 - Melanjutkan posisi terakhir lagu dan kontrol media sistem **MPRIS** di Linux.
 - Integrasi asosiasi berkas audio di Linux dan Windows.
 
@@ -60,6 +61,7 @@ Semua data pustaka, playlist, riwayat, dan pengaturan disimpan secara lokal di p
 - Title bar kustom di semua desktop environment, FFmpeg detector, dan integrasi asosiasi berkas di **Pengaturan → Sistem**.
 - Di Windows, FFmpeg dapat diunduh langsung dari **Pengaturan → Peralatan**.
 - Bersihkan cache gambar dan webview dari WebKit (Linux) serta Microsoft Edge WebView2 (Windows) di **Pengaturan → Data pengguna**, dengan pembersihan otomatis saat mulai dan secara berkala.
+- **Discord Rich Presence** opsional menampilkan lagu, sampul album, dan status pemutaran di profil Discord dan dapat dinyalakan atau dimatikan di **Pengaturan → Pemutaran**.
 
 ## Build & install di Linux (lintas distro, tanpa `.deb`/`.rpm`)
 
@@ -273,6 +275,34 @@ cargo build --release --locked --features custom-protocol --manifest-path src-ta
 ```
 
 Hasil binary ada di `src-tauri/target/release/hibiki`. Sidecar YouTube Music sudah tertanam di dalam binary tersebut.
+
+## Discord Rich Presence
+
+Discord Rich Presence aktif secara default dengan ID aplikasi publik Hibiki; client secret tidak diperlukan karena Rich Presence memakai IPC lokal Discord. Workflow GitHub juga menetapkan `HIBIKI_DISCORD_CLIENT_ID`, dan build lokal dapat menggantinya sebelum build:
+
+```bash
+HIBIKI_DISCORD_CLIENT_ID=your_application_id ./build.sh --build-only
+```
+
+Di Windows dengan PowerShell:
+
+```powershell
+$env:HIBIKI_DISCORD_CLIENT_ID = "your_application_id"
+./scripts/build-windows.ps1
+```
+
+Variabel ini juga dapat diberikan ke `bun run tauri build` atau build Cargo manual. Aplikasi desktop Discord harus sedang berjalan, dan fitur ini dapat dinyalakan atau dimatikan di **Pengaturan → Pemutaran**.
+
+Hibiki menampilkan sampul album lagu yang sedang diputar di Rich Presence setiap kali sampul tersedia. Sampul HTTPS publik dipakai langsung; sampul lokal (seperti artwork tertanam dari berkas MP3/FLAC) diunggah sementara ke layanan gambar publik anonim (`atm.rip`, `litterbox.catbox.moe`, atau `kappa.gay`) agar dapat ditampilkan Discord, lalu URL hasilnya disimpan di cache memori selama Hibiki berjalan. Hanya gambar sampul yang sudah diperkecil yang diunggah. Jika tidak ada sampul yang dapat dipakai atau semua unggahan gagal, sampul tidak disertakan sehingga Discord kembali menampilkan gambar aplikasi.
+
+## Gapless playback & crossfade
+
+Mesin audio desktop native Hibiki memuat lagu berikutnya di latar belakang tanpa menunggu lagu saat ini selesai. Di **Pengaturan → Pemutaran** kamu dapat mengatur:
+
+- **Gapless playback** (aktif secara default) agar lagu berikutnya langsung bersambung tepat di batas sampel tanpa hening.
+- Geser **Crossfade** dari 0 hingga 12 detik untuk menumpuk akhir lagu saat ini dengan awal lagu berikutnya memakai fade equal-power. Nilai 0 mematikan crossfade.
+
+Kedua opsi tersimpan antar sesi dan mengikuti antrean aktif, mode acak, serta mode ulangi (termasuk ulangi satu lagu). Berkas lokal dan stream YouTube Music disiapkan otomatis; lagu MIDI tetap memakai pemutar sintesis MIDI.
 
 ## Pengembangan (data & cache terisolasi)
 

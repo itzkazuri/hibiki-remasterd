@@ -13,7 +13,7 @@
     },
     "playback": {
       "label": "再生",
-      "description": "シャッフル、リピート、音量"
+      "description": "シャッフル、リピート、ギャップレス、クロスフェード、音量、Discord"
     },
     "data": {
       "label": "ユーザーデータ",
@@ -121,7 +121,24 @@
     "repeatOne": "1 曲",
     "volumeTitle": "音量",
     "volumeDescription": "音量は保存され、アプリを再度開いたときに復元されます",
-    "mediaSession": "Hibiki は再生中の曲をシステムの <strong>Media Session</strong> に登録するため、メディアキーや対応するデスクトップパネルの再生／一時停止、次へ、前へボタンも動作します。"
+    "mediaSession": "Hibiki は再生中の曲をシステムの <strong>Media Session</strong> に登録するため、メディアキーや対応するデスクトップパネルの再生／一時停止、次へ、前へボタンも動作します。",
+    "transitionTitle": "ギャップレス再生とクロスフェード",
+    "transitionDescription": "曲間を無音にせず再生するか、曲の終わりと次の曲の始まりを重ねて再生します",
+    "gaplessLabel": "ギャップレス再生",
+    "gaplessHint": "次の曲を現在の曲が終わる前に準備し、無音を挟まずに再生を続けます。",
+    "gaplessAria": "ギャップレス再生",
+    "crossfadeLabel": "クロスフェード",
+    "crossfadeHint": "現在の曲の終わりと次の曲の始まりを重ねます。0 にするとクロスフェードをオフにします。",
+    "crossfadeAria": "クロスフェードの長さ",
+    "crossfadeOff": "オフ",
+    "crossfadeSeconds": "{{seconds}} 秒",
+    "discordTitle": "Discord Rich Presence",
+    "discordDescription": "Hibiki で再生中の曲とアルバムアートを Discord プロフィールに表示",
+    "discordLabel": "Discord にアクティビティを表示",
+    "discordHint": "Discord デスクトップアプリの起動が必要です。曲や再生状態が変わるとアクティビティは自動で更新されます。",
+    "discordAria": "Discord Rich Presence",
+    "discordNotConfigured": "このビルドには Discord アプリケーション ID が含まれていないため、アクティビティを表示できません。",
+    "discordError": "Discord Rich Presence を更新できませんでした：{{error}}"
   },
   "userData": {
     "folders": {

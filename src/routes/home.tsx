@@ -16,7 +16,7 @@ import { useLibraryStore } from "@/lib/library-store";
 import { usePlayerStore } from "@/lib/player-store";
 import { useStatsStore } from "@/lib/stats-store";
 import { groupAlbums, groupArtists, sortGroups } from "@/lib/music-groups";
-import { matchesText } from "@/lib/track-filter";
+import { matchesQuery, matchesText } from "@/lib/track-filter";
 import { useLibraryLayout } from "@/lib/use-library-layout";
 
 function SectionHeader({
@@ -92,9 +92,7 @@ export function HomePage() {
 
   const visibleTracks = useMemo(() => {
     if (!isSearching) return tracks;
-    return tracks.filter((track) =>
-      matchesText(`${track.title} ${track.artist} ${track.album}`, q),
-    );
+    return tracks.filter((track) => matchesQuery(track, q));
   }, [isSearching, q, tracks]);
 
   const albumGroups = useMemo(() => sortGroups(groupAlbums(tracks), "az"), [tracks]);

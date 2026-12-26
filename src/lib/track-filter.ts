@@ -1,5 +1,12 @@
 import type { Track } from "@/lib/media";
 import { intlLocale } from "@/lib/i18n";
+import {
+  createSearchDocument,
+  getSearchDocument,
+  matchesSearchDocument,
+  prepareSearchQuery,
+  type SearchDocument,
+} from "@/lib/search";
 
 export type TrackSortOrder = "az" | "za";
 export type TrackSortField = "title" | "artist" | "album";
@@ -8,11 +15,11 @@ export const OTHER_LETTER = "#";
 
 type TrackSearchIndex = {
   locale: string;
-  text: string;
   title: string;
   artist: string;
   album: string;
   letter: string;
+  document: SearchDocument;
 };
 
 // Track objects are immutable in the library store. WeakMap avoids retaining
@@ -20,7 +27,7 @@ type TrackSearchIndex = {
 const searchIndex = new WeakMap<Track, TrackSearchIndex>();
 const collators = new Map<string, Intl.Collator>();
 
-/** Case- and diacritic-insensitive form used for search and sorting. */
+/** Case- and diacritic-insensitive form used for sorting and grouping keys. */
 export function normalizeText(value: string) {
   return value
     .normalize("NFD")
@@ -64,8 +71,10 @@ function getTrackSearchIndex(track: Track): TrackSearchIndex {
     title,
     artist,
     album,
-    text: `${title} ${artist} ${album}`,
     letter: nameLetter(track.title),
+    document: createSearchDocument(
+      `${track.title ?? ""} ${track.artist ?? ""} ${track.album ?? ""}`,
+    ),
   };
   searchIndex.set(track, index);
   return index;
@@ -73,18 +82,16 @@ function getTrackSearchIndex(track: Track): TrackSearchIndex {
 
 /** Every whitespace-separated token must appear in the given text. */
 export function matchesText(text: string, query: string) {
-  const tokens = normalizeText(query).split(/\s+/).filter(Boolean);
-  if (tokens.length === 0) return true;
-  const haystack = normalizeText(text);
-  return tokens.every((token) => haystack.includes(token));
+  const prepared = prepareSearchQuery(query);
+  if (!prepared) return true;
+  return matchesSearchDocument(getSearchDocument(text), prepared);
 }
 
-/** Every whitespace-separated token must appear in title, artist, or album. */
+/** Every query token must appear in title, artist, or album. */
 export function matchesQuery(track: Track, query: string) {
-  const tokens = normalizeText(query).split(/\s+/).filter(Boolean);
-  if (tokens.length === 0) return true;
-  const haystack = getTrackSearchIndex(track).text;
-  return tokens.every((token) => haystack.includes(token));
+  const prepared = prepareSearchQuery(query);
+  if (!prepared) return true;
+  return matchesSearchDocument(getTrackSearchIndex(track).document, prepared);
 }
 
 function fieldValue(index: TrackSearchIndex, field: TrackSortField) {
@@ -129,9 +136,11 @@ export function filterTracks(
   },
 ) {
   const { query = "", letter = null, order = "az", sortBy = "title" } = options;
+  const prepared = prepareSearchQuery(query);
   const filtered = tracks.filter(
     (track) =>
-      (!letter || trackLetter(track) === letter) && matchesQuery(track, query),
+      (!letter || trackLetter(track) === letter) &&
+      matchesSearchDocument(getTrackSearchIndex(track).document, prepared),
   );
   filtered.sort((a, b) => {
     const result = compareTracks(a, b, sortBy);

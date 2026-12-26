@@ -12,14 +12,21 @@ import { updateMediaSession, updatePositionState } from "./media-session";
 import { disposeMidiIfUnused, ensureMidiPlayer } from "./midi";
 import { ensureNativePolling, stopNativePlayback } from "./native-audio";
 import { resolveNextQueueMove } from "./queue";
-import { clearResumePosition } from "./resume";
-import { isNativeAudioActive, runtime, USE_NATIVE_AUDIO } from "./runtime";
+import { clearResumePosition, setResumePosition } from "./resume";
+import {
+  invalidateNativePreload,
+  isNativeAudioActive,
+  runtime,
+  USE_NATIVE_AUDIO,
+} from "./runtime";
 import {
   endStatsSession,
   ensureStatsFlushTimer,
   handleStatsPlaying,
 } from "./stats-clock";
 import { usePlayerStore } from "./store";
+import { resolveTransitionTarget } from "./transitions-core";
+import { syncNativePreload } from "./transitions";
 import type { NativePlaybackStatus } from "./types";
 
 async function resolveTrackUrl(track: Track): Promise<{ url: string; duration?: number }> {
@@ -188,17 +195,27 @@ export async function startPlayback(track: Track, startAt = 0) {
   }
 
   if (USE_NATIVE_AUDIO) {
+    const token = invalidateNativePreload();
+    const playRequestId = ++runtime.nativePlayRequestId;
+    runtime.nativePendingPlayId = track.id;
     try {
       const status = await invoke<NativePlaybackStatus>("playback_play", {
         trackId: track.id,
         position: startPosition > 0 ? startPosition : null,
+        token,
+        playToken: playRequestId,
       });
+      // A newer play, stop, or engine switch superseded this response.
+      if (runtime.nativePlayRequestId !== playRequestId) return;
+      runtime.nativePendingPlayId = null;
       if (usePlayerStore.getState().current?.id !== track.id) return;
       if (Number.isFinite(status.duration) && status.duration > 0) {
         usePlayerStore.setState({ duration: status.duration });
       }
       runtime.nativePlaying = !status.ended && !status.error;
       runtime.nativeEndedTrackId = null;
+      runtime.nativeRevision =
+        typeof status.revision === "number" ? status.revision : null;
       usePlayerStore.setState({
         currentTime: Number.isFinite(status.position)
           ? Math.max(0, status.position)
@@ -211,7 +228,10 @@ export async function startPlayback(track: Track, startAt = 0) {
       ensureStatsFlushTimer();
       ensureNativePolling();
       handleStatsPlaying();
+      syncNativePreload(usePlayerStore.getState());
     } catch (error) {
+      if (runtime.nativePlayRequestId !== playRequestId) return;
+      runtime.nativePendingPlayId = null;
       if (usePlayerStore.getState().current?.id !== track.id) return;
       const detail = error instanceof Error ? error.message : String(error);
       logError("web:player", error, `Native playback failed for track '${track.id}'`);
@@ -386,4 +406,68 @@ export function handleTrackEnded() {
     shuffleOrder: move.shuffleOrder,
     shufflePosition: move.shufflePosition,
   });
+}
+
+/**
+ * Applies an automatic native deck handover (gapless or crossfade). The Rust
+ * engine kept the old/new audio contiguous, so the frontend only updates
+ * metadata, statistics, cover art, and queues the following preload.
+ */
+export function handleNativeTrackTransition(status: NativePlaybackStatus): boolean {
+  if (!status.trackId) return false;
+  const state = usePlayerStore.getState();
+  const preloaded =
+    runtime.nativePreloadTarget?.trackId === status.trackId
+      ? runtime.nativePreloadTarget
+      : runtime.nativePreloadHistory[status.trackId];
+  const target = resolveTransitionTarget(state, status.trackId, preloaded ?? null);
+  if (!target) return false;
+
+  runtime.nativeRevision =
+    typeof status.revision === "number" ? status.revision : runtime.nativeRevision;
+  invalidateNativePreload();
+  runtime.nativeEndedTrackId = null;
+  runtime.loadedTrackId = target.trackId;
+
+  endStatsSession();
+  if (state.current) clearResumePosition(state.current.id);
+  clearResumePosition(target.trackId);
+
+  runtime.coverRequestId += 1;
+  const coverRequestId = runtime.coverRequestId;
+  const cover =
+    target.track.source === "youtube"
+      ? (target.track.thumbnail ?? null)
+      : resolveLocalCover(target.track, coverRequestId);
+  const playing = !status.ended && !status.error && status.playing;
+
+  usePlayerStore.setState({
+    current: target.track,
+    index: target.index,
+    shuffleOrder: target.shuffleOrder,
+    shufflePosition: target.shufflePosition,
+    currentTime: Number.isFinite(status.position) ? Math.max(0, status.position) : 0,
+    duration:
+      Number.isFinite(status.duration) && status.duration > 0
+        ? status.duration
+        : target.track.duration,
+    cover,
+    isPlaying: playing,
+    loading: false,
+    error: null,
+    errorDetail: null,
+  });
+  runtime.nativePlaying = playing;
+  updateMediaSession();
+  syncMediaControls();
+  if (!status.error) {
+    ensureStatsFlushTimer();
+    if (playing) {
+      handleStatsPlaying();
+    } else if (!status.ended && Number.isFinite(status.position)) {
+      setResumePosition(target.trackId, Math.max(0, status.position));
+    }
+  }
+  syncNativePreload(usePlayerStore.getState());
+  return true;
 }

@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { flushResumePositions, rememberCurrentPosition } from "./resume";
-import { runtime, USE_NATIVE_AUDIO } from "./runtime";
+import { invalidateNativePreload, runtime, USE_NATIVE_AUDIO } from "./runtime";
 
 let shutdownHooksInstalled = false;
 
@@ -20,7 +20,10 @@ function cleanupPlaybackForExit() {
   runtime.nativePlaying = false;
   runtime.nativeEndedTrackId = null;
   if (USE_NATIVE_AUDIO) {
-    void invoke("playback_stop").catch(() => {
+    runtime.nativePendingPlayId = null;
+    const playToken = ++runtime.nativePlayRequestId;
+    const token = invalidateNativePreload();
+    void invoke("playback_stop", { token, playToken }).catch(() => {
       // The Rust exit hook also shuts down the native engine.
     });
   }

@@ -1,5 +1,6 @@
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { translate } from "@/lib/i18n";
+import { searchQueryVariants } from "@/lib/search";
 import type {
   YtAlbumDetail,
   YtDownloadedSong,
@@ -23,12 +24,18 @@ export async function searchYtMusic(
   limit = 20,
 ): Promise<YtMusicItem[]> {
   requireTauri();
-  const res = await invoke<{ items: YtMusicItem[] }>("ytmusic_search", {
-    query,
-    filter: filter ?? null,
-    limit,
-  });
-  return res.items ?? [];
+  const variants = searchQueryVariants(query);
+  if (variants.length === 0) return [];
+  for (let index = 0; index < variants.length; index++) {
+    const res = await invoke<{ items: YtMusicItem[] }>("ytmusic_search", {
+      query: variants[index],
+      filter: filter ?? null,
+      limit,
+    });
+    const items = res.items ?? [];
+    if (items.length > 0 || index === variants.length - 1) return items;
+  }
+  return [];
 }
 
 export async function getYtMusicHome(limit = 8): Promise<YtHomeSection[]> {

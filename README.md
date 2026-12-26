@@ -6,7 +6,7 @@
 
 [Bahasa Indonesia](README.id.md) · **English** · [日本語](README.ja.md)
 
-**Public release: v1.0.0**
+**Public release: v1.1.0.0**
 
 ![Hibiki preview with dark mode on the left and light mode on the right](assets/preview.png)
 
@@ -25,12 +25,13 @@ All library data, playlists, history, and settings are stored locally (SQLite + 
 ### Local music library
 - Scans one or more music folders and reads titles, artists, albums, artwork, and durations.
 - Home dashboard with library summary, last played track, albums, and artists.
-- Music view with search, filters, virtualized lists/grids, and album/artist navigation.
+- Music view with multilingual search (diacritic-, punctuation-, and romanization-aware), filters, virtualized lists/grids, and album/artist navigation.
 - Opens audio files from the file manager and forwards them to the running Hibiki window.
 
 ### Audio player
 - Native Rust audio engine (Rodio + Symphonia) supporting MP3, FLAC, AAC/M4A, ALAC, Vorbis, WAV, AIFF, CAF, and MIDI.
 - Play/pause, seek, volume/mute, queue, shuffle, and repeat (off / all / one).
+- Native **gapless playback** and **equal-power crossfade** (0–12 seconds), configurable in **Settings → Playback**.
 - Restores the last playback position and integrates with **MPRIS** media controls on Linux.
 - Audio file associations on Linux and Windows.
 
@@ -60,6 +61,7 @@ All library data, playlists, history, and settings are stored locally (SQLite + 
 - Custom title bar across desktop environments, FFmpeg detection, and file association management in **Settings → System**.
 - On Windows, FFmpeg can be downloaded directly from **Settings → Tools**.
 - Clear rendered image and webview caches from WebKit (Linux) and Microsoft Edge WebView2 (Windows) in **Settings → User data**, with automatic cleanup at startup and periodically.
+- Optional **Discord Rich Presence** shows the current song, album art, and playback state on your Discord profile and can be turned on or off in **Settings → Playback**.
 
 ## Build & install on Linux (cross-distro, no `.deb`/`.rpm`)
 
@@ -273,6 +275,34 @@ cargo build --release --locked --features custom-protocol --manifest-path src-ta
 ```
 
 The binary is written to `src-tauri/target/release/hibiki`. The YouTube Music sidecar is already embedded in that binary.
+
+## Discord Rich Presence
+
+Discord Rich Presence is enabled by default with Hibiki's public Discord application ID; no client secret is needed because Rich Presence uses Discord's local IPC. The GitHub workflows also define `HIBIKI_DISCORD_CLIENT_ID`, and local builds can override it before building:
+
+```bash
+HIBIKI_DISCORD_CLIENT_ID=your_application_id ./build.sh --build-only
+```
+
+On Windows with PowerShell:
+
+```powershell
+$env:HIBIKI_DISCORD_CLIENT_ID = "your_application_id"
+./scripts/build-windows.ps1
+```
+
+The variable can also be passed to `bun run tauri build` or the manual Cargo build. The Discord desktop app must be running, and the feature can be toggled in **Settings → Playback**.
+
+Hibiki shows the current track's album art in Rich Presence whenever artwork is available. Public HTTPS covers are used directly; local cover art (such as embedded artwork from MP3/FLAC files) is temporarily uploaded to an anonymous public image host (`atm.rip`, `litterbox.catbox.moe`, or `kappa.gay`) so Discord can display it, and the resulting URL is cached in memory while Hibiki runs. Only the downscaled cover image is uploaded. If no usable artwork exists or all uploads fail, the artwork is omitted so Discord falls back to the app image.
+
+## Gapless playback & crossfade
+
+Hibiki's native desktop audio engine preloads the next track in the background instead of waiting for the current one to end. In **Settings → Playback** you can:
+
+- Keep **Gapless playback** on (default) so consecutive songs continue at the exact sample boundary with no silence.
+- Drag **Crossfade** from 0 to 12 seconds to overlap the end of the current song with the start of the next using an equal-power fade. A value of 0 disables crossfading.
+
+Both options persist between launches and follow the active queue, shuffle mode, and repeat mode (including repeat-one). Local files and YouTube Music streams are prepared automatically; MIDI tracks continue to use the MIDI synth player.
 
 ## Development (isolated data & cache)
 
